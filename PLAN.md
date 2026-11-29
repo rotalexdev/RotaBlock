@@ -895,6 +895,7 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | `Backspace` at field start | Delete the preceding element if the field is empty | `Delete` | Nothing |
 | `Escape` | Revert the field to its committed text | Clear selection | Clear focus |
 | Arrow keys | Move within the field; leave it at a boundary | Move between blocks | Move between holes |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | The field's own undo, never the document's | Undo or redo the last interaction | Undo or redo the last interaction |
 
 The table is normative: the same key has the same meaning in every language, and a language cannot
 override it (that is a variation the plan refuses on purpose, `§4.1`).
@@ -902,6 +903,11 @@ override it (that is a variation the plan refuses on purpose, `§4.1`).
 A delete never leaves behind the syntax that a removed block needed. A block that is the only content of a
 slot holding one child is deleted together with the nearest ancestor whose slot holds several children, and
 the root is never deleted, so no delete can produce text the grammar cannot parse.
+
+Undo is document-wide and counts interactions, not keystrokes (`§7.5`): a folded field, an insert and a
+delete are one step each. Undo applies the recorded text as a new transaction, so the version it produces is
+higher than the version it restores, and a redo is observable in the same way. A key pressed inside an open
+field belongs to the field, so `Ctrl+Z` there undoes typing and never the document.
 
 ### 9.5 Input reconciliation
 

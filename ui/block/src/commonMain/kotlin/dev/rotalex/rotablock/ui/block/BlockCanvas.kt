@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -100,6 +102,8 @@ fun BlockCanvas(
     onInsertAfter: (BlockId) -> Unit = {},
     onInsertInto: (BlockId, Int) -> Unit = { _, _ -> },
     onDelete: (BlockId) -> Unit = {},
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -188,6 +192,23 @@ fun BlockCanvas(
                         is DeleteIntent.DeleteBlock -> {
                             onDelete(intent.block)
                             true
+                        }
+                    }
+                    Key.Z -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (undoIntent(focus, event.isShiftPressed)) {
+                                UndoIntent.None -> false
+                                UndoIntent.Undo -> {
+                                    onUndo()
+                                    true
+                                }
+                                UndoIntent.Redo -> {
+                                    onRedo()
+                                    true
+                                }
+                            }
                         }
                     }
                     Key.Escape -> {

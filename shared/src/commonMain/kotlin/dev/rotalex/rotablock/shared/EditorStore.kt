@@ -44,6 +44,11 @@ data class Snapshot(
  * temporarily unparsable cannot move its block, change its identity or drop the caret. [commit] folds the
  * draft into a new snapshot; moving the focus anywhere folds it too, so no keystroke is ever left behind.
  *
+ * Every interaction is undoable: a folded field, an insert and a delete each record the text they replaced,
+ * so one step of history is one thing the user did, never one keystroke. Undo applies the recorded text as a
+ * new commit, which is why its version is higher than the version it restored and why a redo of it is
+ * observable in the same way.
+ *
  * The two projections are injectable so the same state logic can be exercised without a parser or a screen.
  *
  * @property text the document the store opens on.
@@ -74,6 +79,10 @@ class EditorStore(
     var draftText: String? = null
         private set
 
+    private val past = ArrayDeque<String>()
+
+    private val future = ArrayDeque<String>()
+
     /**
      * Requests [edit] without advancing the snapshot, replacing whatever the open field had typed.
      *
@@ -94,10 +103,37 @@ class EditorStore(
         val pending = draftText ?: return
         draftText = null
         if (pending == snapshot.text) return
+        remember(snapshot.text)
         val version = snapshot.version + 1
         val tree = project(pending, version)
         snapshot = Snapshot(pending, version, tree)
         focus = focus?.let { current -> reanchor(current, tree) }
+    }
+
+    /**
+     * Restores the text of the interaction before the last one, folding whatever the open field has typed.
+     *
+     * Undo is itself a commit: the restored text gets a new version, so the change is projected and
+     * observable exactly like any other. Nothing happens when no interaction is recorded.
+     */
+    fun undo() {
+        commit()
+        val previous = past.removeLastOrNull() ?: return
+        future.addLast(snapshot.text)
+        restore(previous)
+    }
+
+    /**
+     * Applies again the interaction [undo] took back, folding whatever the open field has typed.
+     *
+     * The redo trail is dropped by the next interaction that changes the document. Nothing happens when
+     * nothing was undone.
+     */
+    fun redo() {
+        commit()
+        val next = future.removeLastOrNull() ?: return
+        push(snapshot.text)
+        restore(next)
     }
 
     /**
@@ -177,10 +213,29 @@ class EditorStore(
     private fun advance(edit: BlockEdit): BlockTree? {
         val next = apply(edit, snapshot.tree, snapshot.text)
         if (next == snapshot.text) return null
+        remember(snapshot.text)
         val version = snapshot.version + 1
         val tree = project(next, version)
         snapshot = Snapshot(next, version, tree)
         return tree
+    }
+
+    private fun remember(text: String) {
+        push(text)
+        future.clear()
+    }
+
+    private fun push(text: String) {
+        if (past.size == HISTORY_LIMIT) past.removeFirst()
+        past.addLast(text)
+    }
+
+    private fun restore(text: String) {
+        if (text == snapshot.text) return
+        val version = snapshot.version + 1
+        val tree = project(text, version)
+        snapshot = Snapshot(text, version, tree)
+        focus = focus?.let { current -> reanchor(current, tree) }
     }
 
     private fun focusInside(block: BlockNode): BlockFocus =
@@ -207,5 +262,7 @@ class EditorStore(
 
     private companion object {
         const val INITIAL_VERSION = 1L
+
+        const val HISTORY_LIMIT = 100
     }
 }
