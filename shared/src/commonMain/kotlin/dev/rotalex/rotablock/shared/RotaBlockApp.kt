@@ -62,6 +62,7 @@ private fun RotaBlockWorkspace(document: String) {
             onCommit = { store.commit() },
             onInsertAfter = { block -> store.insertAfter(block) },
             onInsertInto = { owner, slot -> store.insertInto(owner, slot) },
+            onReplaceWithText = { owner, slot, text -> store.replaceWithText(owner, slot, text) },
             onDelete = { block -> store.delete(block) },
             onUndo = { store.undo() },
             onRedo = { store.redo() },
@@ -98,6 +99,14 @@ private fun BlockFieldFocusPreview() {
     val member = tree.root.slots.first().children.first().slots.first().children.first()
     val key = member.fields.indexOfFirst { field -> field.editable }
     BlockCanvas(tree = tree, focus = BlockFocus.Field(member.id, key))
+}
+
+@Preview(widthDp = 620, heightDp = 260)
+@Composable
+private fun BlockSlotFocusPreview() {
+    val tree = remember { JsonWorkspace.project("{}") }
+    val container = tree.root.slots.first().children.first()
+    BlockCanvas(tree = tree, focus = BlockFocus.Slot(container.id, 0))
 }
 
 @Preview(widthDp = 620, heightDp = 420)

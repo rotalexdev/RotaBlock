@@ -91,6 +91,7 @@ import kotlin.math.roundToInt
  * @property onCommit asks the host to fold the open field into the document and keep it open.
  * @property onInsertAfter receives the block `Enter` asks a sibling after.
  * @property onInsertInto receives the block and slot `Enter` asks a child in.
+ * @property onReplaceWithText receives the block, the slot and the text `Enter` types into that slot.
  * @property onDelete receives the block a delete asks the host to remove.
  */
 @Composable
@@ -104,6 +105,7 @@ fun BlockCanvas(
     onCommit: () -> Unit = {},
     onInsertAfter: (BlockId) -> Unit = {},
     onInsertInto: (BlockId, Int) -> Unit = { _, _ -> },
+    onReplaceWithText: (BlockId, Int, String) -> Unit = { _, _, _ -> },
     onDelete: (BlockId) -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
@@ -128,6 +130,9 @@ fun BlockCanvas(
     val fieldFocus = focus as? BlockFocus.Field
     val fieldToken = fieldFocus?.let { focusedToken(layout, it) }
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
+    val slotFocus = focus as? BlockFocus.Slot
+    val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
+    var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
     val original = remember(fieldFocus) { fieldToken?.text.orEmpty() }
     var fieldWasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(fieldFocus) {
@@ -183,7 +188,11 @@ fun BlockCanvas(
                             true
                         }
                         is EnterIntent.InsertInto -> {
-                            onInsertInto(intent.owner, intent.slot)
+                            if (slotFocus != null && slotValue.text.isNotEmpty()) {
+                                onReplaceWithText(slotFocus.id, slotFocus.index, slotValue.text)
+                            } else {
+                                onInsertInto(intent.owner, intent.slot)
+                            }
                             true
                         }
                     }
@@ -226,6 +235,7 @@ fun BlockCanvas(
                             emit(original)
                             onCommit()
                         }
+                        slotValue = TextFieldValue("")
                         onFocus(null)
                         true
                     }
@@ -258,6 +268,17 @@ fun BlockCanvas(
                 }
             }
             SemanticOverlay(layout = layout, onFocus = onFocus)
+            if (slotFocus != null && slotGhost != null) {
+                SlotInput(
+                    ghost = slotGhost,
+                    value = slotValue,
+                    textHeight = textHeight,
+                    onValueChange = { next -> slotValue = next },
+                    palette = palette,
+                    metrics = metrics,
+                    textStyle = textStyle,
+                )
+            }
             if (fieldFocus != null && fieldToken != null) {
                 FieldInput(
                     target = fieldFocus,
@@ -507,4 +528,34 @@ private fun FieldInput(
             .focusRequester(requester),
     )
     LaunchedEffect(target) { requester.requestFocus() }
+}
+
+@Composable
+private fun SlotInput(
+    ghost: PlacedGhost,
+    value: TextFieldValue,
+    textHeight: Int,
+    onValueChange: (TextFieldValue) -> Unit,
+    palette: BlockPalette,
+    metrics: BlockMetrics,
+    textStyle: TextStyle,
+) {
+    val density = LocalDensity.current
+    val requester = remember { FocusRequester() }
+    val left = ghost.rect.left + metrics.chipPaddingX
+    val top = ghost.rect.top + (ghost.rect.height - textHeight) / 2f
+    val width = (ghost.rect.width - metrics.chipPaddingX * 2f).coerceAtLeast(metrics.minWidth)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = textStyle.copy(color = palette.onBlock),
+        cursorBrush = SolidColor(palette.focusRing),
+        modifier = Modifier
+            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+            .width(with(density) { width.toDp() })
+            .height(with(density) { textHeight.toDp() })
+            .focusRequester(requester),
+    )
+    LaunchedEffect(ghost) { requester.requestFocus() }
 }

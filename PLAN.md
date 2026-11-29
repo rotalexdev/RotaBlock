@@ -928,6 +928,10 @@ restricted (`§4.3`, `D-20`):
 5. Autocompletion, where the mapping provides notation, offers the tokens the grammar expects at the
    current position; it never blocks a keystroke.
 
+A slot accepts text on `Enter` and the projection decides what that text became, so a hole is never a dead
+end: the text enters the document first and the structure is read back from it. `Escape` discards what was
+typed into a hole without touching the document.
+
 ### 9.6 IME and composition
 
 Composition (CJK, dead keys, dictation) produces text that is temporarily not a word. Because projection

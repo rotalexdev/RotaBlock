@@ -172,6 +172,22 @@ class EditorStore(
     }
 
     /**
+     * Replaces the content of the slot at [slotIndex] of [owner] with [text], which is reparsed afterwards.
+     *
+     * Text typed into a hole is accepted as text and reconciled by the projection, so nothing is refused.
+     * Focus moves into what the slot holds once the edit is applied, and nothing happens when the edit
+     * leaves the document unchanged.
+     */
+    fun replaceWithText(owner: BlockId, slotIndex: Int, text: String) {
+        commit()
+        val slot = snapshot.tree.block(owner)?.slots?.getOrNull(slotIndex) ?: return
+        val reference = SlotRef(BlockRef(owner), slotIndex, slot.children.size)
+        val tree = advance(BlockEdit.ReplaceWithText(reference, text)) ?: return
+        val created = tree.block(owner)?.slots?.getOrNull(slotIndex)?.children?.getOrNull(reference.index)
+        focusOn(created?.let(::focusInside))
+    }
+
+    /**
      * Deletes [block] and the syntax that existed only to hold it, then focuses the nearest survivor.
      *
      * A block that is the only content of a slot holding a single child is not deletable on its own, because

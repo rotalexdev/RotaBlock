@@ -331,6 +331,21 @@ internal fun focusedToken(layout: BlockLayout, focus: BlockFocus.Field): PlacedT
     return null
 }
 
+/** The ghost of the slot [focus] addresses, wherever the layout paints it. */
+internal fun focusedGhost(layout: BlockLayout, focus: BlockFocus.Slot): PlacedGhost? {
+    fun search(block: PlacedBlock): PlacedGhost? {
+        block.ghost?.takeIf { ghost -> ghost.names(focus) }?.let { return it }
+        block.children.forEach { child -> search(child)?.let { return it } }
+        return null
+    }
+    layout.blocks.forEach { block -> search(block)?.let { return it } }
+    return layout.ghost?.takeIf { ghost -> ghost.names(focus) }
+}
+
+/** Whether this ghost paints [focus]. */
+internal fun PlacedGhost.names(focus: BlockFocus.Slot): Boolean =
+    blockId == focus.id && slotIndex == focus.index
+
 /** Whether this token paints [focus]. */
 internal fun PlacedToken.names(focus: BlockFocus.Field): Boolean =
     blockId == focus.id && fieldIndex == focus.index
