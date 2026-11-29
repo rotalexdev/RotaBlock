@@ -42,10 +42,10 @@ build that holds the native JNI plugin; its tests run through the root wrapper w
 
 ### 4.1 Branches
 
-- Work branches branch from `dev` and target `dev`. Never target `master`.
-- Only `dev` targets `master`, and only as a release pull request.
+- Work branches branch from `dev` and target `dev`. Never target `main`.
+- Only `dev` targets `main`, and only as a release pull request.
 - Name work branches `^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$`.
-- Never push directly to `dev` or `master`.
+- Never push directly to `dev` or `main`.
 
 ### 4.2 Commits
 

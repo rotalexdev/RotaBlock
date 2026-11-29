@@ -1131,13 +1131,13 @@ DSL. `build-logic` is build logic, not a product module: it is on no product mod
 
 | Branch | Receives | Purpose |
 | --- | --- | --- |
-| `master` | Pull requests from `dev` only | Release line; every commit here is a release |
+| `main` | Pull requests from `dev` only | Release line; every commit here is a release |
 | `dev` | Pull requests from work branches | Integration line; the default working base |
 | `feat/*`, `fix/*`, `ci/*`, `docs/*`, `refactor/*`, `test/*`, `chore/*`, `perf/*`, `build/*`, `revert/*` | Direct pushes by their author | One unit of work each |
 
-Rules: a work branch always branches from `dev` and targets `dev`; only `dev` may target `master`;
-`master` is updated exclusively through a release pull request and then tagged; direct pushes to `dev` and
-`master` are forbidden; branch names match `^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$`.
+Rules: a work branch always branches from `dev` and targets `dev`; only `dev` may target `main`;
+`main` is updated exclusively through a release pull request and then tagged; direct pushes to `dev` and
+`main` are forbidden; branch names match `^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$`.
 
 ### 13.2 Commits
 
@@ -1189,19 +1189,19 @@ file never mention a milestone, this plan, or a phase of it. Work is described b
 
 | Gate | Enforces |
 | --- | --- |
-| `pr-policy` | Target branch; `master` only from `dev`; branch naming; empty pull request body; title format |
+| `pr-policy` | Target branch; `main` only from `dev`; branch naming; empty pull request body; title format |
 | `commit-policy` | Single-line conventional subjects, at most 72 characters, no body, no plan references |
 | `comment-policy` | No line comments and no non-KDoc block comments in Kotlin sources |
 | `plan-policy` | The documentation checks of §10.5 |
 | `build` | `./gradlew build` on Linux with the Android SDK and a pinned JDK |
 
-A pull request that fails any gate is not reviewable. Branch protection on `master` and `dev` requires
+A pull request that fails any gate is not reviewable. Branch protection on `main` and `dev` requires
 these checks before merging.
 
 ### 13.9 Bootstrap exception
 
 A repository cannot be governed before it exists. Exactly one bootstrap commit landed directly on
-`master`, containing only repository governance. From that point on, `master` receives only `dev` pull
+`main`, containing only repository governance. From that point on, `main` receives only `dev` pull
 requests and `dev` receives only work-branch pull requests.
 
 ---
@@ -1258,7 +1258,7 @@ text behaviour is unverified.
 | `D-5` | The core ships no parser (amended by `D-15`) | Keeps `:core:*` language-blind and free of parser dependencies | A bundled parser in core |
 | `D-6` | Modules are split by responsibility, not by `api`/`impl` | A name states what a module owns; `api`/`impl` states only how it is consumed (§5.4) | Splitting every concern into a contract and a private implementation module |
 | `D-7` | KDoc on public API only | Names, types and tests carry intent; comments rot | Comment-heavy code |
-| `D-8` | One bootstrap commit on `master`, then release-only | Governance needs a first commit | Rewriting history to fake a governed start |
+| `D-8` | One bootstrap commit on `main`, then release-only | Governance needs a first commit | Rewriting history to fake a governed start |
 | `D-9` | Engram is authoritative for task documents, `odd/` is a mirror | Task state survives sessions without polluting the repository | Task documents committed to the repository |
 | `D-10` | Merge commits and single-line subjects | History stays traceable to pull requests | Squash-only, which loses the unit boundary |
 | `D-11` | CI is the single automated enforcement point | A rule that is not checked is not a rule | Review-only enforcement |
