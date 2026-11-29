@@ -16,11 +16,12 @@ import dev.rotalex.rotablock.core.block.ValueKind
  * @property text the token's text.
  * @property rect the box the token occupies, always one chip tall.
  * @property style the style it is measured and painted with.
- * @property chip whether the token carries a chip background.
+ * @property chip whether the token carries a chip background, which only an editable field does.
  * @property valueKind the shape of the value the token carries, which picks the colour of its block.
  * @property blockId the block whose field the token renders, which hoisting and inlining can make differ
  * from the block whose bar carries it.
  * @property fieldIndex the position of that field within the block's fields.
+ * @property role the mapping's name for that field, such as a key or a separator.
  * @property lead how far the text is set back from the box's left edge, which a pointed value needs.
  */
 class PlacedToken(
@@ -31,6 +32,7 @@ class PlacedToken(
     val valueKind: ValueKind,
     val blockId: BlockId,
     val fieldIndex: Int,
+    val role: String,
     val lead: Float = 0f,
 )
 
@@ -162,6 +164,7 @@ private class TokenSpec(
     val valueKind: ValueKind,
     val blockId: BlockId,
     val fieldIndex: Int,
+    val role: String,
     val lead: Float,
     val width: Float,
 )
@@ -203,7 +206,7 @@ private fun tokenOf(
     val style = if (field.editable) BlockTextStyle.CHIP else BlockTextStyle.TOKEN
     val lead = if (pointed && field.editable && owner == ValueKind.BOOLEAN) metrics.hexCut else 0f
     val width = sizer.width(text, style) + if (field.editable) metrics.chipPaddingX * 2 else 0f
-    return TokenSpec(text, style, field.editable, owner, blockId, fieldIndex, lead, width + lead * 2)
+    return TokenSpec(text, style, field.editable, owner, blockId, fieldIndex, field.role, lead, width + lead * 2)
 }
 
 private fun tokensOf(
@@ -393,6 +396,7 @@ private fun placeRow(
             valueKind = token.valueKind,
             blockId = token.blockId,
             fieldIndex = token.fieldIndex,
+            role = token.role,
             lead = token.lead,
         )
     }

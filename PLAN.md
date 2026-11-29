@@ -958,6 +958,9 @@ incremental path. Block-level selection is a `TextRange` plus the set of blocks 
 - Every block exposes its role and its category to the accessibility tree, and every field exposes its
   role name from the mapping.
 - The ghost of an empty slot is exposed as a labelled control, not as decoration.
+- A block reads as its label followed by its category, a field reads as its role name and a ghost reads as
+  its label followed by its emptiness. Activating a node moves the focus the same action would move it.
+- A field that is not editable is chrome: it reads as its role name and focuses its block, never itself.
 - Keyboard-only operation is complete: every action in §9.4 has a key, and no action requires a gesture.
 
 ---

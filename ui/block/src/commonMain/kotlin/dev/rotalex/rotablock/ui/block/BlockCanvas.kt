@@ -44,6 +44,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -254,6 +257,7 @@ fun BlockCanvas(
                     paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
                 }
             }
+            SemanticOverlay(layout = layout, onFocus = onFocus)
             if (fieldFocus != null && fieldToken != null) {
                 FieldInput(
                     target = fieldFocus,
@@ -446,6 +450,31 @@ private fun DrawScope.paintGhost(
             y = ghost.rect.top + (ghost.rect.height - text.size.height) / 2f,
         ),
     )
+}
+
+@Composable
+private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit) {
+    val density = LocalDensity.current
+    val nodes = remember(layout) { semanticNodes(layout) }
+    nodes.forEach { node ->
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(node.rect.left.roundToInt(), node.rect.top.roundToInt())
+                }
+                .size(
+                    width = with(density) { node.rect.width.toDp() },
+                    height = with(density) { node.rect.height.toDp() },
+                )
+                .semantics {
+                    contentDescription = node.label
+                    onClick(label = "focus") {
+                        onFocus(node.focus)
+                        true
+                    }
+                },
+        )
+    }
 }
 
 @Composable
