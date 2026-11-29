@@ -102,6 +102,29 @@ fun deleteIntent(focus: BlockFocus?): DeleteIntent = when (focus) {
     null, is BlockFocus.Field, is BlockFocus.Slot -> DeleteIntent.None
 }
 
+/** What a backspace carries at [focus] while the open field holds a given text. */
+sealed interface BackspaceIntent {
+    /** The key belongs to the field, or the block has nothing before it. */
+    data object None : BackspaceIntent
+
+    /** Delete the element that precedes the focused block at the same level. */
+    data class DeletePreceding(val block: BlockId) : BackspaceIntent
+}
+
+/**
+ * The intent a backspace carries at [focus] when the open field holds [fieldText].
+ *
+ * A backspace belongs to the field until that field is empty: with nothing left to erase there, the key
+ * reaches past the block and takes the element before it. That element is the previous sibling, never the
+ * parent the caret sits in, so the key can never delete the block it is typing into.
+ */
+fun backspaceIntent(layout: BlockLayout, focus: BlockFocus?, fieldText: String): BackspaceIntent {
+    val field = focus as? BlockFocus.Field ?: return BackspaceIntent.None
+    if (fieldText.isNotEmpty()) return BackspaceIntent.None
+    val preceding = precedingElement(layout.blocks, field.id) ?: return BackspaceIntent.None
+    return BackspaceIntent.DeletePreceding(preceding)
+}
+
 /** What a document-level undo shortcut means at [focus]. */
 sealed interface UndoIntent {
     /** The key belongs to the open field. */
@@ -202,6 +225,15 @@ fun reanchor(focus: BlockFocus, tree: BlockTree): BlockFocus? {
         is BlockFocus.Slot ->
             if (focus.index in block.slots.indices) BlockFocus.Slot(block.id, focus.index) else BlockFocus.Block(block.id)
     }
+}
+
+private fun precedingElement(blocks: List<PlacedBlock>, id: BlockId): BlockId? {
+    val index = blocks.indexOfFirst { placed -> placed.block.id == id }
+    if (index >= 0) return blocks.getOrNull(index - 1)?.block?.id
+    for (placed in blocks) {
+        precedingElement(placed.children, id)?.let { return it }
+    }
+    return null
 }
 
 private fun ownedHoles(layout: BlockLayout): List<Pair<BlockFocus.Slot, Int>> {

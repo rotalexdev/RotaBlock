@@ -902,7 +902,8 @@ override it (that is a variation the plan refuses on purpose, `§4.1`).
 
 A delete never leaves behind the syntax that a removed block needed. A block that is the only content of a
 slot holding one child is deleted together with the nearest ancestor whose slot holds several children, and
-the root is never deleted, so no delete can produce text the grammar cannot parse.
+the root is never deleted, so no delete can produce text the grammar cannot parse. A `Backspace` in an
+empty field reaches the element before its block at the same level, never the block the caret is typing into.
 
 Undo is document-wide and counts interactions, not keystrokes (`§7.5`): a folded field, an insert and a
 delete are one step each. Undo applies the recorded text as a new transaction, so the version it produces is

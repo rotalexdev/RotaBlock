@@ -188,7 +188,13 @@ fun BlockCanvas(
                         }
                     }
                     Key.Backspace -> when (val intent = deleteIntent(focus)) {
-                        DeleteIntent.None -> false
+                        DeleteIntent.None -> when (val preceding = backspaceIntent(layout, focus, value.text)) {
+                            BackspaceIntent.None -> false
+                            is BackspaceIntent.DeletePreceding -> {
+                                onDelete(preceding.block)
+                                true
+                            }
+                        }
                         is DeleteIntent.DeleteBlock -> {
                             onDelete(intent.block)
                             true
