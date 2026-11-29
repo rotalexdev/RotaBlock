@@ -102,6 +102,25 @@ fun deleteIntent(focus: BlockFocus?): DeleteIntent = when (focus) {
     null, is BlockFocus.Field, is BlockFocus.Slot -> DeleteIntent.None
 }
 
+/** What a document-level undo shortcut means at [focus]. */
+sealed interface UndoIntent {
+    /** The key belongs to the open field. */
+    data object None : UndoIntent
+
+    /** Take back the last interaction. */
+    data object Undo : UndoIntent
+
+    /** Apply again the last interaction an undo took back. */
+    data object Redo : UndoIntent
+}
+
+/** The intent an undo shortcut carries at [focus], in the direction [redo] names. */
+fun undoIntent(focus: BlockFocus?, redo: Boolean): UndoIntent = when {
+    focus is BlockFocus.Field -> UndoIntent.None
+    redo -> UndoIntent.Redo
+    else -> UndoIntent.Undo
+}
+
 /** The empty slots of the surface, in the order a reader walks them. */
 fun holesOf(layout: BlockLayout): List<BlockFocus.Slot> {
     val holes = mutableListOf<BlockFocus.Slot>()

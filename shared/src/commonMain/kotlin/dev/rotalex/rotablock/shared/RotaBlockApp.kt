@@ -63,6 +63,8 @@ private fun RotaBlockWorkspace(document: String) {
             onInsertAfter = { block -> store.insertAfter(block) },
             onInsertInto = { owner, slot -> store.insertInto(owner, slot) },
             onDelete = { block -> store.delete(block) },
+            onUndo = { store.undo() },
+            onRedo = { store.redo() },
             modifier = Modifier.fillMaxHeight().weight(0.55f),
         )
     }
