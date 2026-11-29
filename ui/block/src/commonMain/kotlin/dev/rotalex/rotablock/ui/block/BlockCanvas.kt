@@ -143,6 +143,19 @@ fun BlockCanvas(
         emit(value.text)
         onCommit()
     }
+    fun arrow(direction: ArrowDirection): Boolean {
+        val selection = value.selection
+        val atStart = selection.collapsed && selection.start == 0
+        val atEnd = selection.collapsed && selection.start == value.text.length
+        return when (val intent = arrowIntent(layout, focus, direction, atStart, atEnd)) {
+            ArrowIntent.None -> false
+            is ArrowIntent.MoveTo -> {
+                if (fieldFocus != null) commit()
+                onFocus(intent.target)
+                true
+            }
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -171,22 +184,10 @@ fun BlockCanvas(
                             true
                         }
                     }
-                    Key.DirectionDown -> {
-                        if (fieldFocus != null) {
-                            false
-                        } else {
-                            onFocus(nextBlock(layout, focus))
-                            true
-                        }
-                    }
-                    Key.DirectionUp -> {
-                        if (fieldFocus != null) {
-                            false
-                        } else {
-                            onFocus(nextBlock(layout, focus, forward = false))
-                            true
-                        }
-                    }
+                    Key.DirectionDown -> arrow(ArrowDirection.Down)
+                    Key.DirectionUp -> arrow(ArrowDirection.Up)
+                    Key.DirectionLeft -> arrow(ArrowDirection.Left)
+                    Key.DirectionRight -> arrow(ArrowDirection.Right)
                     Key.Backspace -> when (val intent = deleteIntent(focus)) {
                         DeleteIntent.None -> when (val preceding = backspaceIntent(layout, focus, value.text)) {
                             BackspaceIntent.None -> false
