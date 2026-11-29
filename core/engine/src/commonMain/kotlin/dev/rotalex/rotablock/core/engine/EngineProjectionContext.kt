@@ -82,12 +82,13 @@ class EngineProjectionContext(
         anchor: DomNode?,
         label: String?,
         valueKind: ValueKind,
+        isError: Boolean,
     ): BlockNode {
         val id = idOf(anchor)
         val declared = category(kind)
-        val produced = BlockNode(id, kind, declared, anchor, range, parts, label, valueKind)
+        val produced = BlockNode(id, kind, declared, anchor, range, parts, label, valueKind, isError)
         val refined = oracle?.valueKindOf(produced) ?: return produced
-        return if (refined == valueKind) produced else BlockNode(id, kind, declared, anchor, range, parts, label, refined)
+        return if (refined == valueKind) produced else BlockNode(id, kind, declared, anchor, range, parts, label, refined, isError)
     }
 
     override fun slot(
@@ -107,6 +108,7 @@ class EngineProjectionContext(
         range = node.range,
         parts = listOf(BlockPart.Field(field("text", node.text(), editable = true, range = node.range))),
         anchor = node,
+        isError = node.kind == NodeKind.ERROR,
     )
 
     private fun chrome(start: Int, end: Int): BlockField =

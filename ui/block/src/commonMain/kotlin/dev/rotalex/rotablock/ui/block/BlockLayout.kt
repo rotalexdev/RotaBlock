@@ -88,6 +88,9 @@ class PlacedBlock(
 
     /** Whether the block is a boolean value, which ends in a point instead of a corner. */
     val boolean: Boolean get() = block.valueKind == ValueKind.BOOLEAN && !hasMouth
+
+    /** Whether the parser could not read the text this block stands for. */
+    val isError: Boolean get() = block.isError
 }
 
 /**

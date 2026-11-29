@@ -43,6 +43,7 @@ interface ProjectionContext {
         anchor: DomNode? = null,
         label: String? = null,
         valueKind: ValueKind = ValueKind.UNKNOWN,
+        isError: Boolean = false,
     ): BlockNode
 
     /** Builds a slot that offers [templates] to a host that wants to create a child in it. */

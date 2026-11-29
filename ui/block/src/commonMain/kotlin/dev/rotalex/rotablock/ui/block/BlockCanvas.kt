@@ -307,7 +307,7 @@ private fun DrawScope.paintBlock(
     textStyle: TextStyle,
     metrics: BlockMetrics,
 ) {
-    val fill = palette.fill(block.block.category, block.block.valueKind)
+    val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
     if (focus == BlockFocus.Block(block.block.id)) {
         drawPath(silhouette, palette.focusRing, style = Stroke(width = metrics.grid * 1.5f))
