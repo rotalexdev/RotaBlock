@@ -1260,7 +1260,7 @@ text behaviour is unverified.
 | `D-7` | KDoc on public API only | Names, types and tests carry intent; comments rot | Comment-heavy code |
 | `D-8` | One bootstrap commit on `main`, then release-only | Governance needs a first commit | Rewriting history to fake a governed start |
 | `D-9` | Engram is authoritative for task documents, `odd/` is a mirror | Task state survives sessions without polluting the repository | Task documents committed to the repository |
-| `D-10` | Merge commits and single-line subjects | History stays traceable to pull requests | Squash-only, which loses the unit boundary |
+| `D-10` | Squash merges and single-line subjects | The repository allows squash only; a pull request lands as one commit named after its title | Merge commits, which keep every commit inside a pull request separate |
 | `D-11` | CI is the single automated enforcement point | A rule that is not checked is not a rule | Review-only enforcement |
 | `D-12` | Publishing coordinates deferred | No consumer exists yet | Guessing coordinates now |
 | `D-13` | Ranges are UTF-16 code units and `Document` is the only text owner | Matches Kotlin strings and every UI surface; keeps parser bytes at the seam (§6.1, §8.2) | Byte-based ranges in the public model, which forces every consumer to convert |
