@@ -116,3 +116,10 @@ private fun BlockObjectFocusPreview() {
     val container = tree.root.slots.first().children.first().slots.first().children.first()
     BlockCanvas(tree = tree, focus = BlockFocus.Block(container.id))
 }
+
+@Preview(widthDp = 620, heightDp = 260)
+@Composable
+private fun BlockErrorPreview() {
+    val tree = remember { JsonWorkspace.project("""{"path": ???}""") }
+    BlockCanvas(tree = tree)
+}

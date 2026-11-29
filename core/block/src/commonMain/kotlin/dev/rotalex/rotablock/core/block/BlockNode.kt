@@ -10,6 +10,10 @@ import dev.rotalex.rotablock.core.language.TextRange
  * [category] is the structural grammar of the block, which is what lets a slot answer whether it may hold
  * it. [anchor] is the node this block was projected from and is `null` only for synthetic chrome blocks.
  * [fields] and [slots] are views over [parts] and never a second source of truth.
+ *
+ * @property isError whether the parser could not read the region this block stands for. An opaque block is
+ * merely a kind the mapping does not describe; an error block is text the grammar rejected, and a surface
+ * marks it so a reader knows the text is there but not understood.
  */
 class BlockNode(
     val id: BlockId,
@@ -20,6 +24,7 @@ class BlockNode(
     val parts: List<BlockPart>,
     val label: String? = null,
     val valueKind: ValueKind = ValueKind.UNKNOWN,
+    val isError: Boolean = false,
 ) {
     /** The fields of this block, in part order. */
     val fields: List<BlockField> = parts.filterIsInstance<BlockPart.Field>().map { it.field }

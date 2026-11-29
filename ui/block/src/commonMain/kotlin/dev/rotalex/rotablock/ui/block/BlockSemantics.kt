@@ -20,7 +20,11 @@ internal class SemanticNode(val rect: Rect, val label: String, val focus: BlockF
 
 /** The label a screen reader reads for [block]: its mapping label when it has one, then its category. */
 internal fun blockLabel(block: BlockNode): String =
-    listOfNotNull(block.label, "${block.category.name.lowercase().replace('_', ' ')} block").joinToString(", ")
+    listOfNotNull(
+        block.label,
+        "${block.category.name.lowercase().replace('_', ' ')} block",
+        if (block.isError) "error" else null,
+    ).joinToString(", ")
 
 /** The label a screen reader reads for [field]: the role name its mapping gave it. */
 internal fun fieldLabel(field: BlockField): String = field.role

@@ -152,6 +152,11 @@ Category colours are chosen for mutual discriminability, not decoration, and eve
 exactly one. A nested block does **not** get a darker fill: category identity outranks depth, and the
 mouth already shows the background between levels.
 
+One fill is deliberately not a category: text the parser could not read is painted `0xFFB3261E` and
+keeps the same stroke derivation, so the mark survives every theme and can never be mistaken for a
+family. The block still edits and still projects; the colour says the text is present but not
+understood.
+
 ## 7. Ghosts
 
 An empty slot is a dashed outline at chip height, in the slot's category colour at reduced opacity,

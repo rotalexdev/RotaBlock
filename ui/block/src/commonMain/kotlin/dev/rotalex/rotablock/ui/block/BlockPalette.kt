@@ -17,6 +17,7 @@ import dev.rotalex.rotablock.core.block.ValueKind
  * @property ghostText the colour of the words that name what an empty slot accepts.
  * @property focusRing the ring that marks the focused block or field, which is the one hue no family uses.
  * @property focusGhost the emphasis an empty slot carries while it holds the focus.
+ * @property error the fill of a block whose text the parser could not read, which no family may reuse.
  */
 class BlockPalette(
     val declaration: Color = Color(0xFFC2185B),
@@ -29,9 +30,20 @@ class BlockPalette(
     val ghostText: Color = Color(0xFF6E6E6E),
     val focusRing: Color = Color(0xFF7C4DFF),
     val focusGhost: Color = Color(0x337C4DFF),
+    val error: Color = Color(0xFFB3261E),
 ) {
-    /** The fill of a block with [category] holding a value of [valueKind]. */
-    fun fill(category: SlotCategory, valueKind: ValueKind): Color = when (valueKind) {
+    /**
+     * The fill of a block with [category] holding a value of [valueKind].
+     *
+     * A block the parser could not read takes [error] whatever its category says, because its family is
+     * unknown and the one thing a reader must know is that the text is not understood.
+     */
+    fun fill(category: SlotCategory, valueKind: ValueKind, isError: Boolean = false): Color = when {
+        isError -> error
+        else -> fillOf(category, valueKind)
+    }
+
+    private fun fillOf(category: SlotCategory, valueKind: ValueKind): Color = when (valueKind) {
         ValueKind.OBJECT -> objectValue
         ValueKind.ARRAY -> arrayValue
         ValueKind.BOOLEAN -> booleanValue
