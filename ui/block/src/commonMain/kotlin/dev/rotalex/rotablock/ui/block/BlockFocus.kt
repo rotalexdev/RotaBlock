@@ -102,6 +102,53 @@ fun deleteIntent(focus: BlockFocus?): DeleteIntent = when (focus) {
     null, is BlockFocus.Field, is BlockFocus.Slot -> DeleteIntent.None
 }
 
+/** The direction an arrow key names. */
+enum class ArrowDirection { Up, Down, Left, Right }
+
+/** What an arrow key carries at [focus]. */
+sealed interface ArrowIntent {
+    /** The key belongs to the open field, or the surface offers nothing in that direction. */
+    data object None : ArrowIntent
+
+    /** Move the focus to [target]. */
+    data class MoveTo(val target: BlockFocus) : ArrowIntent
+}
+
+/**
+ * The intent an arrow key carries at [focus].
+ *
+ * A field keeps the key while the caret can still move: it is a single line, so a vertical arrow always
+ * leaves it, and a horizontal one leaves only at the boundary [atStart] or [atEnd] names. A block steps
+ * between blocks and an empty slot between holes, which is the walk `Tab` uses.
+ */
+fun arrowIntent(
+    layout: BlockLayout,
+    focus: BlockFocus?,
+    direction: ArrowDirection,
+    atStart: Boolean = false,
+    atEnd: Boolean = false,
+): ArrowIntent = when (focus) {
+    is BlockFocus.Field -> when (direction) {
+        ArrowDirection.Left -> moveTo(if (atStart) nextBlock(layout, focus, forward = false) else null)
+        ArrowDirection.Right -> moveTo(if (atEnd) nextBlock(layout, focus, forward = true) else null)
+        ArrowDirection.Up -> moveTo(nextBlock(layout, focus, forward = false))
+        ArrowDirection.Down -> moveTo(nextBlock(layout, focus, forward = true))
+    }
+    is BlockFocus.Slot -> when (direction) {
+        ArrowDirection.Up -> moveTo(nextHole(layout, focus, forward = false))
+        ArrowDirection.Down -> moveTo(nextHole(layout, focus, forward = true))
+        ArrowDirection.Left, ArrowDirection.Right -> ArrowIntent.None
+    }
+    else -> when (direction) {
+        ArrowDirection.Up -> moveTo(nextBlock(layout, focus, forward = false))
+        ArrowDirection.Down -> moveTo(nextBlock(layout, focus, forward = true))
+        ArrowDirection.Left, ArrowDirection.Right -> ArrowIntent.None
+    }
+}
+
+private fun moveTo(target: BlockFocus?): ArrowIntent =
+    if (target == null) ArrowIntent.None else ArrowIntent.MoveTo(target)
+
 /** What a backspace carries at [focus] while the open field holds a given text. */
 sealed interface BackspaceIntent {
     /** The key belongs to the field, or the block has nothing before it. */
