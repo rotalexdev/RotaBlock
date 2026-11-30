@@ -973,6 +973,12 @@ not listed again, because the ancestor covers the same text.
 - A drop emits one `Move`. A drop that the layout policy cannot express as two disjoint edits is refused
   in the UI, never approximated.
 
+The drop target is the position of the deepest block under the pointer inside its parent's slot, so a drop
+takes the place of the block it lands on. A drop is refused, and tinted with the error colour rather than
+silently ignored, when the slot is singular, when the categories differ (`I-9`), when the block would land
+where it already is, or when the target sits inside the dragged block. The pointer names a block and never a
+pixel, so the surface carries no insertion geometry of its own.
+
 ### 9.9 Accessibility
 
 - Every block exposes its role and its category to the accessibility tree, and every field exposes its
