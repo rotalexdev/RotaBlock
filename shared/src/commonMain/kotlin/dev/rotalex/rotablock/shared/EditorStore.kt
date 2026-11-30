@@ -11,6 +11,7 @@ import dev.rotalex.rotablock.core.block.BlockSlot
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.SlotRef
+import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.reanchor
 
@@ -79,6 +80,15 @@ class EditorStore(
     var draftText: String? = null
         private set
 
+    /**
+     * The selected range of document offsets, or `null` when nothing is selected.
+     *
+     * Offsets rather than block ids keep a selection meaningful across a reprojection; an edit that shortens
+     * the document clamps it instead of dropping it.
+     */
+    var selection: TextRange? by mutableStateOf(null)
+        private set
+
     private val past = ArrayDeque<String>()
 
     private val future = ArrayDeque<String>()
@@ -89,6 +99,16 @@ class EditorStore(
      * An edit that no longer resolves leaves the draft equal to the committed text, which [commit] then
      * treats as no change.
      */
+    /** Selects the whole document. */
+    fun selectAll() {
+        selection = TextRange(0, snapshot.text.length)
+    }
+
+    /** Drops the selection. */
+    fun clearSelection() {
+        selection = null
+    }
+
     fun edit(edit: BlockEdit) {
         draftText = apply(edit, snapshot.tree, snapshot.text)
     }
@@ -106,7 +126,7 @@ class EditorStore(
         remember(snapshot.text)
         val version = snapshot.version + 1
         val tree = project(pending, version)
-        snapshot = Snapshot(pending, version, tree)
+        settle(Snapshot(pending, version, tree))
         focus = focus?.let { current -> reanchor(current, tree) }
     }
 
@@ -232,13 +252,18 @@ class EditorStore(
         remember(snapshot.text)
         val version = snapshot.version + 1
         val tree = project(next, version)
-        snapshot = Snapshot(next, version, tree)
+        settle(Snapshot(next, version, tree))
         return tree
     }
 
     private fun remember(text: String) {
         push(text)
         future.clear()
+    }
+
+    private fun settle(next: Snapshot) {
+        snapshot = next
+        selection = selection?.let { TextRange(minOf(it.start, next.text.length), minOf(it.end, next.text.length)) }
     }
 
     private fun push(text: String) {
@@ -250,7 +275,7 @@ class EditorStore(
         if (text == snapshot.text) return
         val version = snapshot.version + 1
         val tree = project(text, version)
-        snapshot = Snapshot(text, version, tree)
+        settle(Snapshot(text, version, tree))
         focus = focus?.let { current -> reanchor(current, tree) }
     }
 

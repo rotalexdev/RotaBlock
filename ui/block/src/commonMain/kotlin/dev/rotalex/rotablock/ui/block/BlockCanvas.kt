@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
+import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.ui.block.DeleteIntent
@@ -100,6 +101,7 @@ fun BlockCanvas(
     modifier: Modifier = Modifier,
     palette: BlockPalette = BlockPalette(),
     focus: BlockFocus? = null,
+    selection: TextRange? = null,
     onFocus: (BlockFocus?) -> Unit = {},
     onEdit: (BlockEdit) -> Unit = {},
     onCommit: () -> Unit = {},
@@ -109,6 +111,8 @@ fun BlockCanvas(
     onDelete: (BlockId) -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onSelectAll: () -> Unit = {},
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -230,14 +234,36 @@ fun BlockCanvas(
                             }
                         }
                     }
-                    Key.Escape -> {
-                        if (fieldFocus != null) {
+                    Key.A -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (selectAllIntent(focus)) {
+                                SelectAllIntent.None -> false
+                                SelectAllIntent.SelectDocument -> {
+                                    onSelectAll()
+                                    true
+                                }
+                            }
+                        }
+                    }
+                    Key.Escape -> when (escapeIntent(focus, selection != null)) {
+                        EscapeIntent.RevertField -> {
                             emit(original)
                             onCommit()
+                            slotValue = TextFieldValue("")
+                            onFocus(null)
+                            true
                         }
-                        slotValue = TextFieldValue("")
-                        onFocus(null)
-                        true
+                        EscapeIntent.ClearSelection -> {
+                            onClearSelection()
+                            true
+                        }
+                        EscapeIntent.ClearFocus -> {
+                            slotValue = TextFieldValue("")
+                            onFocus(null)
+                            true
+                        }
                     }
                     else -> false
                 }
@@ -262,6 +288,10 @@ fun BlockCanvas(
                 val editing = fieldFocus
                 layout.blocks.forEach { block ->
                     paintBlock(block, focus, editing, palette, measurer, textStyle, metrics)
+                }
+                val selected = selection?.let { blocksInSelection(layout, it).toSet() }.orEmpty()
+                if (selected.isNotEmpty()) {
+                    layout.blocks.forEach { block -> tintSelection(block, selected, palette, metrics) }
                 }
                 layout.ghost?.let { ghost ->
                     paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
@@ -295,6 +325,19 @@ fun BlockCanvas(
                 )
             }
         }
+    }
+}
+
+private fun DrawScope.tintSelection(
+    block: PlacedBlock,
+    selected: Set<BlockId>,
+    palette: BlockPalette,
+    metrics: BlockMetrics,
+) {
+    if (block.block.id in selected) {
+        drawPath(silhouetteOf(block, metrics), palette.focusGhost)
+    } else {
+        block.children.forEach { child -> tintSelection(child, selected, palette, metrics) }
     }
 }
 

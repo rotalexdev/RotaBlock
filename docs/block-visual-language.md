@@ -167,6 +167,12 @@ A ghost whose slot accepts a boolean is drawn as the same hexagon the value itse
 hollow shape and the filled shape are the same shape. That is the whole point of a socket shape: the
 reader recognises what fits before reading the label.
 
+The label comes from the mapping's own notation for the hole, so a JSON member reads `member`, an element
+reads `element` and a value reads `value`: the vocabulary is the language's, not the framework's.
+
+A selected block is tinted with the focus ghost's tint over its own silhouette, never with a new colour: a
+selection is as transient as focus, and reusing the token keeps one meaning per tint.
+
 ## 8. Acceptance
 
 A render is accepted when all of the following hold, checked on the preview rather than in source:
