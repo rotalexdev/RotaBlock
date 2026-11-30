@@ -3,6 +3,7 @@ package dev.rotalex.rotablock.ui.block
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -135,6 +136,10 @@ fun BlockCanvas(
     val fieldFocus = focus as? BlockFocus.Field
     val fieldToken = fieldFocus?.let { focusedToken(layout, it) }
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
+    var dragged by remember { mutableStateOf<BlockId?>(null) }
+    var dragPoint by remember { mutableStateOf(Offset.Zero) }
+    val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint) }
+    val dropAccepted = dragged != null && dropTarget != null && acceptsDrop(tree, dropTarget, dragged!!)
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
     var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
@@ -285,6 +290,27 @@ fun BlockCanvas(
                             focusRequester.requestFocus()
                             onFocus(focusAt(layout, point))
                         }
+                    }
+                    .pointerInput(layout) {
+                        detectDragGestures(
+                            onDragStart = { point ->
+                                dragged = focusAt(layout, point)?.id
+                                dragPoint = point
+                            },
+                            onDrag = { change, delta ->
+                                change.consume()
+                                dragPoint += delta
+                            },
+                            onDragEnd = {
+                                val id = dragged
+                                val target = dropTargetAt(layout, tree, dragPoint)
+                                if (id != null && target != null && acceptsDrop(tree, target, id)) {
+                                    onEdit(moveFor(target, id))
+                                }
+                                dragged = null
+                            },
+                            onDragCancel = { dragged = null },
+                        )
                     },
             ) {
                 val editing = fieldFocus
@@ -294,6 +320,10 @@ fun BlockCanvas(
                 val selected = selection?.let { blocksInSelection(layout, it).toSet() }.orEmpty()
                 if (selected.isNotEmpty()) {
                     layout.blocks.forEach { block -> tintSelection(block, selected, palette, metrics) }
+                }
+                if (dropTarget != null) {
+                    val tint = if (dropAccepted) palette.focusGhost else palette.error.copy(alpha = 0.25f)
+                    layout.blocks.forEach { block -> tintDrop(block, dropTarget.ownerId, tint, metrics) }
                 }
                 layout.ghost?.let { ghost ->
                     paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
@@ -327,6 +357,19 @@ fun BlockCanvas(
                 )
             }
         }
+    }
+}
+
+private fun DrawScope.tintDrop(
+    block: PlacedBlock,
+    owner: BlockId,
+    tint: Color,
+    metrics: BlockMetrics,
+) {
+    if (block.block.id == owner) {
+        drawPath(silhouetteOf(block, metrics), tint)
+    } else {
+        block.children.forEach { child -> tintDrop(child, owner, tint, metrics) }
     }
 }
 
