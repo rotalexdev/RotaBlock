@@ -46,7 +46,8 @@ class FakeProjectionContext(override val source: CharSequence) : ProjectionConte
         range: TextRange?,
         valueKind: ValueKind,
         templates: List<BlockTemplate>,
-    ): BlockSlot = BlockSlot(category, children, multiple, range, valueKind, templates)
+        expects: String?,
+    ): BlockSlot = BlockSlot(category, children, multiple, range, valueKind, templates, expects)
 
     override fun field(role: String, text: String, editable: Boolean, range: TextRange?): BlockField =
         BlockField(role, text, editable, range)

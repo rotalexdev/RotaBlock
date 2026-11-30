@@ -65,7 +65,16 @@ class ReconciliationTest {
         val pair = members(JsonWorkspace.project("""{"a": }""")).single()
 
         assertTrue(pair.slots.single().children.isEmpty())
-        assertTrue(ghostOf(pair.slots.single()) != null)
+        assertEquals("value", ghostOf(pair.slots.single())?.label)
+    }
+
+    @Test
+    fun everyEmptyHoleIsNamedByItsMapping() {
+        val objectGhost = document(JsonWorkspace.project("{}")).slots.single()
+        val arrayGhost = document(JsonWorkspace.project("[]")).slots.single()
+
+        assertEquals("member", ghostOf(objectGhost)?.label)
+        assertEquals("element", ghostOf(arrayGhost)?.label)
     }
 
     @Test

@@ -28,10 +28,16 @@ class EngineProjectionContext(
     private val oracle: ValueKindOracle?,
 ) : ProjectionContext {
     private var synthetic = 0
+    private var ownerKind: NodeKind? = null
 
     /** Projects [node]: through its mapping when the mapping handles its kind, as one opaque block otherwise. */
-    fun projectNode(node: DomNode): BlockNode =
-        if (mapping != null && node.kind in mapping.handles) mapping.project(node, this) else opaque(node)
+    fun projectNode(node: DomNode): BlockNode {
+        val outer = ownerKind
+        ownerKind = node.kind
+        val projected = if (mapping != null && node.kind in mapping.handles) mapping.project(node, this) else opaque(node)
+        ownerKind = outer
+        return projected
+    }
 
     override fun textOf(node: DomNode): String = node.text()
 
@@ -101,7 +107,10 @@ class EngineProjectionContext(
         range: TextRange?,
         valueKind: ValueKind,
         templates: List<BlockTemplate>,
-    ): BlockSlot = BlockSlot(category, children, multiple, range, valueKind, templates)
+        expects: String?,
+    ): BlockSlot = BlockSlot(category, children, multiple, range, valueKind, templates, expects ?: notationOf())
+
+    private fun notationOf(): String? = ownerKind?.let { mapping?.notation(it)?.hole }
 
     override fun field(role: String, text: String, editable: Boolean, range: TextRange?): BlockField =
         BlockField(role, text, editable, range)

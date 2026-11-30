@@ -20,7 +20,7 @@ fun ghostOf(slot: BlockSlot): SlotGhost? {
     if (slot.children.isNotEmpty()) return null
     return SlotGhost(
         category = slot.category,
-        label = labelOf(slot.category, slot.valueKind),
+        label = slot.expects ?: labelOf(slot.category, slot.valueKind),
         boolean = slot.valueKind == ValueKind.BOOLEAN,
     )
 }

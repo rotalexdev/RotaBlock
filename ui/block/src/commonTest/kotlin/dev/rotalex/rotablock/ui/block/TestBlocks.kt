@@ -78,12 +78,14 @@ internal fun slotOf(
     children: List<BlockNode>,
     valueKind: ValueKind = ValueKind.UNKNOWN,
     multiple: Boolean = false,
+    expects: String? = null,
 ): BlockSlot = BlockSlot(
     category = category,
     children = children,
     multiple = multiple,
     range = null,
     valueKind = valueKind,
+    expects = expects,
 )
 
 internal fun withParts(
