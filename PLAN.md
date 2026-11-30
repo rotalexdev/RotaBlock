@@ -525,9 +525,9 @@ A `BlockMapping` describes one language, or one host dialect, to the engine.
 | `serialize(block): String` | Defaults to concatenating parts in order, recursing into slots. Runs only on created or edited blocks, never on the whole file. |
 | `notation(kind): KindNotation?` | Optional declarative description of how a kind is presented and what may be typed into its holes (§9.5, `D-20`). |
 
-`ProjectionContext` is the seam between a mapping and the engine: `source`, `textOf`, `carve`, `child`,
-`node`, and the `block`/`slot`/`field` factories that let the engine own id assignment and category
-resolution.
+`ProjectionContext` is the seam between a mapping and the engine: `source`, `textOf`, `carve`, `child`
+(which yields nothing for a region that covers no text), `node`, and the `block`/`slot`/`field` factories
+that let the engine own id assignment and category resolution.
 
 A mapping is a **pure description**. It never mutates, never owns a document, never decides ids and never
 touches text. That is what lets one engine serve every language (`P-4`) and what makes a language module a
@@ -702,7 +702,7 @@ Parsers are total and recover; the framework must not have a second failure mode
 
 | Situation | Behaviour |
 | --- | --- |
-| Parser reports `ERROR` node | Project as an opaque editable block, flagged as error, with the error text editable as a whole |
+| Parser reports `ERROR` node | Project as an opaque editable block, flagged as error, with the error text editable as a whole. A region covering no text is an absence, not a block (§9.5) |
 | Document is empty | Root block with a single empty, editable slot; never a tree with no blocks |
 | Kind has no mapping | Opaque collapse (`I-5`) |
 | Reference no longer resolves | Empty edit list (`I-4`) |
@@ -927,6 +927,10 @@ restricted (`§4.3`, `D-20`):
    the next keystroke. Nothing is refused and nothing is lost (`I-5`).
 5. Autocompletion, where the mapping provides notation, offers the tokens the grammar expects at the
    current position; it never blocks a keystroke.
+
+A region the parser could not read that covers no text is an absence, not a block: the slot stays empty and
+offers its ghost, so the place where a value was expected is the same hole the user types into, and the
+text then enters through item 1 like any other.
 
 A slot accepts text on `Enter` and the projection decides what that text became, so a hole is never a dead
 end: the text enters the document first and the structure is read back from it. `Escape` discards what was

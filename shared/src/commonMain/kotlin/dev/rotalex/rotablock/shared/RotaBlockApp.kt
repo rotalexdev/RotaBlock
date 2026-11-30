@@ -123,3 +123,10 @@ private fun BlockErrorPreview() {
     val tree = remember { JsonWorkspace.project("""{"path": ???}""") }
     BlockCanvas(tree = tree)
 }
+
+@Preview(widthDp = 620, heightDp = 260)
+@Composable
+private fun BlockMissingValuePreview() {
+    val tree = remember { JsonWorkspace.project("""{"path": }""") }
+    BlockCanvas(tree = tree)
+}

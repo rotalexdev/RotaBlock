@@ -5,6 +5,7 @@ import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.ui.block.BlockFocus
+import dev.rotalex.rotablock.ui.block.ghostOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -60,14 +61,19 @@ class ReconciliationTest {
     }
 
     @Test
-    fun typingIntoAnUnreadableBlockKeepsTheFirstNodeAndSiblingsTheRest() {
-        val store = EditorStore("""{"a": }""")
-        val broken = members(store.snapshot.tree).single().slots.flatMap { slot -> slot.children }.single()
-        assertTrue(broken.isError)
-        val field = broken.fields.indexOfFirst { candidate -> candidate.editable }
+    fun aMissingValueIsAnAbsenceThatOffersItsGhost() {
+        val pair = members(JsonWorkspace.project("""{"a": }""")).single()
 
-        store.edit(BlockEdit.SetField(BlockRef(broken.id), field, "1, 2"))
-        store.commit()
+        assertTrue(pair.slots.single().children.isEmpty())
+        assertTrue(ghostOf(pair.slots.single()) != null)
+    }
+
+    @Test
+    fun typingIntoAMissingValueKeepsTheFirstNodeAndSiblingsTheRest() {
+        val store = EditorStore("""{"a": }""")
+        val pair = members(store.snapshot.tree).single()
+
+        store.replaceWithText(pair.id, 0, "1, 2")
 
         assertEquals("""{"a":1, 2 }""", store.snapshot.text)
         val after = members(store.snapshot.tree)
@@ -78,14 +84,15 @@ class ReconciliationTest {
 
     @Test
     fun anUnreadableBlockReparsesIntoStructureOnceItsTextIsCommitted() {
-        val store = EditorStore("""{"a": }""")
-        val broken = members(store.snapshot.tree).single().slots.flatMap { slot -> slot.children }.single()
+        val store = EditorStore("???")
+        val broken = document(store.snapshot.tree)
+        assertTrue(broken.isError)
 
         store.edit(BlockEdit.SetField(BlockRef(broken.id), 0, """{"b": 2}"""))
         store.commit()
 
-        assertEquals("""{"a":{"b": 2} }""", store.snapshot.text)
+        assertEquals("""{"b": 2}""", store.snapshot.text)
         assertTrue(marked(store.snapshot.tree).isEmpty())
-        assertEquals("json.object", valueOf(members(store.snapshot.tree).single()).single().kind.id)
+        assertEquals("json.object", document(store.snapshot.tree).kind.id)
     }
 }

@@ -75,7 +75,7 @@ class JsonBlockMapping : BlockMapping {
             BlockPart.Slot(
                 context.slot(
                     category = category,
-                    children = children.map(context::child),
+                    children = children.mapNotNull(context::child),
                     multiple = true,
                     range = TextRange(first.range.start, last.range.end),
                     templates = templates,
@@ -108,7 +108,7 @@ class JsonBlockMapping : BlockMapping {
             BlockPart.Slot(
                 context.slot(
                     category = SlotCategory.EXPRESSION,
-                    children = listOf(context.child(value)),
+                    children = listOfNotNull(context.child(value)),
                     multiple = false,
                     range = value.range,
                     valueKind = blockKindOf(value),

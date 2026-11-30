@@ -32,7 +32,7 @@ class ProjectionContextTest {
     @Test
     fun childProjectsOneNodeInIsolation() {
         val context = FakeProjectionContext(source)
-        val block = context.child(node)
+        val block = context.child(node)!!
         assertEquals(listOf(node), context.projected)
         assertEquals(NodeKind("Call"), block.kind)
     }
@@ -53,8 +53,8 @@ class ProjectionContextTest {
     @Test
     fun eachBlockGetsItsOwnId() {
         val context = FakeProjectionContext(source)
-        val first = context.child(node)
-        val second = context.child(node)
+        val first = context.child(node)!!
+        val second = context.child(node)!!
         assertTrue(first.id != second.id)
     }
 }

@@ -24,8 +24,14 @@ interface ProjectionContext {
      */
     fun carve(node: DomNode): List<BlockPart>
 
-    /** Projects one child node in isolation. */
-    fun child(node: DomNode): BlockNode
+    /**
+     * Projects one child node in isolation, or `null` when the child occupies no text at all.
+     *
+     * A region the parser could not read that covers no text is an absence: something was expected there and
+     * nothing is. Projecting it would invent a block for nothing, so a slot holding only that region stays
+     * empty and offers its ghost instead.
+     */
+    fun child(node: DomNode): BlockNode?
 
     /**
      * The category a block of [kind] declares.
