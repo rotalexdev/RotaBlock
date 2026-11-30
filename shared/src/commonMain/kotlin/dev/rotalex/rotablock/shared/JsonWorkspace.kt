@@ -2,8 +2,10 @@ package dev.rotalex.rotablock.shared
 
 import dev.rotalex.rotablock.core.block.BLOCK_MAPPING_EP
 import dev.rotalex.rotablock.core.block.BlockEdit
+import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockProjectionService
 import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.engine.EditCompiler
 import dev.rotalex.rotablock.core.engine.EngineProjectionService
 import dev.rotalex.rotablock.core.language.Document
 import dev.rotalex.rotablock.core.language.LanguageAdapter
@@ -37,6 +39,20 @@ object JsonWorkspace {
     fun apply(edit: BlockEdit, tree: BlockTree, text: String): String {
         val edits = service.compile(edit, tree)
         if (edits.isEmpty()) return text
+        return Document(text).edit(edits).text.toString()
+    }
+
+    private val compiler = EditCompiler()
+
+    /**
+     * Splits the element [id] at [offset] when the JSON layout policy has a rule for it, or returns `null`.
+     *
+     * JSON has no element that splits, so this answers `null` for every offset and `Enter` only commits. The
+     * parameter list exists so the store can be given a language that does split.
+     */
+    fun split(id: BlockId, offset: Int, tree: BlockTree, text: String): String? {
+        val edits = compiler.split(id, offset, tree)
+        if (edits.isEmpty()) return null
         return Document(text).edit(edits).text.toString()
     }
 

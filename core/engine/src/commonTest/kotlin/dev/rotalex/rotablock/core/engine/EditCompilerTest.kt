@@ -246,6 +246,20 @@ class EditCompilerTest : EditCompilerConformance() {
         listOf(BlockPart.Field(BlockField("text", text, true, range))),
     )
 
+    @Test
+    fun aLayoutPolicyMaySplitAnElementAtTheCaret() {
+        val split = compiler.split(BlockId("one"), 2, tree)
+
+        assertEquals(listOf(DocumentEdit(2, 0, ", ")), split)
+    }
+
+    @Test
+    fun aPolicyThatDoesNotSplitLeavesTheElementWhole() {
+        val split = compiler.split(BlockId("one"), 1, tree)
+
+        assertEquals(emptyList(), split)
+    }
+
     private object CommaLayout : LayoutPolicy {
         override val separator: SeparatorStyle = SeparatorStyle.Comma
         override val trailingSeparator: Boolean = false
@@ -266,5 +280,8 @@ class EditCompilerTest : EditCompilerConformance() {
             context.next != null -> listOf(DocumentEdit(offset + elementText.length, 0, ", "))
             else -> emptyList()
         }
+
+        override fun onSplit(elementRange: TextRange, offset: Int, context: LayoutContext): List<DocumentEdit> =
+            if (offset == elementRange.end) listOf(DocumentEdit(offset, 0, ", ")) else emptyList()
     }
 }

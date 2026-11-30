@@ -83,6 +83,20 @@ interface LayoutPolicy {
      */
     fun onInsert(offset: Int, elementText: String, context: LayoutContext): List<DocumentEdit>
 
+    /**
+     * The edits that split [elementRange] in two when a field is committed at [offset].
+     *
+     * The engine asks after the field's text is committed, so [offset] addresses the element as the document
+     * now reads. A policy with nothing to split returns no edits, which is the default: `Enter` then only
+     * commits.
+     *
+     * @param elementRange the range of the element being split.
+     * @param offset the document offset the caret sits at.
+     * @param context the source and the neighbouring elements, when they exist.
+     */
+    fun onSplit(elementRange: TextRange, offset: Int, context: LayoutContext): List<DocumentEdit> =
+        emptyList()
+
     companion object {
         /**
          * The naive result: no separator, no trailing separator and no indentation.

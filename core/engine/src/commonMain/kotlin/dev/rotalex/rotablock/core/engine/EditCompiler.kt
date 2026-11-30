@@ -43,6 +43,25 @@ class EditCompiler(
         return TextEdits.normalize(edits, tree.root.range.end)
     }
 
+    /**
+     * The edits that split the element [id] at [offset], or none when its layout policy does not split.
+     *
+     * A split is the layout's answer to committing a field with `Enter` (§9.4). The policy may only edit
+     * inside the element, so it cannot move text the element does not own.
+     */
+    fun split(id: BlockId, offset: Int, tree: BlockTree): List<DocumentEdit> {
+        val block = tree.block(id) ?: return emptyList()
+        if (offset < block.range.start || offset > block.range.end) return emptyList()
+        val layout = layoutOf(tree)
+        val edits = layout.onSplit(block.range, offset, LayoutContext(element = block.range, previous = null, next = null))
+        edits.forEach { edit ->
+            if (edit.offset < block.range.start || edit.offset > block.range.end) {
+                throw IllegalStateException("A layout policy may only split inside ${block.range}, but placed an edit at ${edit.offset}.")
+            }
+        }
+        return TextEdits.normalize(edits, tree.root.range.end)
+    }
+
     private fun layoutOf(tree: BlockTree): LayoutPolicy =
         mappings.extensions().firstOrNull { tree.language in it.languages }?.layout ?: LayoutPolicy.NONE
 

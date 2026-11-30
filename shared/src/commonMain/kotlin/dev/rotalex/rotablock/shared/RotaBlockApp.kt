@@ -68,6 +68,7 @@ private fun RotaBlockWorkspace(document: String) {
             onDelete = { block -> store.delete(block) },
             onUndo = { store.undo() },
             onRedo = { store.redo() },
+            onSplit = { caret -> store.splitAt(caret) },
             onClearSelection = { store.clearSelection() },
             onSelectAll = { store.selectAll() },
             modifier = Modifier.fillMaxHeight().weight(0.55f),
