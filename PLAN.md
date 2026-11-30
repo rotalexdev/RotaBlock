@@ -546,6 +546,7 @@ per-language value, not an engine rule (`D-21`).
 | `indent: IndentStyle` | `None`, or `Spaces(unit)` / `Tabs`, with the rule for nested statements. |
 | `onDelete(elementRange, context): List<DocumentEdit>` | The language's own answer for which owned syntax disappears with an element. |
 | `onInsert(offset, elementText, context): List<DocumentEdit>` | The language's own answer for which separators appear. |
+| `onSplit(elementRange, offset, context): List<DocumentEdit>` | The language's own answer for how an element becomes two. Defaults to none, so committing a field only commits. |
 
 The engine never computes whitespace itself; it asks the mapping's policy and validates the result
 (`I-3`, `I-16`). A language that has nothing to say uses `LayoutPolicy.NONE`, which produces the naive
@@ -805,7 +806,8 @@ Layout policy for JSON: separator `Custom(leading = "", trailing = ", ")`, which
 the examples below require (`Comma` alone cannot express the space), `trailingSeparator = false`, indent
 `None` (JSON layout is the user's; the framework does not reformat), and the `onDelete`/`onInsert` rules
 that the examples in §6.5 spell out: removal takes the following separator, or the preceding one when the
-element is last, and insertion places a separator only when the element joins an existing one.
+element is last, and insertion places a separator only when the element joins an existing one. JSON has no
+element that splits, so it declares no `onSplit` and committing a field with `Enter` only commits.
 
 Acceptance criteria for the reference language, all asserted by golden tests:
 
@@ -892,7 +894,7 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | Key | In a field | On a block | On an empty slot |
 | --- | --- | --- | --- |
 | `Tab` / `Shift+Tab` | Commit and move to the next or previous hole | Focus the first hole | Focus the first field |
-| `Enter` | Commit; a layout rule may split the element | Insert a statement after, per `InsertTemplate` | Insert the default template |
+| `Enter` | Commit, then ask `onSplit` at the caret | Insert a statement after, per `InsertTemplate` | Insert the default template |
 | `Backspace` at field start | Delete the preceding element if the field is empty | `Delete` | Nothing |
 | `Escape` | Revert the field to its committed text | Clear selection | Clear focus |
 | Arrow keys | Move within the field; leave it at a boundary | Move between blocks | Move between holes |

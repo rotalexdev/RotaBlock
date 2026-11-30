@@ -111,6 +111,7 @@ fun BlockCanvas(
     onDelete: (BlockId) -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
+    onSplit: (Int) -> Unit = {},
     onClearSelection: () -> Unit = {},
     onSelectAll: () -> Unit = {},
 ) {
@@ -185,6 +186,7 @@ fun BlockCanvas(
                         EnterIntent.None -> false
                         EnterIntent.Commit -> {
                             commit()
+                            onSplit(value.selection.start)
                             true
                         }
                         is EnterIntent.InsertAfter -> {

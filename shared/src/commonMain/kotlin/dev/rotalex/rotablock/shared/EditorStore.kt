@@ -60,6 +60,7 @@ class EditorStore(
     text: String,
     private val project: (text: String, version: Long) -> BlockTree = JsonWorkspace::project,
     private val apply: (edit: BlockEdit, tree: BlockTree, text: String) -> String = JsonWorkspace::apply,
+    private val split: (BlockId, Int, BlockTree, String) -> String? = JsonWorkspace::split,
 ) {
     /**
      * The committed document. Reading it inside a composition subscribes that composition to every commit.
@@ -128,6 +129,25 @@ class EditorStore(
         val tree = project(pending, version)
         settle(Snapshot(pending, version, tree))
         focus = focus?.let { current -> reanchor(current, tree) }
+    }
+
+    /**
+     * Splits the element under the focused field at [caret], which counts characters into that field.
+     *
+     * Called after a commit, so the tree and the focus already describe the committed text: the layout policy
+     * sees the element as the document now reads. A language that does not split leaves it as the commit left
+     * it.
+     */
+    fun splitAt(caret: Int) {
+        val target = focus as? BlockFocus.Field ?: return
+        val block = snapshot.tree.block(target.id) ?: return
+        val start = block.fields.getOrNull(target.index)?.range?.start ?: return
+        val text = split(target.id, start + caret, snapshot.tree, snapshot.text) ?: return
+        if (text == snapshot.text) return
+        remember(snapshot.text)
+        val version = snapshot.version + 1
+        settle(Snapshot(text, version, project(text, version)))
+        focus = focus?.let { current -> reanchor(current, snapshot.tree) }
     }
 
     /**
