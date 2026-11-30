@@ -316,7 +316,7 @@ private fun ownedHoles(layout: BlockLayout): List<Pair<BlockFocus.Slot, Int>> {
     return holes
 }
 
-private fun deepestAt(blocks: List<PlacedBlock>, point: Offset): PlacedBlock? {
+internal fun deepestAt(blocks: List<PlacedBlock>, point: Offset): PlacedBlock? {
     for (block in blocks) {
         if (!block.rect.contains(point)) continue
         return deepestAt(block.children, point) ?: block
