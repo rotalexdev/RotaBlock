@@ -20,11 +20,8 @@ class BrokenDocumentTest {
     private fun marked(tree: BlockTree): List<BlockNode> = blocks(tree).filter { block -> block.isError }
 
     @Test
-    fun aMissingTokenIsMarkedWhereTheDocumentBreaks() {
-        val marked = marked(JsonWorkspace.project("""{"a": }"""))
-
-        assertEquals(1, marked.size)
-        assertTrue(marked.single().fields.all { field -> field.editable })
+    fun aMissingTokenIsAnAbsenceAndMarksNothing() {
+        assertTrue(marked(JsonWorkspace.project("""{"a": }""")).isEmpty())
     }
 
     @Test

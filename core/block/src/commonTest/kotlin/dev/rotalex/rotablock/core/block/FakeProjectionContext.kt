@@ -19,7 +19,7 @@ class FakeProjectionContext(override val source: CharSequence) : ProjectionConte
         )
     }
 
-    override fun child(node: DomNode): BlockNode {
+    override fun child(node: DomNode): BlockNode? {
         projected += node
         return block(node.kind, node.range, emptyList(), node)
     }

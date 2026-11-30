@@ -42,19 +42,21 @@ class EngineProjectionContext(
         val parts = mutableListOf<BlockPart>()
         var cursor = node.range.start
         node.children.forEach { childNode ->
-            if (childNode.range.start > cursor) {
-                parts += BlockPart.Field(chrome(cursor, childNode.range.start))
-            }
             val projected = child(childNode)
-            parts += BlockPart.Slot(
-                slot(
-                    category = SlotCategory.OPAQUE,
-                    children = listOf(projected),
-                    multiple = false,
-                    range = childNode.range,
-                    valueKind = projected.valueKind,
-                ),
-            )
+            if (projected != null) {
+                if (childNode.range.start > cursor) {
+                    parts += BlockPart.Field(chrome(cursor, childNode.range.start))
+                }
+                parts += BlockPart.Slot(
+                    slot(
+                        category = SlotCategory.OPAQUE,
+                        children = listOf(projected),
+                        multiple = false,
+                        range = childNode.range,
+                        valueKind = projected.valueKind,
+                    ),
+                )
+            }
             cursor = childNode.range.end
         }
         if (node.range.end > cursor) {
@@ -63,7 +65,8 @@ class EngineProjectionContext(
         return parts
     }
 
-    override fun child(node: DomNode): BlockNode = projectNode(node)
+    override fun child(node: DomNode): BlockNode? =
+        if (node.kind == NodeKind.ERROR && node.range.length == 0) null else projectNode(node)
 
     override fun category(kind: NodeKind): SlotCategory {
         val declared = mapping?.categories?.get(kind)
