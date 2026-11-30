@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.BlockOutline
@@ -57,6 +58,7 @@ private fun RotaBlockWorkspace(document: String) {
         BlockCanvas(
             tree = tree,
             focus = store.focus,
+            selection = store.selection,
             onFocus = { next -> store.focusOn(next) },
             onEdit = { edit -> store.edit(edit) },
             onCommit = { store.commit() },
@@ -66,6 +68,8 @@ private fun RotaBlockWorkspace(document: String) {
             onDelete = { block -> store.delete(block) },
             onUndo = { store.undo() },
             onRedo = { store.redo() },
+            onClearSelection = { store.clearSelection() },
+            onSelectAll = { store.selectAll() },
             modifier = Modifier.fillMaxHeight().weight(0.55f),
         )
     }
@@ -129,4 +133,12 @@ private fun BlockErrorPreview() {
 private fun BlockMissingValuePreview() {
     val tree = remember { JsonWorkspace.project("""{"path": }""") }
     BlockCanvas(tree = tree)
+}
+
+@Preview(widthDp = 620, heightDp = 260)
+@Composable
+private fun BlockSelectionPreview() {
+    val text = """{"path": ???}"""
+    val tree = remember { JsonWorkspace.project(text) }
+    BlockCanvas(tree = tree, selection = TextRange(0, text.length))
 }

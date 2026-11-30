@@ -97,6 +97,26 @@ sealed interface DeleteIntent {
 }
 
 /** The intent a delete carries at [focus]. */
+/** What `Escape` means where the user is. */
+enum class EscapeIntent { RevertField, ClearSelection, ClearFocus }
+
+/** What `Escape` does at [focus], given whether a selection is active. */
+fun escapeIntent(focus: BlockFocus?, hasSelection: Boolean): EscapeIntent = when {
+    focus is BlockFocus.Field -> EscapeIntent.RevertField
+    focus is BlockFocus.Slot -> EscapeIntent.ClearFocus
+    hasSelection -> EscapeIntent.ClearSelection
+    else -> EscapeIntent.ClearFocus
+}
+
+/** What `Ctrl+A` means where the user is. */
+enum class SelectAllIntent { None, SelectDocument }
+
+/** What `Ctrl+A` does at [focus]: a field owns the key, everything else selects the document. */
+fun selectAllIntent(focus: BlockFocus?): SelectAllIntent = when (focus) {
+    is BlockFocus.Field, is BlockFocus.Slot -> SelectAllIntent.None
+    else -> SelectAllIntent.SelectDocument
+}
+
 fun deleteIntent(focus: BlockFocus?): DeleteIntent = when (focus) {
     is BlockFocus.Block -> DeleteIntent.DeleteBlock(focus.id)
     null, is BlockFocus.Field, is BlockFocus.Slot -> DeleteIntent.None

@@ -897,6 +897,7 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | `Escape` | Revert the field to its committed text | Clear selection | Clear focus |
 | Arrow keys | Move within the field; leave it at a boundary | Move between blocks | Move between holes |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | The field's own undo, never the document's | Undo or redo the last interaction | Undo or redo the last interaction |
+| `Ctrl+A` | The field's own select all | Select the whole document | Select the whole document |
 
 The table is normative: the same key has the same meaning in every language, and a language cannot
 override it (that is a variation the plan refuses on purpose, `§4.1`).
@@ -955,6 +956,12 @@ can split a field — the parser may see an identifier as two nodes mid-composit
 Caret and selection are **document offsets**, never block-relative positions, which is the practical
 benefit of text being the truth (`P-1`): an offset survives any re-projection, any id change and any
 incremental path. Block-level selection is a `TextRange` plus the set of blocks whose ranges it covers.
+
+The store holds that range and nothing else: no block id is stored as selected, so a projection that renames
+every block leaves the selection intact. `Ctrl+A` selects the whole document, `Escape` clears it when no
+field is open (`§9.4`), and an edit that shortens the document clamps it rather than dropping it. The covered
+blocks are derived from the projection when they are drawn, and a block whose ancestor is already covered is
+not listed again, because the ancestor covers the same text.
 
 ### 9.8 Drag and drop
 
