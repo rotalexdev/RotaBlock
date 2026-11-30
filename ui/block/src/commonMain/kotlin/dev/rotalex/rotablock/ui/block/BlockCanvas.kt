@@ -138,7 +138,7 @@ fun BlockCanvas(
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
     var dragged by remember { mutableStateOf<BlockId?>(null) }
     var dragPoint by remember { mutableStateOf(Offset.Zero) }
-    val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint) }
+    val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint, metrics) }
     val dropAccepted = dragged != null && dropTarget != null && acceptsDrop(tree, dropTarget, dragged!!)
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
@@ -303,7 +303,7 @@ fun BlockCanvas(
                             },
                             onDragEnd = {
                                 val id = dragged
-                                val target = dropTargetAt(layout, tree, dragPoint)
+                                val target = dropTargetAt(layout, tree, dragPoint, metrics)
                                 if (id != null && target != null && acceptsDrop(tree, target, id)) {
                                     onEdit(moveFor(target, id))
                                 }

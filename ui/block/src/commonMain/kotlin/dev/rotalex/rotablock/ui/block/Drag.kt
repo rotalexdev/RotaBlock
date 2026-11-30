@@ -13,19 +13,34 @@ import dev.rotalex.rotablock.core.block.SlotRef
  *
  * @property ownerId the block that opens the slot.
  * @property slotIndex which of the owner's slots, counted from zero.
- * @property index the position inside that slot, counted from zero.
+ * @property index the position inside that slot, counted from zero. Equal to the slot's child count means
+ * after the last child.
  */
 data class DropTarget(val ownerId: BlockId, val slotIndex: Int, val index: Int)
 
 /**
  * The slot position [point] names, or `null` when it names none.
  *
- * The point names the deepest block it falls in, and that block names its own position in its parent: a drop
- * takes the place of the block it lands on.
+ * Three readings, in order. A point on a ghost names the empty slot that ghost stands for, so the first
+ * member of an empty container is a drop away. A point inside the mouth of a block that opens one list slot
+ * names a position in that list, counted from the children above the point, so a list can be appended to and
+ * filled. Any other point names the block it falls in, and that block names its own position in its parent,
+ * so a drop takes the place of the block it lands on.
+ *
+ * @param metrics the geometry the layout was measured with, which gives the mouth its indent.
  */
-fun dropTargetAt(layout: BlockLayout, tree: BlockTree, point: Offset): DropTarget? {
-    val hit = focusAt(layout, point)?.id ?: return null
-    return targetFor(tree, hit)
+fun dropTargetAt(
+    layout: BlockLayout,
+    tree: BlockTree,
+    point: Offset,
+    metrics: BlockMetrics = BlockMetrics(),
+): DropTarget? {
+    val block = deepestAt(layout.blocks, point) ?: return null
+    block.ghost?.takeIf { ghost -> ghost.rect.contains(point) }?.let { ghost ->
+        return DropTarget(ghost.blockId, ghost.slotIndex, 0)
+    }
+    insertionAt(block, point, metrics)?.let { return it }
+    return targetFor(tree, block.block.id)
 }
 
 /** The position [id] occupies inside [tree], or `null` for the root, which no slot holds. */
@@ -65,6 +80,17 @@ fun acceptsDrop(tree: BlockTree, target: DropTarget, dragged: BlockId): Boolean 
 /** The single edit a drop emits. */
 fun moveFor(target: DropTarget, dragged: BlockId): BlockEdit.Move =
     BlockEdit.Move(BlockRef(dragged), SlotRef(BlockRef(target.ownerId), target.slotIndex, target.index))
+
+private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics): DropTarget? {
+    val slot = block.block.slots.singleOrNull() ?: return null
+    if (!slot.multiple) return null
+    val top = block.rect.top + block.openHeight
+    if (block.rect.bottom <= top) return null
+    if (point.y < top) return null
+    if (point.x < block.rect.left + metrics.mouthIndent) return null
+    val index = block.children.count { child -> child.rect.center.y <= point.y }
+    return DropTarget(block.block.id, 0, index)
+}
 
 private fun contains(block: BlockNode, id: BlockId): Boolean =
     block.id == id || block.slots.any { slot -> slot.children.any { child -> contains(child, id) } }

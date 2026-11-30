@@ -973,11 +973,15 @@ not listed again, because the ancestor covers the same text.
 - A drop emits one `Move`. A drop that the layout policy cannot express as two disjoint edits is refused
   in the UI, never approximated.
 
-The drop target is the position of the deepest block under the pointer inside its parent's slot, so a drop
-takes the place of the block it lands on. A drop is refused, and tinted with the error colour rather than
-silently ignored, when the slot is singular, when the categories differ (`I-9`), when the block would land
-where it already is, or when the target sits inside the dragged block. The pointer names a block and never a
-pixel, so the surface carries no insertion geometry of its own.
+The drop target is read from the point in three ways, in this order. A point on a ghost names the empty slot
+that ghost stands for, so the first member of an empty container is a drop away. A point inside the mouth of
+a block that opens one list slot names a position in that list, counted from the children above the point,
+so a list can be appended to and filled. Any other point names the block it falls in, and that block names
+its own position in its parent, so a drop takes the place of the block it lands on. A drop is refused, and
+tinted with the error colour rather than silently ignored, when the slot is singular, when the categories
+differ (`I-9`), when the block would land where it already is, or when the target sits inside the dragged
+block. The mouth is derived from the placed block, so the surface adds no geometry the layout did not
+already compute.
 
 ### 9.9 Accessibility
 
