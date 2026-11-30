@@ -441,9 +441,10 @@ Constraints that the DOM must keep, because §7 depends on them:
 | `BlockNode` | `id`, `kind`, `category`, `anchor`, `range`, `parts`, `label`, `valueKind`. `fields` and `slots` are computed views over `parts`. |
 | `BlockPart` | Sealed: `Field(BlockField)` or `Slot(BlockSlot)`; order is render and serialize order. |
 | `BlockField` | `role`, `text`, `editable`, `range`. An editable field always carries a range (`I-6`); chrome may carry none. |
-| `BlockSlot` | `category`, `children`, `multiple`, `range`, `valueKind`, `templates`. |
+| `BlockSlot` | `category`, `children`, `multiple`, `range`, `valueKind`, `templates`, `expects`. `expects` is the mapping's own name for the hole, so an empty slot can say what belongs there without a renderer knowing the language. |
 | `SlotCategory` | Closed set: `STATEMENT`, `EXPRESSION`, `TYPE`, `DECLARATION`, `NAME`, `MODIFIER`, `PARAMETER`, `ARGUMENT`, `OPAQUE`. `OPAQUE` accepts anything. |
 | `ValueKind` | Closed set: `BOOLEAN`, `NUMBER`, `STRING`, `OBJECT`, `ARRAY`, `TYPE`, `NULL`, `UNKNOWN`. |
+| `KindNotation` | `hole`: the language's own name for an empty slot of that kind, such as `member`. |
 | `BlockTree` | `root`, `version`, `language`, `block(id)`, `blockAt(offset)`, `enclosing(range)`. The language travels with the tree because compilation asks that language's layout rules, and a tree is what an intent is compiled against. |
 
 Two corrections to the first version of this plan, both forced by making `I-9` enforceable:
@@ -523,7 +524,7 @@ A `BlockMapping` describes one language, or one host dialect, to the engine.
 | `layout: LayoutPolicy` | The whitespace and separator rules of this language (§6.7). |
 | `project(node, context): BlockNode` | Defaults to `ProjectionContext.carve`: the generic interleave of chrome and projected children. |
 | `serialize(block): String` | Defaults to concatenating parts in order, recursing into slots. Runs only on created or edited blocks, never on the whole file. |
-| `notation(kind): KindNotation?` | Optional declarative description of how a kind is presented and what may be typed into its holes (§9.5, `D-20`). |
+| `notation(kind): KindNotation?` | Optional declarative description of how a kind is presented and what may be typed into its holes (§9.5, `D-20`). The engine attaches the notation of a kind to every slot that kind owns, and a mapping may name one slot directly through `expects`. |
 
 `ProjectionContext` is the seam between a mapping and the engine: `source`, `textOf`, `carve`, `child`
 (which yields nothing for a region that covers no text), `node`, and the `block`/`slot`/`field` factories
@@ -925,8 +926,10 @@ restricted (`§4.3`, `D-20`):
    and the rest become siblings.
 4. If it does not parse, it stays an opaque block with the literal text, visibly marked, and re-parses on
    the next keystroke. Nothing is refused and nothing is lost (`I-5`).
-5. Autocompletion, where the mapping provides notation, offers the tokens the grammar expects at the
-   current position; it never blocks a keystroke.
+5. Notation, where the mapping provides it, names each hole in the language's own words — `member`,
+   `element`, `value` — so the ghost of an empty slot says what belongs there instead of a generic
+   category. The name is an affordance, never a restriction: any keystroke still enters the text and the
+   structure is reconciled from it (`D-20`).
 
 A region the parser could not read that covers no text is an absence, not a block: the slot stays empty and
 offers its ghost, so the place where a value was expected is the same hole the user types into, and the

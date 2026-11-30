@@ -4,6 +4,7 @@ import dev.rotalex.rotablock.core.block.BlockMapping
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockPart
 import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.core.block.KindNotation
 import dev.rotalex.rotablock.core.block.LayoutPolicy
 import dev.rotalex.rotablock.core.block.ProjectionContext
 import dev.rotalex.rotablock.core.block.SlotCategory
@@ -34,6 +35,13 @@ class JsonBlockMapping : BlockMapping {
     }
 
     override val layout: LayoutPolicy = JsonLayoutPolicy
+
+    override fun notation(kind: NodeKind): KindNotation? = when (kind) {
+        JsonKinds.OBJECT -> KindNotation("member")
+        JsonKinds.ARRAY -> KindNotation("element")
+        JsonKinds.PAIR -> KindNotation("value")
+        else -> null
+    }
 
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
         NodeKind.ROOT -> container(node, context, SlotCategory.OPAQUE, ValueKind.UNKNOWN, listOf(VALUE_TEMPLATE))

@@ -13,6 +13,13 @@ class SlotGhostTest {
     }
 
     @Test
+    fun anExpectationNamesTheGhostOverItsCategory() {
+        val ghost = ghostOf(slotOf(SlotCategory.EXPRESSION, emptyList(), expects = "value"))
+
+        assertEquals("value", ghost?.label)
+    }
+
+    @Test
     fun anEmptySlotOfUnknownShapeNamesItsGrammar() {
         val ghost = ghostOf(slotOf(SlotCategory.EXPRESSION, emptyList()))
 

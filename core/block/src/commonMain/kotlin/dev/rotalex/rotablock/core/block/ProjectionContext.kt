@@ -52,7 +52,12 @@ interface ProjectionContext {
         isError: Boolean = false,
     ): BlockNode
 
-    /** Builds a slot that offers [templates] to a host that wants to create a child in it. */
+    /**
+     * Builds a slot that offers [templates] to a host that wants to create a child in it.
+     *
+     * [expects] names the hole in the mapping's own words; when it is omitted the engine asks the mapping for
+     * the notation of the kind whose slot this is.
+     */
     fun slot(
         category: SlotCategory,
         children: List<BlockNode>,
@@ -60,6 +65,7 @@ interface ProjectionContext {
         range: TextRange? = null,
         valueKind: ValueKind = ValueKind.UNKNOWN,
         templates: List<BlockTemplate> = emptyList(),
+        expects: String? = null,
     ): BlockSlot
 
     /** Builds a field. */

@@ -29,6 +29,9 @@ interface BlockMapping {
     /** The whitespace and separator rules of this language. */
     val layout: LayoutPolicy
 
+    /** The notation of [kind], or `null` when the mapping has nothing language-specific to say about it. */
+    fun notation(kind: NodeKind): KindNotation? = null
+
     /** Projects one node, carving it by default. */
     fun project(node: DomNode, context: ProjectionContext): BlockNode =
         context.block(kind = node.kind, range = node.range, parts = context.carve(node), anchor = node)
