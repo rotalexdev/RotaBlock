@@ -4,6 +4,7 @@ import dev.rotalex.rotablock.core.block.BlockMapping
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockPart
 import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.core.block.FieldSpacing
 import dev.rotalex.rotablock.core.block.KindNotation
 import dev.rotalex.rotablock.core.block.LayoutPolicy
 import dev.rotalex.rotablock.core.block.ProjectionContext
@@ -102,15 +103,32 @@ class JsonBlockMapping : BlockMapping {
         }
         val inner = TextRange(key.range.start + 1, key.range.end - 1)
         val parts = listOf(
-            BlockPart.Field(context.field("openQuote", "\"", editable = false, range = TextRange(key.range.start, inner.start))),
+            BlockPart.Field(
+                context.field(
+                    "openQuote",
+                    "\"",
+                    editable = false,
+                    range = TextRange(key.range.start, inner.start),
+                    spacing = FieldSpacing.TightRight,
+                ),
+            ),
             BlockPart.Field(context.field("key", slice(context, inner.start, inner.end), editable = true, range = inner)),
-            BlockPart.Field(context.field("closeQuote", "\"", editable = false, range = TextRange(inner.end, key.range.end))),
+            BlockPart.Field(
+                context.field(
+                    "closeQuote",
+                    "\"",
+                    editable = false,
+                    range = TextRange(inner.end, key.range.end),
+                    spacing = FieldSpacing.TightLeft,
+                ),
+            ),
             BlockPart.Field(
                 context.field(
                     "separator",
                     slice(context, key.range.end, value.range.start),
                     editable = false,
                     range = TextRange(key.range.end, value.range.start),
+                    spacing = FieldSpacing.TightLeft,
                 ),
             ),
             BlockPart.Slot(
@@ -139,11 +157,27 @@ class JsonBlockMapping : BlockMapping {
         val start = node.range.start
         val end = node.range.end
         return listOf(
-            BlockPart.Field(context.field("openQuote", "\"", editable = false, range = TextRange(start, start + 1))),
+            BlockPart.Field(
+                context.field(
+                    "openQuote",
+                    "\"",
+                    editable = false,
+                    range = TextRange(start, start + 1),
+                    spacing = FieldSpacing.TightRight,
+                ),
+            ),
             BlockPart.Field(
                 context.field("value", slice(context, start + 1, end - 1), editable = true, range = TextRange(start + 1, end - 1)),
             ),
-            BlockPart.Field(context.field("closeQuote", "\"", editable = false, range = TextRange(end - 1, end))),
+            BlockPart.Field(
+                context.field(
+                    "closeQuote",
+                    "\"",
+                    editable = false,
+                    range = TextRange(end - 1, end),
+                    spacing = FieldSpacing.TightLeft,
+                ),
+            ),
         )
     }
 

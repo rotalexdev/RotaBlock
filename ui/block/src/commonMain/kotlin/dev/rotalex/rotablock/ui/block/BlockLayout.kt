@@ -7,6 +7,7 @@ import dev.rotalex.rotablock.core.block.BlockField
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.block.FieldSpacing
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
 
@@ -170,6 +171,7 @@ private class TokenSpec(
     val role: String,
     val lead: Float,
     val width: Float,
+    val spacing: FieldSpacing,
 )
 
 private class GhostSpec(
@@ -209,7 +211,7 @@ private fun tokenOf(
     val style = if (field.editable) BlockTextStyle.CHIP else BlockTextStyle.TOKEN
     val lead = if (pointed && field.editable && owner == ValueKind.BOOLEAN) metrics.hexCut else 0f
     val width = sizer.width(text, style) + if (field.editable) metrics.chipPaddingX * 2 else 0f
-    return TokenSpec(text, style, field.editable, owner, blockId, fieldIndex, field.role, lead, width + lead * 2)
+    return TokenSpec(text, style, field.editable, owner, blockId, fieldIndex, field.role, lead, width + lead * 2, field.spacing)
 }
 
 private fun tokensOf(
@@ -290,10 +292,21 @@ private class Measured(
     val body: Float,
 )
 
+private fun gapBetween(left: TokenSpec, right: TokenSpec, metrics: BlockMetrics): Float =
+    if (left.spacing == FieldSpacing.TightRight || right.spacing == FieldSpacing.TightLeft) {
+        metrics.tightGap
+    } else {
+        metrics.tokenGap
+    }
+
+private fun gapAfter(token: TokenSpec, metrics: BlockMetrics): Float =
+    if (token.spacing == FieldSpacing.TightRight) metrics.tightGap else metrics.tokenGap
+
 private fun rowWidth(tokens: List<TokenSpec>, metrics: BlockMetrics): Float {
     if (tokens.isEmpty()) return 0f
-    val content = tokens.fold(0f) { acc, token -> acc + token.width } +
-        metrics.tokenGap * (tokens.size - 1)
+    val content = tokens.foldIndexed(0f) { index, acc, token ->
+        acc + token.width + if (index == 0) 0f else gapBetween(tokens[index - 1], token, metrics)
+    }
     return metrics.barPadding * 2 + content
 }
 
@@ -307,7 +320,7 @@ private fun measure(form: Form, metrics: BlockMetrics): Measured {
         kids.fold(0f) { acc, child -> acc + child.body }
     }
     val ghostWidth = form.ghost?.let { spec ->
-        spec.width + if (form.open.isEmpty()) 0f else metrics.tokenGap
+        spec.width + if (form.open.isEmpty()) 0f else gapAfter(form.open.last(), metrics)
     } ?: 0f
     val mouthWidth = if (kids.isEmpty()) 0f else metrics.mouthIndent + kids.maxOf { it.width }
     val boolean = form.block.valueKind == ValueKind.BOOLEAN && !form.hasMouth
@@ -335,7 +348,7 @@ private fun place(
     val tokens = placeRow(node.form.open, x + node.lead, barTop, metrics)
     val ghost = node.form.ghost?.let { spec ->
         val origin = x + node.lead
-        val start = if (tokens.isEmpty()) origin + metrics.barPadding else tokens.last().rect.right + metrics.tokenGap
+        val start = if (tokens.isEmpty()) origin + metrics.barPadding else tokens.last().rect.right + gapAfter(node.form.open.last(), metrics)
         PlacedGhost(
             label = spec.label,
             rect = Rect(start, barTop, start + spec.width, barTop + metrics.chipHeight),
@@ -388,9 +401,10 @@ private fun placeRow(
     metrics: BlockMetrics,
 ): List<PlacedToken> {
     var cursor = x + metrics.barPadding
-    return tokens.map { token ->
+    return tokens.mapIndexed { index, token ->
         val rect = Rect(cursor, top, cursor + token.width, top + metrics.chipHeight)
-        cursor = rect.right + metrics.tokenGap
+        val next = tokens.getOrNull(index + 1)
+        cursor = rect.right + if (next == null) gapAfter(token, metrics) else gapBetween(token, next, metrics)
         PlacedToken(
             text = token.text,
             rect = rect,

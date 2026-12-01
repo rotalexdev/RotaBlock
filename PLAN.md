@@ -993,16 +993,20 @@ already compute.
 - A field that is not editable is chrome: it reads as its role name and focuses its block, never itself.
 - Keyboard-only operation is complete: every action in §9.4 has a key, and no action requires a gesture.
 
-### 9.10 Spacing under observation
+### 9.10 Spacing decisions
 
-Three readings of the rendered surface are recorded here, not decided: the lattice of
-`docs/block-visual-language.md` still governs. Each names its cause and the candidates it leaves open.
+The lattice of `docs/block-visual-language.md` governs the surface. Two measurements of it were tightened
+and two remain open.
 
-| Observation | Cause | Candidates |
-| --- | --- | --- |
-| A `"` reads far from the key or string it delimits. | Every token is separated by `tokenGap` (8dp) and an editable token adds `chipPaddingX` (8dp) per side, so the glyph sits 16dp from the text it delimits. | A hug flag on the token spec, or a smaller gap between chrome and content than between two chips. |
-| `:` `{` `}` `[` `]` read far from what they delimit. | The same `tokenGap` applies between a bar and its mouth, where the delimiter is structural rather than a peer token. | A distinct gap for a bar-to-mouth boundary. |
-| A block that carries a notch crowds the block above it. | Stacking pitch is the body height and the notch is drawn in the first `notchHeight` (8dp) of the block's own top. | A one-unit gap between siblings, or a shallower notch. |
+- A delimiter hugs the field it delimits: the mapping declares `FieldSpacing.TightLeft` or
+  `TightRight` on the token, and the layout closes that side to `tightGap` (0). Quotes and the pair
+  separator use it.
+- Two readings remain open, both recorded here with their cause rather than changed silently. The gap
+  between a bar and its mouth is coupled to the notch: the tab occupies the first `notchHeight` (8dp) of
+  the block below, and `barHeight` (48dp) is what keeps that intrusion clear of the chip, so shortening
+  the bar needs a shallower notch in the same change. A gap between stacked members contradicts a
+  recorded decision — zero gap, because the notch is the separator — so it needs an explicit reversal
+  before it is implemented.
 
 ---
 

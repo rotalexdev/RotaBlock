@@ -11,6 +11,7 @@ import dev.rotalex.rotablock.core.block.ProjectionContext
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
 import dev.rotalex.rotablock.core.block.ValueKindOracle
+import dev.rotalex.rotablock.core.block.FieldSpacing
 import dev.rotalex.rotablock.core.language.DomNode
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
@@ -112,8 +113,13 @@ class EngineProjectionContext(
 
     private fun notationOf(): String? = ownerKind?.let { mapping?.notation(it)?.hole }
 
-    override fun field(role: String, text: String, editable: Boolean, range: TextRange?): BlockField =
-        BlockField(role, text, editable, range)
+    override fun field(
+        role: String,
+        text: String,
+        editable: Boolean,
+        range: TextRange?,
+        spacing: FieldSpacing,
+    ): BlockField = BlockField(role, text, editable, range, spacing)
 
     private fun opaque(node: DomNode): BlockNode = block(
         kind = node.kind,

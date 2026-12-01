@@ -33,6 +33,12 @@ class BlockMetrics(val grid: Float = 4f) {
     /** The space between two tokens of the same bar. */
     val tokenGap: Float = 2 * grid
 
+    /**
+     * The space between a delimiter and the field it delimits, which is none: the chip's own padding is
+     * the air that remains, so a quote reads as part of the value it wraps.
+     */
+    val tightGap: Float = 0f
+
     /** The radius of every corner, including the inside corners of a mouth. */
     val corner: Float = grid
 
