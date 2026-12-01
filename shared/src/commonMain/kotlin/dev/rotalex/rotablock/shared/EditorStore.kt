@@ -151,6 +151,16 @@ class EditorStore(
     }
 
     /**
+     * Moves [edit]'s block to its target slot position as one committed interaction.
+     *
+     * A move is not a draft: nothing is typed, so the document advances at once and the drop is undoable as
+     * one step. A move the compiler cannot express leaves the document as it was.
+     */
+    fun move(edit: BlockEdit.Move) {
+        advance(edit)
+    }
+
+    /**
      * Restores the text of the interaction before the last one, folding whatever the open field has typed.
      *
      * Undo is itself a commit: the restored text gets a new version, so the change is projected and
