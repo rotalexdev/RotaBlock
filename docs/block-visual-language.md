@@ -48,6 +48,8 @@ GRID = 4dp
 | Field height | `8 * GRID` | 32dp | `FIELD_BORDER_RECT_HEIGHT` |
 | Field horizontal padding | `2 * GRID` | 8dp | `FIELD_BORDER_RECT_X_PADDING` |
 | Field vertical padding | `1.625 * GRID` | 6.5dp | `FIELD_BORDER_RECT_Y_PADDING` |
+| Token gap | `2 * GRID` | 8dp | `BlockMetrics.tokenGap` |
+| Delimiter gap | `0 * GRID` | 0dp | `BlockMetrics.tightGap` |
 | Text size | `3 * GRID` | 12pt | `FIELD_TEXT_FONTSIZE` |
 | Empty mouth height | `6 * GRID` | 24dp | `EMPTY_STATEMENT_INPUT_HEIGHT` |
 | Bottom bar after a mouth, minimum | `6 * GRID` | 24dp | `BOTTOM_ROW_AFTER_STATEMENT_MIN_HEIGHT` |
@@ -121,6 +123,11 @@ content does not exist because a block's width is the width of its widest row in
 A value is a **chip**: a rounded rectangle of height `8 * GRID` with `2 * GRID` horizontal padding,
 seated on its owner's line. The chip's fill encodes the value kind and its text is the value; a
 value that is itself a container is not a chip, it is a nested block.
+
+A **delimiter** hugs the chip it delimits. The mapping declares the field's spacing as tight on the side
+of its content, and the layout closes that side's gap to `tightGap`; a field that declares no spacing
+stands apart from its neighbours by one `tokenGap`. The chip's own `2 * GRID` padding is the air that
+remains, so a quote reads as part of the value it wraps instead of as a peer token.
 
 A member whose only content is one value is drawn on **one line**: its key, its separator and its
 value chip share a bar, because a two-line block for `"path": "/greeting"` would double the height of

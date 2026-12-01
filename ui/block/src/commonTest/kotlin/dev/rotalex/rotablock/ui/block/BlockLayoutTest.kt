@@ -1,8 +1,14 @@
 package dev.rotalex.rotablock.ui.block
 
+import dev.rotalex.rotablock.core.block.BlockField
+import dev.rotalex.rotablock.core.block.BlockId
+import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockPart
+import dev.rotalex.rotablock.core.block.FieldSpacing
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
+import dev.rotalex.rotablock.core.language.NodeKind
+import dev.rotalex.rotablock.core.language.TextRange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -310,5 +316,52 @@ class BlockLayoutTest {
         val booleanToken = placed.tokens.last()
         assertEquals(testMetrics.hexCut, booleanToken.lead)
         assertEquals(booleanToken.rect.left + booleanToken.rect.width, placed.rect.right - testMetrics.barPadding)
+    }
+}
+
+class DelimiterSpacingTest {
+    @Test
+    fun aDelimiterHugsTheFieldItDelimits() {
+        val tokens = keyed(tight = true)
+
+        assertEquals(0f, tokens[1].rect.left - tokens[0].rect.right)
+        assertEquals(0f, tokens[2].rect.left - tokens[1].rect.right)
+    }
+
+    @Test
+    fun aPeerFieldKeepsTheTokenGap() {
+        val tokens = keyed(tight = false)
+
+        assertEquals(testMetrics.tokenGap, tokens[1].rect.left - tokens[0].rect.right)
+        assertEquals(testMetrics.tokenGap, tokens[2].rect.left - tokens[1].rect.right)
+    }
+
+    @Test
+    fun theHugShortensTheBar() {
+        val tight = layoutBlocks(treeOf(listOf(block(tight = true))), charSizer, testMetrics).width
+        val loose = layoutBlocks(treeOf(listOf(block(tight = false))), charSizer, testMetrics).width
+
+        assertEquals(testMetrics.tokenGap * 2, loose - tight)
+    }
+
+    private fun keyed(tight: Boolean) = layoutBlocks(treeOf(listOf(block(tight))), charSizer, testMetrics).blocks.single().tokens
+
+    private fun block(tight: Boolean): BlockNode {
+        val open = if (tight) FieldSpacing.TightRight else FieldSpacing.Normal
+        val close = if (tight) FieldSpacing.TightLeft else FieldSpacing.Normal
+        return BlockNode(
+            id = BlockId("keyed"),
+            kind = NodeKind("test.keyed"),
+            category = SlotCategory.EXPRESSION,
+            anchor = null,
+            range = TextRange(0, 3),
+            parts = listOf(
+                BlockPart.Field(BlockField("openQuote", "\"", editable = false, range = TextRange(0, 1), spacing = open)),
+                BlockPart.Field(BlockField("key", "d", editable = true, range = TextRange(1, 2))),
+                BlockPart.Field(BlockField("closeQuote", "\"", editable = false, range = TextRange(2, 3), spacing = close)),
+            ),
+            label = null,
+            valueKind = ValueKind.STRING,
+        )
     }
 }
