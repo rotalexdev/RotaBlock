@@ -954,6 +954,10 @@ can split a field — the parser may see an identifier as two nodes mid-composit
 - While a composition region is active, the projection of the block that contains the caret is
   **suspended**: the field renders the composing text directly and no `BlockEdit` is emitted.
 - On composition commit or cancel, one `SetField` is emitted for the final text and projection resumes.
+  A commit requested while composing — by `Tab`, an arrow leaving the field, or `Enter` — is deferred
+  until the composition ends, emits exactly once with the final text, and attempts no split for that
+  key press. `Enter` in an empty slot while composing likewise inserts nothing until the composition
+  ends.
 - The composition region is never allowed to span two fields. If it would, the projection is what yields,
   not the text.
 
@@ -1269,7 +1273,7 @@ text behaviour is unverified.
 | `M-2` | Document and adapter | `:core:language` `Document`, `:parser:tree-sitter`, and `AdapterConformance` passing on a real grammar, including the astral-character cases of §8.2 | Complete |
 | `M-3` | Projection | Full and incremental projection of JSON, `I-18` differential tests green, performance budgets of §11 met for projection | Partial: full projection and incremental reuse landed; §11 budgets unmeasured |
 | `M-4` | Edit compilation | Every variant of §6.5 with the golden examples of §6.5 and §8.4, `I-13` round trip green over the JSON corpus, budgets for keystroke latency met | Complete |
-| `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Partial: interaction landed; preview verification and IME suspension (§9.6) remain |
+| `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Partial: interaction and IME suspension (§9.6) landed; preview verification remains |
 | `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Complete |
 | `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Open |
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
