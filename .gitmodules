@@ -1,3 +1,6 @@
 [submodule "lang/json/tree-sitter-json"]
 	path = lang/json/tree-sitter-json
 	url = https://github.com/tree-sitter/tree-sitter-json.git
+[submodule "lang/yaml/tree-sitter-yaml"]
+	path = lang/yaml/tree-sitter-yaml
+	url = https://github.com/tree-sitter-grammars/tree-sitter-yaml.git

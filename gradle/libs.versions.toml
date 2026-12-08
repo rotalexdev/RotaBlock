@@ -4,6 +4,7 @@ filekit = "0.17.1"
 ktreesitter = "0.26.0"
 roborazzi = "1.81.0"
 tree-sitter-json = "0.24.8" # the grammar submodule lang/json/tree-sitter-json; pinned with the binding
+tree-sitter-yaml = "0.7.2" # the grammar submodule lang/yaml/tree-sitter-yaml; pinned with the binding
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }

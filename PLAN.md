@@ -85,6 +85,7 @@ The rest of this document is largely about paying that cost honestly (§7.2, §1
 | `:core:testkit` | Conformance suites every adapter and mapping must pass (§8.6) |
 | `:parser:tree-sitter` | Parser adapter over the official Kotlin tree-sitter bindings (§8.1) |
 | `:lang:json` | JSON grammar binding and block mapping — the reference language (§8.4) |
+| `:lang:yaml` | YAML grammar binding and block mapping — the second language (§8.5) |
 | `:ui:block` | Compose Multiplatform block renderer and gestures (§9) |
 | `:shared` | Composition root: document store, reparse loop, registry wiring, embeddable surface |
 | `:androidApp` | Android entrypoint only |
@@ -290,6 +291,7 @@ text.
              ├─► :shared ─┬─► :ui:block ──────────────► :core:block ─► :core:language
 :desktopApp ─┘             ├─► :core:engine ───────────► :core:block
                            ├─► :lang:json ─────────────► :parser:tree-sitter ─► :core:language
+                            ├─► :lang:yaml ─────────────► :parser:tree-sitter ─► :core:language
                            │                        └─► :core:block
                            └─► :core:language
 
@@ -350,7 +352,7 @@ keeps rendering pure (§9.1).
 | Concern | Value |
 | --- | --- |
 | Base package | `dev.rotalex.rotablock` |
-| Kotlin packages | Base package plus the module path without the group prefix: `dev.rotalex.rotablock.core.language`, `dev.rotalex.rotablock.core.block`, `dev.rotalex.rotablock.core.engine`, `dev.rotalex.rotablock.parser.treesitter`, `dev.rotalex.rotablock.lang.json`, `dev.rotalex.rotablock.ui.block` |
+| Kotlin packages | Base package plus the module path without the group prefix: `dev.rotalex.rotablock.core.language`, `dev.rotalex.rotablock.core.block`, `dev.rotalex.rotablock.core.engine`, `dev.rotalex.rotablock.parser.treesitter`, `dev.rotalex.rotablock.lang.json`, `dev.rotalex.rotablock.lang.yaml`, `dev.rotalex.rotablock.ui.block` |
 | Android namespaces | Base package plus the module path with dots: `dev.rotalex.rotablock.core.block` |
 | Android application id | `dev.rotalex.rotablock` |
 | Desktop main class | `dev.rotalex.rotablock.desktop.MainKt` |
