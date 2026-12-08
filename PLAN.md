@@ -1047,6 +1047,19 @@ and two remain open.
 
 ---
 
+### 9.11 App frame and adaptive panes
+
+- Desktop entrypoints run undecorated windows. The shared title bar names the app and the open
+  document, shows whether the text is saved, carries Open and Save, and draws the platform's controls —
+  traffic lights at the leading edge on macOS, minimize, maximize and close at the trailing edge on
+  Windows and Linux — and the entrypoint supplies the native drag area and the actions.
+- Below 600dp of width the outline pane is hidden and the block surface fills the width; at or above
+  it, outline and surface sit side by side in one row.
+- Android runs edge-to-edge, and the shared root consumes the status and navigation insets, which are
+  zero on desktop.
+
+---
+
 ## 10. Testing and quality
 
 ### 10.1 Levels
@@ -1370,6 +1383,8 @@ text behaviour is unverified.
 | `D-27` | Modules regroup under `:core`, `:parser`, `:lang`, `:ui`; applications stay top level | The prefix is a checkable statement about the boundary (§5.4) | Flat module list with responsibility encoded in suffixes |
 | `D-28` | Pull request bodies stay empty; reasoning lives in this document | Keeps the argument in the artifact that outlives the pull request (§13.3) | Descriptive bodies, which disappear with the review |
 | `D-29` | A slot declares the templates that may be created in it | `Enter` must insert a child, and a host that invented the text would encode the language (§9.4, §8.5) | The host holding per-language templates |
+| `D-30` | Release versions are semantic and derived from conventional commits; nightlies carry a `nightly.<date>` prerelease suffix | The repository's single-line conventional subjects are the only version input its policy allows (§13.2), and a nightly must never be mistaken for a stable release | Hand-incremented versions, which drift from the commits they label |
+| `D-31` | Desktop windows are undecorated and their controls are drawn by the shared chrome | One adaptive surface serves Windows, macOS, Linux and Android, and control placement becomes entrypoint-supplied data (§9.11) | Decorated windows with per-platform native title bars and no shared frame |
 
 ---
 
