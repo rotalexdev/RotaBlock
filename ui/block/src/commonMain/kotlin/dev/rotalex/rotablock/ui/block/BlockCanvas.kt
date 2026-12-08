@@ -1,0 +1,664 @@
+package dev.rotalex.rotablock.ui.block
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import dev.rotalex.rotablock.core.block.BlockEdit
+import dev.rotalex.rotablock.core.block.BlockId
+import dev.rotalex.rotablock.core.language.TextRange
+import dev.rotalex.rotablock.core.block.BlockRef
+import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.ui.block.DeleteIntent
+import dev.rotalex.rotablock.ui.block.EnterIntent
+import kotlin.math.roundToInt
+
+/**
+ * The projected document painted as a stack of blocks.
+ *
+ * Every construct is one silhouette: a bar of tokens, a mouth holding its children inside a C, and a bar
+ * that closes the C. Consecutive blocks meet at a notch instead of at whitespace, so a document is one
+ * connected shape a reader follows instead of a list of cards.
+ *
+ * Everything is painted on one [Canvas] from a [BlockLayout], so the shapes are paths rather than a tree of
+ * layout boxes, and one document costs one draw pass. The surface never writes a document: it reports the
+ * focus it resolved through [onFocus] and every edit the user asked for through [onEdit], and the host
+ * decides what that means.
+ *
+ * A focused field opens a text input exactly over the chip it occupies, so typing, the caret, the platform's
+ * selection and an IME composition all behave as they do anywhere else. The bar paints no text under that
+ * input, because the input is now the only thing showing the value; the projection itself is held still by
+ * the host until the field closes, which is what keeps a half-typed value from moving the block it belongs
+ * to.
+ *
+ * @property tree the projection to paint.
+ * @property modifier the layout modifier of the scrolling surface.
+ * @property palette the three tones and the focus colours.
+ * @property focus where the user is, or `null` when nothing is focused.
+ * @property onFocus receives every focus the surface resolves, including `null` when it is cleared.
+ * @property onEdit receives the intent a typed field asks for.
+ * @property onCommit asks the host to fold the open field into the document and keep it open.
+ * @property onInsertAfter receives the block `Enter` asks a sibling after.
+ * @property onInsertInto receives the block and slot `Enter` asks a child in.
+ * @property onReplaceWithText receives the block, the slot and the text `Enter` types into that slot.
+ * @property onDelete receives the block a delete asks the host to remove.
+ */
+@Composable
+fun BlockCanvas(
+    tree: BlockTree,
+    modifier: Modifier = Modifier,
+    palette: BlockPalette = BlockPalette(),
+    focus: BlockFocus? = null,
+    selection: TextRange? = null,
+    onFocus: (BlockFocus?) -> Unit = {},
+    onEdit: (BlockEdit) -> Unit = {},
+    onCommit: () -> Unit = {},
+    onInsertAfter: (BlockId) -> Unit = {},
+    onInsertInto: (BlockId, Int) -> Unit = { _, _ -> },
+    onReplaceWithText: (BlockId, Int, String) -> Unit = { _, _, _ -> },
+    onDelete: (BlockId) -> Unit = {},
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
+    onSplit: (Int) -> Unit = {},
+    onMove: (BlockEdit.Move) -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onSelectAll: () -> Unit = {},
+) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val typography = MaterialTheme.typography.bodyMedium
+    val metrics = remember(density) { BlockMetrics(grid = with(density) { 4.dp.toPx() }) }
+    val textStyle = remember(metrics, typography, density) {
+        typography.copy(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            fontSize = with(density) { (metrics.grid * 3).toSp() },
+        )
+    }
+    val sizer = remember(measurer, textStyle) {
+        TextSizer { text, _ -> measurer.measure(text, textStyle).size.width.toFloat() }
+    }
+    val layout = remember(tree, sizer, metrics) { layoutBlocks(tree, sizer, metrics) }
+    val focusRequester = remember { FocusRequester() }
+    val textHeight = remember(measurer, textStyle) { measurer.measure("X", textStyle).size.height }
+    val fieldFocus = focus as? BlockFocus.Field
+    val fieldToken = fieldFocus?.let { focusedToken(layout, it) }
+    var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
+    var dragged by remember { mutableStateOf<BlockId?>(null) }
+    var dragPoint by remember { mutableStateOf(Offset.Zero) }
+    val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint, metrics) }
+    val dropAccepted = dragged != null && dropTarget != null && acceptsDrop(tree, dropTarget, dragged!!)
+    val slotFocus = focus as? BlockFocus.Slot
+    val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
+    var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
+    var pendingCommit by remember(fieldFocus) { mutableStateOf(false) }
+    val original = remember(fieldFocus) { fieldToken?.text.orEmpty() }
+    var fieldWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(fieldFocus) {
+        if (fieldFocus != null) {
+            fieldWasOpen = true
+        } else if (fieldWasOpen) {
+            fieldWasOpen = false
+            focusRequester.requestFocus()
+        }
+    }
+    fun emit(text: String) {
+        val target = fieldFocus ?: return
+        onEdit(BlockEdit.SetField(BlockRef(target.id), target.index, text))
+    }
+    fun commit(): Boolean {
+        if (commitWaitsForComposition(value)) {
+            pendingCommit = true
+            return false
+        }
+        emit(value.text)
+        onCommit()
+        return true
+    }
+    fun arrow(direction: ArrowDirection): Boolean {
+        val selection = value.selection
+        val atStart = selection.collapsed && selection.start == 0
+        val atEnd = selection.collapsed && selection.start == value.text.length
+        return when (val intent = arrowIntent(layout, focus, direction, atStart, atEnd)) {
+            ArrowIntent.None -> false
+            is ArrowIntent.MoveTo -> {
+                if (fieldFocus != null) commit()
+                onFocus(intent.target)
+                true
+            }
+        }
+    }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.Tab -> {
+                        if (fieldFocus != null) commit()
+                        onFocus(nextHole(layout, focus, forward = !event.isShiftPressed))
+                        true
+                    }
+                    Key.Enter -> when (val intent = enterIntent(focus)) {
+                        EnterIntent.None -> false
+                        EnterIntent.Commit -> {
+                            if (commit()) onSplit(value.selection.start)
+                            true
+                        }
+                        is EnterIntent.InsertAfter -> {
+                            onInsertAfter(intent.block)
+                            true
+                        }
+                        is EnterIntent.InsertInto -> {
+                            when {
+                                commitWaitsForComposition(slotValue) -> Unit
+                                slotFocus != null && slotValue.text.isNotEmpty() ->
+                                    onReplaceWithText(slotFocus.id, slotFocus.index, slotValue.text)
+                                else -> onInsertInto(intent.owner, intent.slot)
+                            }
+                            true
+                        }
+                    }
+                    Key.DirectionDown -> arrow(ArrowDirection.Down)
+                    Key.DirectionUp -> arrow(ArrowDirection.Up)
+                    Key.DirectionLeft -> arrow(ArrowDirection.Left)
+                    Key.DirectionRight -> arrow(ArrowDirection.Right)
+                    Key.Backspace -> when (val intent = deleteIntent(focus)) {
+                        DeleteIntent.None -> when (val preceding = backspaceIntent(layout, focus, value.text)) {
+                            BackspaceIntent.None -> false
+                            is BackspaceIntent.DeletePreceding -> {
+                                onDelete(preceding.block)
+                                true
+                            }
+                        }
+                        is DeleteIntent.DeleteBlock -> {
+                            onDelete(intent.block)
+                            true
+                        }
+                    }
+                    Key.Z -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (undoIntent(focus, event.isShiftPressed)) {
+                                UndoIntent.None -> false
+                                UndoIntent.Undo -> {
+                                    onUndo()
+                                    true
+                                }
+                                UndoIntent.Redo -> {
+                                    onRedo()
+                                    true
+                                }
+                            }
+                        }
+                    }
+                    Key.A -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (selectAllIntent(focus)) {
+                                SelectAllIntent.None -> false
+                                SelectAllIntent.SelectDocument -> {
+                                    onSelectAll()
+                                    true
+                                }
+                            }
+                        }
+                    }
+                    Key.Escape -> when (escapeIntent(focus, selection != null)) {
+                        EscapeIntent.RevertField -> {
+                            pendingCommit = false
+                            emit(original)
+                            onCommit()
+                            slotValue = TextFieldValue("")
+                            onFocus(null)
+                            true
+                        }
+                        EscapeIntent.ClearSelection -> {
+                            onClearSelection()
+                            true
+                        }
+                        EscapeIntent.ClearFocus -> {
+                            slotValue = TextFieldValue("")
+                            onFocus(null)
+                            true
+                        }
+                    }
+                    else -> false
+                }
+            }
+            .verticalScroll(rememberScrollState())
+            .horizontalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        val width = with(density) { layout.width.toDp().coerceAtLeast(1.dp) }
+        val height = with(density) { layout.height.toDp().coerceAtLeast(1.dp) }
+        Box {
+            Canvas(
+                modifier = Modifier
+                    .size(width = width, height = height)
+                    .pointerInput(layout) {
+                        detectTapGestures { point ->
+                            focusRequester.requestFocus()
+                            onFocus(focusAt(layout, point))
+                        }
+                    }
+                    .pointerInput(layout) {
+                        detectDragGestures(
+                            onDragStart = { point ->
+                                dragged = focusAt(layout, point)?.id
+                                dragPoint = point
+                            },
+                            onDrag = { change, delta ->
+                                change.consume()
+                                dragPoint += delta
+                            },
+                            onDragEnd = {
+                                val id = dragged
+                                val target = dropTargetAt(layout, tree, dragPoint, metrics)
+                                if (id != null && target != null && acceptsDrop(tree, target, id)) {
+                                    onMove(moveFor(target, id))
+                                }
+                                dragged = null
+                            },
+                            onDragCancel = { dragged = null },
+                        )
+                    },
+            ) {
+                val editing = fieldFocus
+                layout.blocks.forEach { block ->
+                    paintBlock(block, focus, editing, palette, measurer, textStyle, metrics)
+                }
+                val selected = selection?.let { blocksInSelection(layout, it).toSet() }.orEmpty()
+                if (selected.isNotEmpty()) {
+                    layout.blocks.forEach { block -> tintSelection(block, selected, palette, metrics) }
+                }
+                if (dropTarget != null) {
+                    val tint = if (dropAccepted) palette.focusGhost else palette.error.copy(alpha = 0.25f)
+                    layout.blocks.forEach { block -> tintDrop(block, dropTarget.ownerId, tint, metrics) }
+                }
+                layout.ghost?.let { ghost ->
+                    paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
+                }
+            }
+            SemanticOverlay(layout = layout, onFocus = onFocus)
+            if (slotFocus != null && slotGhost != null) {
+                SlotInput(
+                    ghost = slotGhost,
+                    value = slotValue,
+                    textHeight = textHeight,
+                    onValueChange = { next -> slotValue = next },
+                    palette = palette,
+                    metrics = metrics,
+                    textStyle = textStyle,
+                )
+            }
+            if (fieldFocus != null && fieldToken != null) {
+                FieldInput(
+                    target = fieldFocus,
+                    token = fieldToken,
+                    value = value,
+                    textHeight = textHeight,
+                    onValueChange = { next ->
+                        value = next
+                        val text = fieldEmission(next)
+                        if (text != null) {
+                            emit(text)
+                            if (pendingCommit) {
+                                pendingCommit = false
+                                onCommit()
+                            }
+                        }
+                    },
+                    palette = palette,
+                    metrics = metrics,
+                    textStyle = textStyle,
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.tintDrop(
+    block: PlacedBlock,
+    owner: BlockId,
+    tint: Color,
+    metrics: BlockMetrics,
+) {
+    if (block.block.id == owner) {
+        drawPath(silhouetteOf(block, metrics), tint)
+    } else {
+        block.children.forEach { child -> tintDrop(child, owner, tint, metrics) }
+    }
+}
+
+private fun DrawScope.tintSelection(
+    block: PlacedBlock,
+    selected: Set<BlockId>,
+    palette: BlockPalette,
+    metrics: BlockMetrics,
+) {
+    if (block.block.id in selected) {
+        drawPath(silhouetteOf(block, metrics), palette.focusGhost)
+    } else {
+        block.children.forEach { child -> tintSelection(child, selected, palette, metrics) }
+    }
+}
+
+private fun DrawScope.paintBlock(
+    block: PlacedBlock,
+    focus: BlockFocus?,
+    editing: BlockFocus.Field?,
+    palette: BlockPalette,
+    measurer: TextMeasurer,
+    textStyle: TextStyle,
+    metrics: BlockMetrics,
+) {
+    val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
+    val silhouette = silhouetteOf(block, metrics)
+    if (focus == BlockFocus.Block(block.block.id)) {
+        drawPath(silhouette, palette.focusRing, style = Stroke(width = metrics.grid * 1.5f))
+    }
+    drawPath(silhouette, fill)
+    drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid / 4f))
+    val pointedChip = !block.boolean
+    block.tokens.forEach { token ->
+        paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyle, metrics)
+    }
+    block.closingTokens.forEach { token ->
+        paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyle, metrics)
+    }
+    block.ghost?.let { ghost ->
+        val focused = focus == BlockFocus.Slot(ghost.blockId, ghost.slotIndex)
+        paintGhost(ghost, focused, palette, measurer, textStyle, metrics)
+    }
+    block.children.forEach { child -> paintBlock(child, focus, editing, palette, measurer, textStyle, metrics) }
+}
+
+private fun focusedField(focus: BlockFocus?, token: PlacedToken): Boolean =
+    focus is BlockFocus.Field && focus.id == token.blockId && focus.index == token.fieldIndex
+
+private fun silhouetteOf(block: PlacedBlock, metrics: BlockMetrics): Path {
+    val corners = outlineOf(block, metrics)
+    val path = Path()
+    val count = corners.size
+    fun before(index: Int): Offset {
+        val corner = corners[index]
+        if (corner.radius == 0f) return corner.point
+        return corner.point.stepTowards(corners[(index + count - 1) % count].point, corner.radius)
+    }
+    fun after(index: Int): Offset {
+        val corner = corners[index]
+        if (corner.radius == 0f) return corner.point
+        return corner.point.stepTowards(corners[(index + 1) % count].point, corner.radius)
+    }
+    val start = before(0)
+    path.moveTo(start.x, start.y)
+    corners.forEachIndexed { index, corner ->
+        val isHatTop = block.hat && index == 1
+        if (isHatTop) {
+            val from = after(0)
+            val to = before(1)
+            val raised = corners[0].point.y - metrics.hatControl
+            val span = (to.x - from.x) * 0.25f
+            path.cubicTo(from.x + span, raised, to.x - span, raised, to.x, to.y)
+        } else {
+            val entry = before(index)
+            path.lineTo(entry.x, entry.y)
+            if (corner.radius > 0f) {
+                val exit = after(index)
+                path.quadraticTo(corner.point.x, corner.point.y, exit.x, exit.y)
+            }
+        }
+    }
+    path.close()
+    return path
+}
+
+private fun hexagonOf(rect: Rect, metrics: BlockMetrics): Path {
+    val cut = metrics.hexCut
+    val middle = rect.center.y
+    val path = Path()
+    path.moveTo(rect.left + cut, rect.top)
+    path.lineTo(rect.right - cut, rect.top)
+    path.lineTo(rect.right, middle)
+    path.lineTo(rect.right - cut, rect.bottom)
+    path.lineTo(rect.left + cut, rect.bottom)
+    path.lineTo(rect.left, middle)
+    path.close()
+    return path
+}
+
+private fun Offset.stepTowards(target: Offset, distance: Float): Offset {
+    val dx = target.x - x
+    val dy = target.y - y
+    val length = kotlin.math.sqrt(dx * dx + dy * dy)
+    if (length == 0f) return this
+    return Offset(x + dx / length * distance, y + dy / length * distance)
+}
+
+private fun DrawScope.paintToken(
+    token: PlacedToken,
+    focused: Boolean,
+    edited: Boolean,
+    fill: Color,
+    pointedChip: Boolean,
+    palette: BlockPalette,
+    measurer: TextMeasurer,
+    textStyle: TextStyle,
+    metrics: BlockMetrics,
+) {
+    val radius = CornerRadius(metrics.corner, metrics.corner)
+    if (token.chip) {
+        if (pointedChip && token.lead > 0f) {
+            drawPath(hexagonOf(token.rect, metrics), palette.chip(fill))
+        } else {
+            drawRoundRect(palette.chip(fill), topLeft = token.rect.topLeft, size = token.rect.size, cornerRadius = radius)
+        }
+    }
+    if (edited) return
+    if (focused) {
+        drawRoundRect(
+            color = palette.focusRing,
+            topLeft = Offset(token.rect.left, token.rect.top + metrics.grid / 2f),
+            size = Size(metrics.grid / 2f, token.rect.height - metrics.grid),
+            cornerRadius = CornerRadius(metrics.grid / 4f, metrics.grid / 4f),
+        )
+    }
+    val inset = if (token.chip) metrics.chipPaddingX else 0f
+    val text = measurer.measure(token.text, textStyle)
+    drawText(
+        textLayoutResult = text,
+        color = palette.onBlock,
+        topLeft = Offset(
+            x = token.rect.left + inset + token.lead,
+            y = token.rect.top + (token.rect.height - text.size.height) / 2f,
+        ),
+    )
+}
+
+private fun DrawScope.paintGhost(
+    ghost: PlacedGhost,
+    focused: Boolean,
+    palette: BlockPalette,
+    measurer: TextMeasurer,
+    textStyle: TextStyle,
+    metrics: BlockMetrics,
+) {
+    val stroke = Stroke(width = metrics.grid / 2f)
+    if (focused) {
+        if (ghost.boolean) {
+            drawPath(hexagonOf(ghost.rect, metrics), palette.focusGhost)
+        } else {
+            drawRoundRect(
+                color = palette.focusGhost,
+                topLeft = ghost.rect.topLeft,
+                size = ghost.rect.size,
+                cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+            )
+        }
+    }
+    if (ghost.boolean) {
+        drawPath(hexagonOf(ghost.rect, metrics), palette.ghostBorder, style = stroke)
+    } else {
+        drawRoundRect(
+            color = palette.ghostBorder,
+            topLeft = ghost.rect.topLeft,
+            size = ghost.rect.size,
+            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+            style = stroke,
+        )
+    }
+    val text = measurer.measure(ghost.label, textStyle)
+    drawText(
+        textLayoutResult = text,
+        color = palette.ghostText,
+        topLeft = Offset(
+            x = ghost.rect.left + metrics.chipPaddingX,
+            y = ghost.rect.top + (ghost.rect.height - text.size.height) / 2f,
+        ),
+    )
+}
+
+@Composable
+private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit) {
+    val density = LocalDensity.current
+    val nodes = remember(layout) { semanticNodes(layout) }
+    nodes.forEach { node ->
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(node.rect.left.roundToInt(), node.rect.top.roundToInt())
+                }
+                .size(
+                    width = with(density) { node.rect.width.toDp() },
+                    height = with(density) { node.rect.height.toDp() },
+                )
+                .semantics {
+                    contentDescription = node.label
+                    onClick(label = "focus") {
+                        onFocus(node.focus)
+                        true
+                    }
+                },
+        )
+    }
+}
+
+@Composable
+private fun FieldInput(
+    target: BlockFocus.Field,
+    token: PlacedToken,
+    value: TextFieldValue,
+    textHeight: Int,
+    onValueChange: (TextFieldValue) -> Unit,
+    palette: BlockPalette,
+    metrics: BlockMetrics,
+    textStyle: TextStyle,
+) {
+    val density = LocalDensity.current
+    val requester = remember { FocusRequester() }
+    val inset = if (token.chip) metrics.chipPaddingX + token.lead else 0f
+    val left = token.rect.left + inset
+    val top = token.rect.top + (token.rect.height - textHeight) / 2f
+    val width = (token.rect.width - inset * 2f).coerceAtLeast(metrics.minWidth)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = textStyle.copy(color = palette.onBlock),
+        cursorBrush = SolidColor(palette.focusRing),
+        modifier = Modifier
+            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+            .width(with(density) { width.toDp() })
+            .height(with(density) { textHeight.toDp() })
+            .focusRequester(requester),
+    )
+    LaunchedEffect(target) { requester.requestFocus() }
+}
+
+@Composable
+private fun SlotInput(
+    ghost: PlacedGhost,
+    value: TextFieldValue,
+    textHeight: Int,
+    onValueChange: (TextFieldValue) -> Unit,
+    palette: BlockPalette,
+    metrics: BlockMetrics,
+    textStyle: TextStyle,
+) {
+    val density = LocalDensity.current
+    val requester = remember { FocusRequester() }
+    val left = ghost.rect.left + metrics.chipPaddingX
+    val top = ghost.rect.top + (ghost.rect.height - textHeight) / 2f
+    val width = (ghost.rect.width - metrics.chipPaddingX * 2f).coerceAtLeast(metrics.minWidth)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = textStyle.copy(color = palette.onBlock),
+        cursorBrush = SolidColor(palette.focusRing),
+        modifier = Modifier
+            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+            .width(with(density) { width.toDp() })
+            .height(with(density) { textHeight.toDp() })
+            .focusRequester(requester),
+    )
+    LaunchedEffect(ghost) { requester.requestFocus() }
+}

@@ -1,0 +1,420 @@
+package dev.rotalex.rotablock.ui.block
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import dev.rotalex.rotablock.core.block.BlockField
+import dev.rotalex.rotablock.core.block.BlockId
+import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.block.FieldSpacing
+import dev.rotalex.rotablock.core.block.SlotCategory
+import dev.rotalex.rotablock.core.block.ValueKind
+
+/**
+ * One token of a block, placed: its text, the box it occupies and the style it is painted with.
+ *
+ * @property text the token's text.
+ * @property rect the box the token occupies, always one chip tall.
+ * @property style the style it is measured and painted with.
+ * @property chip whether the token carries a chip background, which only an editable field does.
+ * @property valueKind the shape of the value the token carries, which picks the colour of its block.
+ * @property blockId the block whose field the token renders, which hoisting and inlining can make differ
+ * from the block whose bar carries it.
+ * @property fieldIndex the position of that field within the block's fields.
+ * @property role the mapping's name for that field, such as a key or a separator.
+ * @property lead how far the text is set back from the box's left edge, which a pointed value needs.
+ */
+class PlacedToken(
+    val text: String,
+    val rect: Rect,
+    val style: BlockTextStyle,
+    val chip: Boolean,
+    val valueKind: ValueKind,
+    val blockId: BlockId,
+    val fieldIndex: Int,
+    val role: String,
+    val lead: Float = 0f,
+)
+
+/**
+ * The ghost of an empty slot, placed.
+ *
+ * @property label the word shown inside it.
+ * @property rect the box it occupies.
+ * @property boolean whether the slot accepts a boolean, which draws the ghost as a hexagon.
+ * @property blockId the block that owns the slot, which is also the block whose bar shows the ghost.
+ * @property slotIndex the position of that slot within the block's slots, or `-1` when the projection
+ * offers no slot the ghost could fill.
+ */
+class PlacedGhost(
+    val label: String,
+    val rect: Rect,
+    val boolean: Boolean,
+    val blockId: BlockId,
+    val slotIndex: Int,
+)
+
+/**
+ * One block of the surface, placed: its silhouette, the tokens of its opening and closing bars, its
+ * mouth and the notch, tab and hat that join it to what surrounds it.
+ *
+ * @property block the block this shape paints.
+ * @property rect the body, which excludes any tab below it and any hat above it.
+ * @property openHeight the height of the opening bar.
+ * @property closeHeight the height of the closing bar, zero when the block has no mouth.
+ * @property tokens the placed tokens of the opening bar.
+ * @property closingTokens the placed tokens of the closing bar.
+ * @property children the placed blocks in the mouth, in document order.
+ * @property ghost the placed ghost, when the block shows an empty slot.
+ * @property notch whether the top edge carries a notch, which the block above it fills.
+ * @property tab whether the bottom edge carries a tab, which the block below it cuts.
+ * @property hat whether a hat rises above the top edge, which marks where the surface starts.
+ */
+class PlacedBlock(
+    val block: BlockNode,
+    val rect: Rect,
+    val openHeight: Float,
+    val closeHeight: Float,
+    val tokens: List<PlacedToken>,
+    val closingTokens: List<PlacedToken>,
+    val children: List<PlacedBlock>,
+    val ghost: PlacedGhost?,
+    val notch: Boolean,
+    val tab: Boolean,
+    val hat: Boolean,
+) {
+    /** Whether the block opens a mouth for its children. */
+    val hasMouth: Boolean get() = children.isNotEmpty() || closeHeight > 0f
+
+    /** Whether the block is a boolean value, which ends in a point instead of a corner. */
+    val boolean: Boolean get() = block.valueKind == ValueKind.BOOLEAN && !hasMouth
+
+    /** Whether the parser could not read the text this block stands for. */
+    val isError: Boolean get() = block.isError
+}
+
+/**
+ * The whole surface, placed: every top-level block and the bounds the painter has to cover.
+ *
+ * @property blocks the top-level blocks, in document order.
+ * @property width the widest x the painter reaches.
+ * @property height the lowest y the painter reaches.
+ * @property ghost the ghost of an empty document, `null` once the document holds a block.
+ */
+class BlockLayout(
+    val blocks: List<PlacedBlock>,
+    val width: Float,
+    val height: Float,
+    val ghost: PlacedGhost?,
+)
+
+/**
+ * Lays [tree] out as a stack of blocks.
+ *
+ * A block is a bar of tokens, an optional mouth holding its children inside a C, and an optional bar that
+ * closes the C. A member whose value is a container lends its key to that container's opening bar, so a
+ * nested object reads as `"key": {` above its own contents instead of a bar repeating the container's
+ * brace. A member whose value is a single literal keeps that literal on its own bar. Consecutive blocks
+ * meet at a notch and never at whitespace, so a stack is one shape and not a list.
+ *
+ * The result is a pure function of the tree, the [sizer] and the [metrics]: the geometry is verified
+ * without Compose running, and the painter draws only the shape it is given.
+ */
+fun layoutBlocks(
+    tree: BlockTree,
+    sizer: TextSizer,
+    metrics: BlockMetrics = BlockMetrics(),
+): BlockLayout {
+    val top = tree.root.slots.flatMap { slot -> slot.children }
+    if (top.isEmpty()) {
+        val emptyIndex = tree.root.slots.indexOfFirst { it.children.isEmpty() }
+        val emptySlot = tree.root.slots.getOrNull(emptyIndex)
+        val label = emptySlot?.let { slot -> ghostOf(slot)?.label }
+        val ghost = label?.let { text ->
+            val boolean = emptySlot?.valueKind == ValueKind.BOOLEAN
+            val width = sizer.width(text, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
+                if (boolean) metrics.hexCut * 2 else 0f
+            PlacedGhost(
+                label = text,
+                rect = Rect(Offset.Zero, Size(width, metrics.chipHeight)),
+                boolean = boolean,
+                blockId = tree.root.id,
+                slotIndex = emptyIndex,
+            )
+        }
+        return BlockLayout(emptyList(), ghost?.rect?.right ?: 0f, ghost?.rect?.bottom ?: 0f, ghost)
+    }
+    val forms = top.map { block -> formOf(block, sizer, metrics) }
+    val measured = forms.map { form -> measure(form, metrics) }
+    var y = metrics.hatControl * 0.75f
+    var right = 0f
+    val placed = measured.mapIndexed { index, node ->
+        val last = index == measured.lastIndex
+        val boolean = node.lead > 0f
+        val block = place(node, 0f, y, metrics, notch = index > 0 && !boolean, tab = !last && !boolean, hat = index == 0 && !boolean)
+        y = block.rect.bottom
+        right = maxOf(right, block.rect.right)
+        block
+    }
+    val height = placed.last().rect.bottom
+    return BlockLayout(placed, right, height, null)
+}
+
+private class TokenSpec(
+    val text: String,
+    val style: BlockTextStyle,
+    val chip: Boolean,
+    val valueKind: ValueKind,
+    val blockId: BlockId,
+    val fieldIndex: Int,
+    val role: String,
+    val lead: Float,
+    val width: Float,
+    val spacing: FieldSpacing,
+)
+
+private class GhostSpec(
+    val label: String,
+    val width: Float,
+    val boolean: Boolean,
+    val blockId: BlockId,
+    val slotIndex: Int,
+)
+
+private class Form(
+    val block: BlockNode,
+    val open: List<TokenSpec>,
+    val closing: List<TokenSpec>,
+    val mouth: List<Form>,
+    val ghost: GhostSpec?,
+) {
+    val hasMouth: Boolean get() = mouth.isNotEmpty() || closing.isNotEmpty()
+}
+
+private fun displayText(field: BlockField): String =
+    if (field.editable) field.text else field.text.trim().replace(WHITESPACE, " ").trim()
+
+private val WHITESPACE = Regex("\\s+")
+
+private fun tokenOf(
+    field: BlockField,
+    owner: ValueKind,
+    pointed: Boolean,
+    sizer: TextSizer,
+    metrics: BlockMetrics,
+    blockId: BlockId,
+    fieldIndex: Int,
+): TokenSpec? {
+    val text = displayText(field)
+    if (text.isEmpty()) return null
+    val style = if (field.editable) BlockTextStyle.CHIP else BlockTextStyle.TOKEN
+    val lead = if (pointed && field.editable && owner == ValueKind.BOOLEAN) metrics.hexCut else 0f
+    val width = sizer.width(text, style) + if (field.editable) metrics.chipPaddingX * 2 else 0f
+    return TokenSpec(text, style, field.editable, owner, blockId, fieldIndex, field.role, lead, width + lead * 2, field.spacing)
+}
+
+private fun tokensOf(
+    block: BlockNode,
+    fields: List<BlockField>,
+    sizer: TextSizer,
+    metrics: BlockMetrics,
+    pointed: Boolean = false,
+): List<TokenSpec> = fields.mapIndexedNotNull { position, field ->
+    val fieldIndex = block.fields.indexOf(field).takeIf { it >= 0 } ?: position
+    tokenOf(field, block.valueKind, pointed, sizer, metrics, block.id, fieldIndex)
+}
+
+private fun formOf(block: BlockNode, sizer: TextSizer, metrics: BlockMetrics): Form {
+    val open = mutableListOf<TokenSpec>()
+    val closing = mutableListOf<TokenSpec>()
+    val mouth = mutableListOf<Form>()
+    var ghost: GhostSpec? = null
+    var seenSlot = false
+    linesOf(block).forEach { line ->
+        when (line) {
+            is BlockLine.Tokens -> {
+                val specs = tokensOf(block, line.fields, sizer, metrics)
+                if (seenSlot) closing += specs else open += specs
+            }
+            is BlockLine.Hole -> {
+                seenSlot = true
+                val width = sizer.width(line.ghost.label, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
+                    if (line.ghost.boolean) metrics.hexCut * 2 else 0f
+                ghost = GhostSpec(line.ghost.label, width, line.ghost.boolean, block.id, line.slotIndex)
+            }
+            is BlockLine.Children -> {
+                seenSlot = true
+                val singular = block.slots.getOrNull(line.slotIndex)?.multiple == false
+                val inline = line.blocks.singleOrNull()?.takeIf { child -> singular && child.slots.isEmpty() }
+                if (inline != null) {
+                    open += tokensOf(
+                        block = inline,
+                        fields = inline.fields,
+                        sizer = sizer,
+                        metrics = metrics,
+                        pointed = inline.valueKind == ValueKind.BOOLEAN,
+                    )
+                } else {
+                    mouth += line.blocks.map { child -> formOf(child, sizer, metrics) }
+                }
+            }
+        }
+    }
+    return reduce(Form(block, open, closing, mouth, ghost))
+}
+
+private fun reduce(start: Form): Form {
+    var form = start
+    while (true) {
+        if (form.open.isEmpty() && form.closing.isEmpty() && form.ghost == null && form.mouth.size == 1) {
+            form = form.mouth.single()
+            continue
+        }
+        val child = form.mouth.singleOrNull()
+        if (child != null && form.open.isNotEmpty() && form.closing.isEmpty() && form.ghost == null &&
+            form.block.category == SlotCategory.DECLARATION && (child.hasMouth || child.ghost != null)
+        ) {
+            form = Form(child.block, form.open + child.open, child.closing, child.mouth, child.ghost)
+            continue
+        }
+        return form
+    }
+}
+
+private class Measured(
+    val form: Form,
+    val openHeight: Float,
+    val closeHeight: Float,
+    val mouthHeight: Float,
+    val lead: Float,
+    val width: Float,
+    val body: Float,
+)
+
+private fun gapBetween(left: TokenSpec, right: TokenSpec, metrics: BlockMetrics): Float =
+    if (left.spacing == FieldSpacing.TightRight || right.spacing == FieldSpacing.TightLeft) {
+        metrics.tightGap
+    } else {
+        metrics.tokenGap
+    }
+
+private fun gapAfter(token: TokenSpec, metrics: BlockMetrics): Float =
+    if (token.spacing == FieldSpacing.TightRight) metrics.tightGap else metrics.tokenGap
+
+private fun rowWidth(tokens: List<TokenSpec>, metrics: BlockMetrics): Float {
+    if (tokens.isEmpty()) return 0f
+    val content = tokens.foldIndexed(0f) { index, acc, token ->
+        acc + token.width + if (index == 0) 0f else gapBetween(tokens[index - 1], token, metrics)
+    }
+    return metrics.barPadding * 2 + content
+}
+
+private fun measure(form: Form, metrics: BlockMetrics): Measured {
+    val openHeight = if (form.open.isEmpty() && form.ghost == null) metrics.minBarHeight else metrics.barHeight
+    val closeHeight = if (!form.hasMouth) 0f else metrics.barHeight
+    val kids = form.mouth.map { child -> measure(child, metrics) }
+    val mouthHeight = if (kids.isEmpty()) {
+        0f
+    } else {
+        kids.fold(0f) { acc, child -> acc + child.body }
+    }
+    val ghostWidth = form.ghost?.let { spec ->
+        spec.width + if (form.open.isEmpty()) 0f else gapAfter(form.open.last(), metrics)
+    } ?: 0f
+    val mouthWidth = if (kids.isEmpty()) 0f else metrics.mouthIndent + kids.maxOf { it.width }
+    val boolean = form.block.valueKind == ValueKind.BOOLEAN && !form.hasMouth
+    val lead = if (boolean) metrics.hexCut else 0f
+    val width = maxOf(
+        metrics.minWidth,
+        lead * 2 + rowWidth(form.open, metrics) + ghostWidth,
+        rowWidth(form.closing, metrics),
+        mouthWidth,
+    )
+    val body = openHeight + mouthHeight + closeHeight
+    return Measured(form, openHeight, closeHeight, mouthHeight, lead, width, body)
+}
+
+private fun place(
+    node: Measured,
+    x: Float,
+    y: Float,
+    metrics: BlockMetrics,
+    notch: Boolean,
+    tab: Boolean,
+    hat: Boolean,
+): PlacedBlock {
+    val barTop = y + (node.openHeight - metrics.chipHeight) / 2f
+    val tokens = placeRow(node.form.open, x + node.lead, barTop, metrics)
+    val ghost = node.form.ghost?.let { spec ->
+        val origin = x + node.lead
+        val start = if (tokens.isEmpty()) origin + metrics.barPadding else tokens.last().rect.right + gapAfter(node.form.open.last(), metrics)
+        PlacedGhost(
+            label = spec.label,
+            rect = Rect(start, barTop, start + spec.width, barTop + metrics.chipHeight),
+            boolean = spec.boolean,
+            blockId = spec.blockId,
+            slotIndex = spec.slotIndex,
+        )
+    }
+    val children = mutableListOf<PlacedBlock>()
+    var childY = y + node.openHeight
+    node.form.mouth.forEachIndexed { index, child ->
+        val last = index == node.form.mouth.lastIndex
+        val placed = place(
+            measure(child, metrics),
+            x + metrics.mouthIndent,
+            childY,
+            metrics,
+            notch = index > 0,
+            tab = !last,
+            hat = false,
+        )
+        children += placed
+        childY = placed.rect.bottom
+    }
+    val closeTop = y + node.openHeight + node.mouthHeight
+    val closingTokens = if (node.closeHeight == 0f) {
+        emptyList()
+    } else {
+        placeRow(node.form.closing, x, closeTop + (node.closeHeight - metrics.chipHeight) / 2f, metrics)
+    }
+    return PlacedBlock(
+        block = node.form.block,
+        rect = Rect(x, y, x + node.width, y + node.body),
+        openHeight = node.openHeight,
+        closeHeight = node.closeHeight,
+        tokens = tokens,
+        closingTokens = closingTokens,
+        children = children,
+        ghost = ghost,
+        notch = notch,
+        tab = tab,
+        hat = hat,
+    )
+}
+
+private fun placeRow(
+    tokens: List<TokenSpec>,
+    x: Float,
+    top: Float,
+    metrics: BlockMetrics,
+): List<PlacedToken> {
+    var cursor = x + metrics.barPadding
+    return tokens.mapIndexed { index, token ->
+        val rect = Rect(cursor, top, cursor + token.width, top + metrics.chipHeight)
+        val next = tokens.getOrNull(index + 1)
+        cursor = rect.right + if (next == null) gapAfter(token, metrics) else gapBetween(token, next, metrics)
+        PlacedToken(
+            text = token.text,
+            rect = rect,
+            style = token.style,
+            chip = token.chip,
+            valueKind = token.valueKind,
+            blockId = token.blockId,
+            fieldIndex = token.fieldIndex,
+            role = token.role,
+            lead = token.lead,
+        )
+    }
+}

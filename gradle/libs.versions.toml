@@ -1,0 +1,16 @@
+[versions]
+androidx-activity = "1.10.1"
+filekit = "0.17.1"
+ktreesitter = "0.26.0"
+roborazzi = "1.81.0"
+tree-sitter-json = "0.24.8" # the grammar submodule lang/json/tree-sitter-json; pinned with the binding
+tree-sitter-yaml = "0.7.2" # the grammar submodule lang/yaml/tree-sitter-yaml; pinned with the binding
+
+[libraries]
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+ktreesitter = { module = "io.github.tree-sitter:ktreesitter", version.ref = "ktreesitter" } # absent from the published catalog; the parser binding is pinned here
+filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" } # absent from the published catalog; native document dialogs on Android and desktop
+roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" } # absent from the published catalog; desktop screenshot capture in tests
+
+[plugins]
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" } # absent from the published catalog; screenshot test tasks

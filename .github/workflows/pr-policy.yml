@@ -3,7 +3,7 @@ name: PR Policy
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-    branches: [dev, master]
+    branches: [dev, main]
 
 permissions:
   contents: read
@@ -20,16 +20,16 @@ jobs:
         run: |
           set -euo pipefail
           pattern='^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$'
-          if [ "$BASE" = "master" ]; then
+          if [ "$BASE" = "main" ]; then
             if [ "$HEAD" != "dev" ]; then
-              echo "::error::Only dev may target master."
+              echo "::error::Only dev may target main."
               exit 1
             fi
             echo "release pull request accepted"
             exit 0
           fi
           if [ "$BASE" != "dev" ]; then
-            echo "::error::Pull requests must target dev or master, got '$BASE'."
+            echo "::error::Pull requests must target dev or main, got '$BASE'."
             exit 1
           fi
           if ! printf '%s' "$HEAD" | grep -Eq "$pattern"; then
@@ -118,3 +118,13 @@ jobs:
             echo "$block_comments"
             exit 1
           fi
+
+  plan-policy:
+    name: plan-policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the plan references
+        run: python3 tools/plan_policy.py .
+      - name: Test the plan check
+        run: python3 -m unittest discover -s tools -p 'test_*.py'
