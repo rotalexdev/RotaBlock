@@ -38,5 +38,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: block-previews
-          path: ui/block/build/outputs/roborazzi
+          path: |
+            ui/block/build/outputs/roborazzi
+            lang/json/build/budget-probe
           retention-days: 30
