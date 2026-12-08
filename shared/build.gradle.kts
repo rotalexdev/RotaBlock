@@ -14,6 +14,8 @@ kotlin {
             implementation(project(":core:engine"))
             implementation(project(":ui:block"))
             implementation(project(":lang:json"))
+            implementation(libs.filekit.dialogs.compose)
+            implementation(rootLibs.kotlinx.coroutines.core)
             implementation(rootLibs.jetbrains.compose.ui.tooling.preview)
         }
         commonTest.dependencies {

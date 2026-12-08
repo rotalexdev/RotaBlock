@@ -1,16 +1,32 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
+import io.github.vinceglb.filekit.readString
+import io.github.vinceglb.filekit.writeString
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -25,18 +41,50 @@ import androidx.compose.ui.tooling.preview.Preview
  * The embeddable RotaBlock application surface: the document's outline beside the blocks it projects.
  *
  * A host renders this composable inside its own window or activity; everything the framework needs is
- * composed behind it. It owns no document state of its own and never parses source text.
+ * composed behind it. It never parses source text itself. Open and save go through the platform's native
+ * document dialogs, and the document shown is the one the user picked or the sample document.
  */
 @Composable
 fun RotaBlockApp() {
     MaterialTheme {
-        RotaBlockWorkspace(document = SAMPLE_DOCUMENT)
+        var document by remember { mutableStateOf(SAMPLE_DOCUMENT) }
+        val store = remember(document) { EditorStore(document) }
+        val scope = rememberCoroutineScope()
+        val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json")) { file ->
+            if (file != null) scope.launch { document = file.readString() }
+        }
+        val saveLauncher = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
+            if (file != null) scope.launch { file.writeString(store.snapshot.text) }
+        }
+        Column(modifier = Modifier.fillMaxSize()) {
+            DocumentToolbar(
+                onOpen = { openLauncher.launch() },
+                onSave = { saveLauncher.launch(suggestedName = "document", defaultExtension = "json") },
+            )
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                RotaBlockWorkspace(store = store)
+            }
+        }
     }
 }
 
 @Composable
-private fun RotaBlockWorkspace(document: String) {
-    val store = remember(document) { EditorStore(document) }
+private fun DocumentToolbar(onOpen: () -> Unit, onSave: () -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        Button(onClick = onOpen) {
+            Text("Open")
+        }
+        Button(onClick = onSave) {
+            Text("Save")
+        }
+    }
+}
+
+@Composable
+private fun RotaBlockWorkspace(store: EditorStore) {
     val tree = store.snapshot.tree
     val rows = remember(tree) { outlineRows(tree.root) }
     Row(modifier = Modifier.fillMaxSize()) {
