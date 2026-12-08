@@ -374,10 +374,9 @@ in `commonMain` and no JVM-only parser dependency is introduced (`D-15`, `R-7`).
 
 ### 5.8 Module migration
 
-The rename is mechanical but touches every file. §20 holds the ordered migration with the exact steps,
-the compatibility decisions and the review slicing. Until that migration lands, `AGENTS.md` describes
-the current names and this section describes the target: that is a documented, temporary divergence,
-not a contradiction, because §20.1 assigns it an owner and an order.
+The rename landed as the first step of §20.1, with no behavior change. §20.2 records the steps that
+were taken and §20.5 records what remains open. `AGENTS.md` and this section name the same modules
+today.
 
 ---
 
@@ -1145,6 +1144,11 @@ powershell.exe .\gradlew.bat :desktopApp:run
 `./gradlew`, `gradlew` and a locally installed `gradle` are invalid in WSL and must not be used. CI runs
 on Linux and is the only place where `./gradlew` is correct.
 
+On a host without the Windows toolchain, no toolchain is installed to make a build work. Verification
+there is the CI build plus the documentation checks of §10.5, and Compose previews are checked
+off-screen where they do not need a native parser. A host that cannot run the build locally says so in
+the review summary rather than claiming a local pass.
+
 ### 12.3 Local environment
 
 `local.properties` holds `sdk.dir` and is gitignored. `gradle/gradle-daemon-jvm.properties` pins the daemon
@@ -1254,16 +1258,17 @@ criteria. The order changed from the first version of this plan: the engine and 
 proven against JSON before any UI work begins, because the UI cannot be designed against contracts whose
 text behaviour is unverified.
 
-| Id | Scope | Exit criteria |
-| --- | --- | --- |
-| `M-1` | Contracts | `:core:language`, `:core:block` and `:core:engine` public surfaces with KDoc, contract tests per invariant of §6.10, and `:core:testkit` suites published |
-| `M-2` | Document and adapter | `:core:language` `Document`, `:parser:tree-sitter`, and `AdapterConformance` passing on a real grammar, including the astral-character cases of §8.2 |
-| `M-3` | Projection | Full and incremental projection of JSON, `I-18` differential tests green, performance budgets of §11 met for projection |
-| `M-4` | Edit compilation | Every variant of §6.5 with the golden examples of §6.5 and §8.4, `I-13` round trip green over the JSON corpus, budgets for keystroke latency met |
-| `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews |
-| `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 |
-| `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) |
-| `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end |
+| Id | Scope | Exit criteria | Status |
+| --- | --- | --- | --- |
+| `M-1` | Contracts | `:core:language`, `:core:block` and `:core:engine` public surfaces with KDoc, contract tests per invariant of §6.10, and `:core:testkit` suites published | Complete |
+| `M-2` | Document and adapter | `:core:language` `Document`, `:parser:tree-sitter`, and `AdapterConformance` passing on a real grammar, including the astral-character cases of §8.2 | Complete |
+| `M-3` | Projection | Full and incremental projection of JSON, `I-18` differential tests green, performance budgets of §11 met for projection | Partial: full projection landed; incremental projection (§7.2) remains |
+| `M-4` | Edit compilation | Every variant of §6.5 with the golden examples of §6.5 and §8.4, `I-13` round trip green over the JSON corpus, budgets for keystroke latency met | Complete |
+| `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Partial: interaction landed; preview verification and IME suspension (§9.6) remain |
+| `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Partial: store, reparse loop and undo landed; `I-20` remains |
+| `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Open |
+| `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Partial: both applications open the sample document; open and save remain |
+| `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Open |
 
 ---
 
@@ -1345,8 +1350,8 @@ A change is done when all of the following hold.
    `BlockEdit` variant, mapping rule or layout rule has a golden test (§10.2).
 2. **Contracts.** If it adds or changes a public type, the type appears in §6 with its contract, and the
    invariants it touches are listed in §6.10.
-3. **Build.** `powershell.exe .\gradlew.bat build` passes locally and every CI gate of §13.8 passes on the
-   pull request.
+3. **Build.** Every CI gate of §13.8 passes on the pull request, and
+   `powershell.exe .\gradlew.bat build` passes locally on a host that has the toolchain (§12.2).
 4. **Docs.** Public API carries KDoc and no other comment exists (`I-10`); no artifact mentions this plan
    or a milestone (§13.6); the documentation checks of §10.5 pass.
 5. **Process.** The pull request targets `dev` from a correctly named branch, with a single-line title and
@@ -1382,9 +1387,10 @@ A change is done when all of the following hold.
 
 ### 20.1 Order and ownership
 
-The repository today has `:language-api`, `:block-api`, `:block-impl`, `:block-ui`, `:shared`,
-`:androidApp` and `:desktopApp`, with 129 passing tests across the three contract modules. This document
-describes the target. The gap is closed by four ordered pull requests, each its own review unit:
+The repository carried `:language-api`, `:block-api`, `:block-impl`, `:block-ui`, `:shared`,
+`:androidApp` and `:desktopApp` when this migration was planned. All four steps below have landed, each
+as its own review unit, and `dev` now carries the modules of §5.3. What remains open is recorded in
+§14 and ordered in §20.5:
 
 | Step | Pull request | Contains | Behavior change |
 | --- | --- | --- | --- |
@@ -1393,10 +1399,9 @@ describes the target. The gap is closed by four ordered pull requests, each its 
 | 3 | `feat: complete the block model` | `BlockNode.category`, `ValueKind.ARRAY` and `NULL`, id derivation from parse path (`D-17`, `D-19`) | Model grows; existing mappings must declare categories |
 | 4 | `feat: compile edits with a layout policy` | `LayoutPolicy` on the mapping, the compiler of §7.3, `BlockProjectionService` implementation, JSON module (`D-16`, `D-21`) | The engine finally applies edits |
 
-Until step 1 lands, `AGENTS.md` names the current modules and this section names the target: the
-divergence is ordered, owned and temporary, which is why it is not a contradiction of §1.2.
-
 ### 20.2 Step 1 in detail
+
+This step has landed; the list is kept as the record of how the rename was reviewed.
 
 1. Create the `:core`, `:parser`, `:lang` and `:ui` container directories and move each module directory
    into place. Gradle has no notion of a parent module unless one is declared, so the parent is expressed
@@ -1424,3 +1429,18 @@ for a handled kind fails conformance rather than guessing (`§8.6`).
 | `.github/workflows/ci.yml` | Checks out the grammar submodules and installs the NDK version the JNI plugin resolves (§8.3) |
 | `.github/workflows/pr-policy.yml` | Adds the `plan-policy` job of §13.8 |
 | `gradle/libs.versions.toml` | Adds the tree-sitter binding and each grammar, with the reason recorded (§12.1) |
+
+### 20.5 Remaining phases
+
+The migration is complete. The phases below close the exit criteria that remain open in §14, in
+dependency order. Each phase lands as its own pull requests under §13, and a phase that discovers a
+contract gap stops and changes §6 in the same pull request (§18, item 6) rather than working around it.
+
+| Order | Phase | Closes |
+| --- | --- | --- |
+| 1 | Registry conflicts rejected at resolution instead of first-registration-wins (§6.9) | `M-6`, `I-20` |
+| 2 | Incremental projection observably identical to full projection (§7.2) | `M-3`, `I-18` |
+| 3 | Both applications open, edit and save a JSON document end to end | `M-8` |
+| 4 | IME composition suspends projection of the caret block until commit (§9.6) | `M-5` |
+| 5 | Previews in `:ui:block` on fake trees, renderable off-screen, and the §11 budgets that can run in CI measured there | `M-9` |
+| 6 | A second language whose layout differs structurally from JSON, added by data only (§8.5) | `M-7` |

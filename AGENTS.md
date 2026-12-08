@@ -30,6 +30,8 @@ powershell.exe .\gradlew.bat -p build-logic test
 - `local.properties` holds `sdk.dir` and is never committed.
 - CI runs on Linux and is the only place where `./gradlew` is correct. `build-logic` is a second included
 build that holds the native JNI plugin; its tests run through the root wrapper with `-p build-logic`.
+- On a host without the Windows toolchain, install nothing: CI is the only build there, and Compose
+previews are checked off-screen where they need no native parser (PLAN.md section 12.2).
 
 ## 3. Dependencies
 
@@ -77,12 +79,7 @@ names, documentation, CI configuration and file names. Conversation language nev
 Code, tests, commit messages, pull request titles, branch names and any document other than `PLAN.md`
 never mention a milestone, a phase or the plan itself. Describe what the change does.
 
-## 5. Ignored by decision
-
-`.atl/`, `odd/`, `.opencode/`, `.gentle-shell/`, `.gentle-ai/`, `.pi/` and any other agent-tooling
-directory are gitignored from the first commit and are never committed.
-
-## 6. Task tracking and memory
+## 5. Task tracking and memory
 
 - ODD task documents live in Engram, which is authoritative.
 - When a branch starts, copy its task document from Engram to `odd/tasks/<branch-name>.md` and work
@@ -90,30 +87,31 @@ directory are gitignored from the first commit and are never committed.
 - `odd/` stays gitignored. It is never committed and never staged.
 - Durable knowledge goes to Engram as a topic, not into repository files.
 
-## 7. Change procedure
+## 6. Change procedure
 
 1. Read `PLAN.md` and the contracts the change touches.
 2. Branch from `dev` with a correctly named branch.
 3. Write the failing test first for behavior changes, then make it pass.
 4. Keep the change inside one module boundary where possible; respect the dependency rules in
    `PLAN.md` section 2.2.
-5. Verify with `powershell.exe .\gradlew.bat build`.
+5. Verify with `powershell.exe .\gradlew.bat build` where the toolchain exists, and in CI where it does
+   not (section 2).
 6. Update `PLAN.md` in the same pull request when a contract, invariant, module boundary, build rule or
    governance rule changes.
 7. Commit, push, open the pull request against `dev` with an empty body.
 
-## 8. Definition of done
+## 7. Definition of done
 
 A change is done when its tests assert the full observable effect, the build passes locally and in CI,
 public API carries KDoc and nothing else is commented, every artifact is English and free of plan
 references, and the pull request targets `dev` from a correctly named branch with a single-line title
 and an empty body.
 
-## 9. Hard stops
+## 8. Hard stops
 
 - Do not add a third Kotlin Multiplatform target without a decision record in `PLAN.md`.
 - Do not move product logic into `:androidApp` or `:desktopApp`.
 - Do not put JVM-only dependencies in `commonMain`.
 - Do not commit build output, caches, IDE state, `local.properties` or anything under the ignored
-  directories in section 5.
+  directories.
 - Do not commit, push or open a pull request that fails a CI gate.
