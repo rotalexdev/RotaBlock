@@ -855,6 +855,31 @@ without touching `:core:*` (`M-7`).
 A language is supported when its module passes all three. This is what makes "support a language" a
 checkable statement rather than a claim.
 
+### 8.7 The YAML language
+
+YAML is the second language (`M-7`): the first whose layout differs structurally from JSON, because
+indentation and line breaks are syntax. Its decomposition, by grammar kind:
+
+| Grammar kind | Block | Category | ValueKind | Parts |
+| --- | --- | --- | --- | --- |
+| `stream` (root) | Root | `OPAQUE` | `UNKNOWN` | One multiple `OPAQUE` slot of documents |
+| `document`, `block_node`, `flow_node` | Transparent | — | — | The block of their single child |
+| `block_mapping` | Mapping | `EXPRESSION` | `OBJECT` | One multiple `DECLARATION` slot of pairs |
+| `block_mapping_pair` | Pair | `DECLARATION` | `UNKNOWN` | Key field (the whole key text), separator chrome, one single `EXPRESSION` slot for the value |
+| `block_sequence` | Sequence | `EXPRESSION` | `ARRAY` | One multiple `EXPRESSION` slot of items |
+| `block_sequence_item` | Item | `EXPRESSION` | `UNKNOWN` | Carved chrome (`- `) and one single slot |
+| `flow_mapping`, `flow_sequence` | Flow container | `EXPRESSION` | `OBJECT` / `ARRAY` | Braces or brackets as chrome, one multiple slot |
+| `flow_pair` | Pair | `DECLARATION` | `UNKNOWN` | As a block pair |
+| Scalars (`plain_scalar` and its kinds, quoted and block scalars) | Literal | `EXPRESSION` | Per kind | One editable field over the whole scalar; `plain_scalar` resolves through its child |
+| `comment` | Opaque | `OPAQUE` | `UNKNOWN` | One editable field |
+
+Layout policy for YAML: separator `LineBreak`, `trailingSeparator = false`, indent `Spaces(2)`. Removal
+takes the span to the following element or from the preceding one, so no line break or indentation
+survives the element. Insertion places one line break; the inserted line starts in column zero, so a
+nested insertion arrives unindented and the user repairs the indent as text. Flow containers offer no
+templates. Quoted keys and scalars are editable whole, quotes included. Comments inside a container
+project as elements of its slot; the ownership rules of §6.8 are not yet enforced for YAML.
+
 ---
 
 ## 9. Interaction model
@@ -1283,7 +1308,7 @@ text behaviour is unverified.
 | `M-4` | Edit compilation | Every variant of §6.5 with the golden examples of §6.5 and §8.4, `I-13` round trip green over the JSON corpus, budgets for keystroke latency met | Complete |
 | `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Partial: interaction and IME suspension (§9.6) landed; preview verification remains |
 | `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Complete |
-| `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Open |
+| `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Complete (§8.7) |
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: previews render in CI as artifacts and projection timings record in CI logs; device budgets unmeasured |
 
