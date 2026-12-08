@@ -1272,7 +1272,7 @@ text behaviour is unverified.
 | `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Partial: interaction landed; preview verification and IME suspension (§9.6) remain |
 | `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Complete |
 | `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Open |
-| `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Partial: both applications open the sample document; open and save remain |
+| `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Partial: the desktop application opens and saves real documents; Android remains |
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Open |
 
 ---

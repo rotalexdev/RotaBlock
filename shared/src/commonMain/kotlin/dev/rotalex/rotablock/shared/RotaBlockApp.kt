@@ -1,16 +1,25 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -25,18 +34,51 @@ import androidx.compose.ui.tooling.preview.Preview
  * The embeddable RotaBlock application surface: the document's outline beside the blocks it projects.
  *
  * A host renders this composable inside its own window or activity; everything the framework needs is
- * composed behind it. It owns no document state of its own and never parses source text.
+ * composed behind it. It never parses source text itself. A host that supplies a [DocumentHost] offers
+ * open and save through the platform's own mechanisms; without one the sample document is shown and no
+ * storage is touched.
  */
 @Composable
-fun RotaBlockApp() {
+fun RotaBlockApp(host: DocumentHost? = null) {
     MaterialTheme {
-        RotaBlockWorkspace(document = SAMPLE_DOCUMENT)
+        var document by remember { mutableStateOf(SAMPLE_DOCUMENT) }
+        val opened = host?.openedText
+        LaunchedEffect(opened) {
+            if (opened != null) document = opened
+        }
+        val store = remember(document) { EditorStore(document) }
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (host != null && (host.canOpen || host.canSave)) {
+                DocumentToolbar(host = host, onSave = { host.saveRequest?.invoke(store.snapshot.text) })
+            }
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                RotaBlockWorkspace(store = store)
+            }
+        }
     }
 }
 
 @Composable
-private fun RotaBlockWorkspace(document: String) {
-    val store = remember(document) { EditorStore(document) }
+private fun DocumentToolbar(host: DocumentHost, onSave: () -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        if (host.canOpen) {
+            Button(onClick = { host.openRequest?.invoke() }) {
+                Text("Open")
+            }
+        }
+        if (host.canSave) {
+            Button(onClick = onSave) {
+                Text("Save")
+            }
+        }
+    }
+}
+
+@Composable
+private fun RotaBlockWorkspace(store: EditorStore) {
     val tree = store.snapshot.tree
     val rows = remember(tree) { outlineRows(tree.root) }
     Row(modifier = Modifier.fillMaxSize()) {
