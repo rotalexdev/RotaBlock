@@ -2,6 +2,9 @@ package dev.rotalex.rotablock.core.language
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class LanguageAdapterTest {
@@ -35,6 +38,33 @@ class LanguageAdapterTest {
     @Test
     fun leavesBalancedInputWithoutErrorRegions() {
         assertTrue(adapter.parse("(())", 1L).root.children.isEmpty())
+    }
+
+    @Test
+    fun resolvesToNullWhenNoAdapterClaimsTheLanguage() {
+        val point = ExtensionPoint<LanguageAdapter>("test.adapters")
+        assertNull(point.adapterFor(LanguageId("parentheses")))
+    }
+
+    @Test
+    fun resolvesToTheOneRegisteredAdapter() {
+        val point = ExtensionPoint<LanguageAdapter>("test.adapters")
+        point.register(adapter)
+        assertSame(adapter, point.adapterFor(LanguageId("parentheses")))
+    }
+
+    @Test
+    fun twoAdaptersForOneLanguageFailResolutionInsteadOfTheFirstWinning() {
+        val point = ExtensionPoint<LanguageAdapter>("test.adapters")
+        point.register(ParenthesisAdapter())
+        point.register(ParenthesisAdapter())
+        val error = assertFailsWith<IllegalStateException> { point.adapterFor(LanguageId("parentheses")) }
+        assertTrue(error.message.orEmpty().contains("parentheses"))
+    }
+
+    @Test
+    fun theLanguageAdapterPointCarriesItsId() {
+        assertEquals("language.adapter", LANGUAGE_ADAPTER_EP.id)
     }
 
     @Test

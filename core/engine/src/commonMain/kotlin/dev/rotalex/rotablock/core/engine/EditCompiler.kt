@@ -63,7 +63,7 @@ class EditCompiler(
     }
 
     private fun layoutOf(tree: BlockTree): LayoutPolicy =
-        mappings.extensions().firstOrNull { tree.language in it.languages }?.layout ?: LayoutPolicy.NONE
+        MappingResolver.mappingFor(mappings, tree.language)?.layout ?: LayoutPolicy.NONE
 
     private fun setField(edit: BlockEdit.SetField, tree: BlockTree): List<DocumentEdit> {
         val block = tree.block(edit.target.id) ?: return emptyList()

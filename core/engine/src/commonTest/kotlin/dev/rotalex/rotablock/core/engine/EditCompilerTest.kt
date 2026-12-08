@@ -26,6 +26,7 @@ import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.core.testkit.EditCompilerConformance
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class EditCompilerTest : EditCompilerConformance() {
@@ -65,6 +66,17 @@ class EditCompilerTest : EditCompilerConformance() {
     }
     private val point = ExtensionPoint<BlockMapping>("test.mappings").apply { register(mapping) }
     private val compiler = EditCompiler(point)
+
+    @Test
+    fun aConflictingMappingRegistrationFailsCompilation() {
+        val conflicting = ExtensionPoint<BlockMapping>("test.conflicting").apply {
+            register(mapping)
+            register(mapping)
+        }
+        assertFailsWith<IllegalStateException> {
+            EditCompiler(conflicting).compile(BlockEdit.SetField(BlockRef(BlockId("one")), 0, "3"), tree)
+        }
+    }
 
     override fun service(): BlockProjectionService = EngineProjectionService(point)
 

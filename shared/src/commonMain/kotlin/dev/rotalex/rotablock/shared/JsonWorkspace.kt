@@ -8,7 +8,9 @@ import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.engine.EditCompiler
 import dev.rotalex.rotablock.core.engine.EngineProjectionService
 import dev.rotalex.rotablock.core.language.Document
+import dev.rotalex.rotablock.core.language.LANGUAGE_ADAPTER_EP
 import dev.rotalex.rotablock.core.language.LanguageAdapter
+import dev.rotalex.rotablock.core.language.adapterFor
 import dev.rotalex.rotablock.lang.json.JsonBlockMapping
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 
@@ -27,8 +29,10 @@ object JsonWorkspace {
     val service: BlockProjectionService = EngineProjectionService()
 
     /** Projects [text] at [version] into the blocks of the JSON language. */
-    fun project(text: String, version: Long = 1L): BlockTree =
-        service.project(adapter.parse(text, version), TreeSitterJson.id)
+    fun project(text: String, version: Long = 1L): BlockTree {
+        val resolved = LANGUAGE_ADAPTER_EP.adapterFor(TreeSitterJson.id) ?: adapter
+        return service.project(resolved.parse(text, version), TreeSitterJson.id)
+    }
 
     /**
      * Applies [edit] to [text], which must be the text [tree] was projected from.
@@ -57,6 +61,7 @@ object JsonWorkspace {
     }
 
     init {
+        LANGUAGE_ADAPTER_EP.register(adapter)
         BLOCK_MAPPING_EP.register(JsonBlockMapping())
     }
 }
