@@ -667,6 +667,10 @@ Contract:
 5. Nodes are immutable and shared between versions where unchanged, so retaining the previous tree is
    cheap (`D-19`).
 
+Reuse today is limited to subtrees whose range did not move: a subtree whose text is unchanged but whose
+range shifted re-projects in full, which keeps the result identical (item 3) at the cost of the speedup
+for content after the edit point. The budgets of §11 decide whether range translation is added later.
+
 ### 7.3 Edit compilation
 
 Compilation turns one `BlockEdit` into text edits against the tree it was derived from.
@@ -1263,7 +1267,7 @@ text behaviour is unverified.
 | --- | --- | --- | --- |
 | `M-1` | Contracts | `:core:language`, `:core:block` and `:core:engine` public surfaces with KDoc, contract tests per invariant of §6.10, and `:core:testkit` suites published | Complete |
 | `M-2` | Document and adapter | `:core:language` `Document`, `:parser:tree-sitter`, and `AdapterConformance` passing on a real grammar, including the astral-character cases of §8.2 | Complete |
-| `M-3` | Projection | Full and incremental projection of JSON, `I-18` differential tests green, performance budgets of §11 met for projection | Partial: full projection landed; incremental projection (§7.2) remains |
+| `M-3` | Projection | Full and incremental projection of JSON, `I-18` differential tests green, performance budgets of §11 met for projection | Partial: full projection and incremental reuse landed; §11 budgets unmeasured |
 | `M-4` | Edit compilation | Every variant of §6.5 with the golden examples of §6.5 and §8.4, `I-13` round trip green over the JSON corpus, budgets for keystroke latency met | Complete |
 | `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Partial: interaction landed; preview verification and IME suspension (§9.6) remain |
 | `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Complete |

@@ -18,15 +18,24 @@ import dev.rotalex.rotablock.core.language.ParsedFile
  * was projected for. A host resolves the registry once per document version and reuses one instance.
  */
 class EngineProjectionService(
-    mappings: ExtensionPoint<BlockMapping> = BLOCK_MAPPING_EP,
+    private val mappings: ExtensionPoint<BlockMapping> = BLOCK_MAPPING_EP,
     oracle: ValueKindOracle? = null,
 ) : BlockProjectionService {
     private val projector = BlockProjector(mappings, oracle)
 
     private val compiler = EditCompiler(mappings)
 
+    private var registrations: List<BlockMapping>? = null
+
     override fun project(parsed: ParsedFile, language: LanguageId): BlockTree =
-        projector.project(parsed, language)
+        project(parsed, language, previous = null)
+
+    override fun project(parsed: ParsedFile, language: LanguageId, previous: BlockTree?): BlockTree {
+        val current = mappings.extensions()
+        val reusable = previous?.takeIf { registrations == current }
+        registrations = current
+        return projector.project(parsed, language, reusable)
+    }
 
     override fun compile(edit: BlockEdit, tree: BlockTree): List<DocumentEdit> =
         compiler.compile(edit, tree)

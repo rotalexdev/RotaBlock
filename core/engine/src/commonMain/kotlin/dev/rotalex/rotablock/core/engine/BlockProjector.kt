@@ -21,9 +21,19 @@ class BlockProjector(
     private val oracle: ValueKindOracle? = null,
 ) {
     /** Projects [parsed] for [language], mirroring its document version. */
-    fun project(parsed: ParsedFile, language: LanguageId): BlockTree {
+    fun project(parsed: ParsedFile, language: LanguageId): BlockTree = project(parsed, language, previous = null)
+
+    /**
+     * Projects [parsed] for [language], reusing the unchanged subtrees of [previous] where it can.
+     *
+     * Reuse applies only when [parsed] is the version immediately after [previous] and a subtree's kind,
+     * range and text are unchanged; anything else is projected in full, so the result matches a full
+     * projection of the same document.
+     */
+    fun project(parsed: ParsedFile, language: LanguageId, previous: BlockTree?): BlockTree {
         val mapping = MappingResolver.mappingFor(mappings, language)
-        val context = EngineProjectionContext(parsed.text(), mapping, oracle)
+        val reusable = previous?.takeIf { parsed.documentVersion == it.version + 1 }
+        val context = EngineProjectionContext(parsed.text(), mapping, oracle, reusable)
         return BlockTree(context.projectNode(parsed.root), parsed.documentVersion, language)
     }
 }

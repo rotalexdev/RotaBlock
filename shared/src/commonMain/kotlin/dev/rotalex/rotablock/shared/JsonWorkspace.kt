@@ -28,10 +28,10 @@ object JsonWorkspace {
     /** The projection service both halves of the engine share. */
     val service: BlockProjectionService = EngineProjectionService()
 
-    /** Projects [text] at [version] into the blocks of the JSON language. */
-    fun project(text: String, version: Long = 1L): BlockTree {
+    /** Projects [text] at [version] into the blocks of the JSON language, reusing [previous] where it can. */
+    fun project(text: String, version: Long = 1L, previous: BlockTree? = null): BlockTree {
         val resolved = LANGUAGE_ADAPTER_EP.adapterFor(TreeSitterJson.id) ?: adapter
-        return service.project(resolved.parse(text, version), TreeSitterJson.id)
+        return service.project(resolved.parse(text, version), TreeSitterJson.id, previous)
     }
 
     /**

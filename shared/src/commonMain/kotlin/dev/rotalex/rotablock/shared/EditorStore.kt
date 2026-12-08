@@ -53,19 +53,20 @@ data class Snapshot(
  * The two projections are injectable so the same state logic can be exercised without a parser or a screen.
  *
  * @property text the document the store opens on.
- * @property project projects a text at a version into the block tree it describes.
+ * @property project projects a text at a version into the block tree it describes, reusing the previous
+ * tree where it can.
  * @property apply resolves one edit against the text and the tree it was projected from.
  */
 class EditorStore(
     text: String,
-    private val project: (text: String, version: Long) -> BlockTree = JsonWorkspace::project,
+    private val project: (text: String, version: Long, previous: BlockTree?) -> BlockTree = JsonWorkspace::project,
     private val apply: (edit: BlockEdit, tree: BlockTree, text: String) -> String = JsonWorkspace::apply,
     private val split: (BlockId, Int, BlockTree, String) -> String? = JsonWorkspace::split,
 ) {
     /**
      * The committed document. Reading it inside a composition subscribes that composition to every commit.
      */
-    var snapshot by mutableStateOf(Snapshot(text, INITIAL_VERSION, project(text, INITIAL_VERSION)))
+    var snapshot by mutableStateOf(Snapshot(text, INITIAL_VERSION, project(text, INITIAL_VERSION, null)))
         private set
 
     /**
@@ -126,7 +127,7 @@ class EditorStore(
         if (pending == snapshot.text) return
         remember(snapshot.text)
         val version = snapshot.version + 1
-        val tree = project(pending, version)
+        val tree = project(pending, version, snapshot.tree)
         settle(Snapshot(pending, version, tree))
         focus = focus?.let { current -> reanchor(current, tree) }
     }
@@ -146,7 +147,7 @@ class EditorStore(
         if (text == snapshot.text) return
         remember(snapshot.text)
         val version = snapshot.version + 1
-        settle(Snapshot(text, version, project(text, version)))
+        settle(Snapshot(text, version, project(text, version, snapshot.tree)))
         focus = focus?.let { current -> reanchor(current, snapshot.tree) }
     }
 
@@ -281,7 +282,7 @@ class EditorStore(
         if (next == snapshot.text) return null
         remember(snapshot.text)
         val version = snapshot.version + 1
-        val tree = project(next, version)
+        val tree = project(next, version, snapshot.tree)
         settle(Snapshot(next, version, tree))
         return tree
     }
@@ -304,7 +305,7 @@ class EditorStore(
     private fun restore(text: String) {
         if (text == snapshot.text) return
         val version = snapshot.version + 1
-        val tree = project(text, version)
+        val tree = project(text, version, snapshot.tree)
         settle(Snapshot(text, version, tree))
         focus = focus?.let { current -> reanchor(current, tree) }
     }
