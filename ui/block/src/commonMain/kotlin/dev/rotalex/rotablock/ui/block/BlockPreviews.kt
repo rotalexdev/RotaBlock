@@ -120,6 +120,6 @@ private fun previewRoot(child: BlockNode): BlockTree = BlockTree(
     language = LanguageId("preview"),
 )
 
-private val previewTree: BlockTree = previewRoot(previewObject(children = listOf(previewPair()), expects = "member"))
+internal val previewTree: BlockTree = previewRoot(previewObject(children = listOf(previewPair()), expects = "member"))
 
-private val emptyPreviewTree: BlockTree = previewRoot(previewObject(children = emptyList(), expects = "member"))
+internal val emptyPreviewTree: BlockTree = previewRoot(previewObject(children = emptyList(), expects = "member"))

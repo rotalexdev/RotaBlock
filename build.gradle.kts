@@ -10,6 +10,7 @@ plugins {
     alias(rootLibs.plugins.convention.android.application.compose) apply false
     alias(rootLibs.plugins.convention.kotlin.multiplatform.library) apply false
     alias(rootLibs.plugins.convention.kotlin.multiplatform.library.compose) apply false
+    alias(libs.plugins.roborazzi) apply false
 }
 
 tasks.register("clean", Delete::class) {
