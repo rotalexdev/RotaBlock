@@ -40,7 +40,19 @@ fun dropTargetAt(
         return DropTarget(ghost.blockId, ghost.slotIndex, 0)
     }
     insertionAt(block, point, metrics)?.let { return it }
-    return targetFor(tree, block.block.id)
+    return positionAt(block, tree, point)
+}
+
+/**
+ * The position a point on [block] names: its own, or the one after it when the point sits on its lower half.
+ *
+ * Without the half the only place a block could be dropped was where it already was, because taking the
+ * place of the next sibling inserts before it and so changes nothing.
+ */
+private fun positionAt(block: PlacedBlock, tree: BlockTree, point: Offset): DropTarget? {
+    val target = targetFor(tree, block.block.id) ?: return null
+    if (point.y <= block.rect.center.y) return target
+    return DropTarget(target.ownerId, target.slotIndex, target.index + 1)
 }
 
 /** The position [id] occupies inside [tree], or `null` for the root, which no slot holds. */

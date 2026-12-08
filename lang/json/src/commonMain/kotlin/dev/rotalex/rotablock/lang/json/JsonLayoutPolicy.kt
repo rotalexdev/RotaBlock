@@ -12,8 +12,9 @@ import dev.rotalex.rotablock.core.language.TextRange
  * indentation.
  *
  * Removal takes the separator that follows the element, or the one before it when it is last, so a list
- * never keeps a comma that its grammar rejects. Insertion places the separator only when the element joins
- * an existing one, so the first element of a list arrives bare. Indentation stays the user's, because JSON
+ * never keeps a comma that its grammar rejects. Insertion places the one separator the new element needs:
+ * after the previous element when it joins the list behind one, and after itself when it joins at the head,
+ * so the first element of an empty list still arrives bare. Indentation stays the user's, because JSON
  * never requires it and the framework does not reformat.
  */
 object JsonLayoutPolicy : LayoutPolicy {
@@ -34,5 +35,9 @@ object JsonLayoutPolicy : LayoutPolicy {
     }
 
     override fun onInsert(offset: Int, elementText: String, context: LayoutContext): List<DocumentEdit> =
-        if (context.previous == null) emptyList() else listOf(DocumentEdit(offset, 0, ", "))
+        when {
+            context.previous != null -> listOf(DocumentEdit(offset, 0, ", "))
+            context.next != null -> listOf(DocumentEdit(offset + elementText.length, 0, ", "))
+            else -> emptyList()
+        }
 }

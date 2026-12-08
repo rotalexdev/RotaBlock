@@ -113,6 +113,7 @@ fun BlockCanvas(
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
     onSplit: (Int) -> Unit = {},
+    onMove: (BlockEdit.Move) -> Unit = {},
     onClearSelection: () -> Unit = {},
     onSelectAll: () -> Unit = {},
 ) {
@@ -305,7 +306,7 @@ fun BlockCanvas(
                                 val id = dragged
                                 val target = dropTargetAt(layout, tree, dragPoint, metrics)
                                 if (id != null && target != null && acceptsDrop(tree, target, id)) {
-                                    onEdit(moveFor(target, id))
+                                    onMove(moveFor(target, id))
                                 }
                                 dragged = null
                             },

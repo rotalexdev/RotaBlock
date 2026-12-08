@@ -107,6 +107,24 @@ class DragTest {
     }
 
     @Test
+    fun aPointOnTheLowerHalfOfAChildInsertsAfterIt() {
+        val layout = layoutBlocks(tree, charSizer, testMetrics)
+        val placed = layout.blocks.single()
+        val point = Offset(placed.children[1].rect.center.x, placed.children[1].rect.bottom - 1f)
+
+        assertEquals(DropTarget(BlockId("outer"), 0, 2), dropTargetAt(layout, tree, point, testMetrics))
+    }
+
+    @Test
+    fun aPointOnTheUpperHalfOfAChildKeepsItsPlace() {
+        val layout = layoutBlocks(tree, charSizer, testMetrics)
+        val placed = layout.blocks.single()
+        val point = Offset(placed.children[1].rect.center.x, placed.children[1].rect.top + 1f)
+
+        assertEquals(DropTarget(BlockId("outer"), 0, 1), dropTargetAt(layout, tree, point, testMetrics))
+    }
+
+    @Test
     fun aDropEmitsOneMove() {
         val move = moveFor(DropTarget(BlockId("outer"), 0, 1), BlockId("a"))
 
