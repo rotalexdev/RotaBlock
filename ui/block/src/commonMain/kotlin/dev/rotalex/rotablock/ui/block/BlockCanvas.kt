@@ -144,6 +144,7 @@ fun BlockCanvas(
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
     var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
+    var pendingCommit by remember(fieldFocus) { mutableStateOf(false) }
     val original = remember(fieldFocus) { fieldToken?.text.orEmpty() }
     var fieldWasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(fieldFocus) {
@@ -158,9 +159,14 @@ fun BlockCanvas(
         val target = fieldFocus ?: return
         onEdit(BlockEdit.SetField(BlockRef(target.id), target.index, text))
     }
-    fun commit() {
+    fun commit(): Boolean {
+        if (commitWaitsForComposition(value)) {
+            pendingCommit = true
+            return false
+        }
         emit(value.text)
         onCommit()
+        return true
     }
     fun arrow(direction: ArrowDirection): Boolean {
         val selection = value.selection
@@ -191,8 +197,7 @@ fun BlockCanvas(
                     Key.Enter -> when (val intent = enterIntent(focus)) {
                         EnterIntent.None -> false
                         EnterIntent.Commit -> {
-                            commit()
-                            onSplit(value.selection.start)
+                            if (commit()) onSplit(value.selection.start)
                             true
                         }
                         is EnterIntent.InsertAfter -> {
@@ -200,10 +205,11 @@ fun BlockCanvas(
                             true
                         }
                         is EnterIntent.InsertInto -> {
-                            if (slotFocus != null && slotValue.text.isNotEmpty()) {
-                                onReplaceWithText(slotFocus.id, slotFocus.index, slotValue.text)
-                            } else {
-                                onInsertInto(intent.owner, intent.slot)
+                            when {
+                                commitWaitsForComposition(slotValue) -> Unit
+                                slotFocus != null && slotValue.text.isNotEmpty() ->
+                                    onReplaceWithText(slotFocus.id, slotFocus.index, slotValue.text)
+                                else -> onInsertInto(intent.owner, intent.slot)
                             }
                             true
                         }
@@ -257,6 +263,7 @@ fun BlockCanvas(
                     }
                     Key.Escape -> when (escapeIntent(focus, selection != null)) {
                         EscapeIntent.RevertField -> {
+                            pendingCommit = false
                             emit(original)
                             onCommit()
                             slotValue = TextFieldValue("")
@@ -350,7 +357,14 @@ fun BlockCanvas(
                     textHeight = textHeight,
                     onValueChange = { next ->
                         value = next
-                        if (next.composition == null) emit(next.text)
+                        val text = fieldEmission(next)
+                        if (text != null) {
+                            emit(text)
+                            if (pendingCommit) {
+                                pendingCommit = false
+                                onCommit()
+                            }
+                        }
                     },
                     palette = palette,
                     metrics = metrics,
