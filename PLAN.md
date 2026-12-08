@@ -1112,6 +1112,12 @@ that introduced it.
 Two rules keep the numbers honest: a budget is measured on the reference device, never on the developer's
 machine, and a benchmark that cannot run in CI is recorded with its manual procedure rather than asserted.
 
+The CI probe records, without asserting, the parse-excluded full and incremental projection medians for
+a 2,000-member JSON document in the `:lang:json` test output (`JSON_BUDGET` lines). The device procedure
+for the budgets above is: the same workload through the document store on a mid-range Android device,
+the median of five runs after one warm-up, recorded in the review summary of the pull request that
+changes the measured path.
+
 ---
 
 ## 12. Build and tooling
@@ -1277,7 +1283,7 @@ text behaviour is unverified.
 | `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Complete |
 | `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Open |
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
-| `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: `:ui:block` previews render in CI and upload as artifacts; §11 budgets unmeasured |
+| `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: previews render in CI as artifacts and projection timings record in CI logs; device budgets unmeasured |
 
 ---
 
