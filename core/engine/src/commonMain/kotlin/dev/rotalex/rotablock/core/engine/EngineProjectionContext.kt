@@ -6,6 +6,7 @@ import dev.rotalex.rotablock.core.block.BlockMapping
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockPart
 import dev.rotalex.rotablock.core.block.BlockSlot
+import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.ProjectionContext
 import dev.rotalex.rotablock.core.block.SlotCategory
@@ -27,12 +28,23 @@ class EngineProjectionContext(
     override val source: CharSequence,
     private val mapping: BlockMapping?,
     private val oracle: ValueKindOracle?,
+    previous: BlockTree? = null,
 ) : ProjectionContext {
     private var synthetic = 0
     private var ownerKind: NodeKind? = null
+    private val previousById: Map<BlockId, BlockNode> = previous?.let { tree ->
+        val indexed = mutableMapOf<BlockId, BlockNode>()
+        fun visit(block: BlockNode) {
+            indexed[block.id] = block
+            block.slots.forEach { slot -> slot.children.forEach(::visit) }
+        }
+        visit(tree.root)
+        indexed
+    } ?: emptyMap()
 
     /** Projects [node]: through its mapping when the mapping handles its kind, as one opaque block otherwise. */
     fun projectNode(node: DomNode): BlockNode {
+        reusable(node)?.let { return it }
         val outer = ownerKind
         ownerKind = node.kind
         val projected = if (mapping != null && node.kind in mapping.handles) mapping.project(node, this) else opaque(node)
@@ -120,6 +132,22 @@ class EngineProjectionContext(
         range: TextRange?,
         spacing: FieldSpacing,
     ): BlockField = BlockField(role, text, editable, range, spacing)
+
+    private fun reusable(node: DomNode): BlockNode? {
+        val candidate = previousById[idOf(node)] ?: return null
+        if (candidate.kind != node.kind || candidate.range != node.range) return null
+        if (candidate.anchor == null || sourceTextOf(candidate) != node.text()) return null
+        return candidate
+    }
+
+    private fun sourceTextOf(block: BlockNode): String = buildString {
+        block.parts.forEach { part ->
+            when (part) {
+                is BlockPart.Field -> append(part.field.text)
+                is BlockPart.Slot -> part.slot.children.forEach { append(sourceTextOf(it)) }
+            }
+        }
+    }
 
     private fun opaque(node: DomNode): BlockNode = block(
         kind = node.kind,

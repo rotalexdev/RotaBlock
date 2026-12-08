@@ -17,7 +17,9 @@ import dev.rotalex.rotablock.core.language.TextRange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class BlockProjectorTest {
@@ -195,6 +197,61 @@ class BlockProjectorTest {
         val first = BlockProjector(registrations(TestMapping()), null).project(parsed(), kotlin).root
         val second = BlockProjector(registrations(TestMapping()), null).project(other, kotlin).root
         assertEquals(idsOf(first), idsOf(second))
+    }
+
+    private fun twoCallSource(second: String, version: Long = 2L): ParsedFile {
+        val text = "f(42,$second)"
+        return ParsedFile(
+            text,
+            version,
+            DomNode(
+                call,
+                TextRange(0, 8),
+                text,
+                listOf(
+                    DomNode(literal, TextRange(2, 4), text),
+                    DomNode(literal, TextRange(5, 7), text),
+                ),
+            ),
+        )
+    }
+
+    private fun childrenOf(root: BlockNode): List<BlockNode> = root.slots.flatMap { it.children }
+
+    private fun shape(node: BlockNode): List<String> =
+        listOf("${node.id.value}|${node.kind.id}|${node.range.start}:${node.range.end}|${node.fields.map { it.text }}") +
+            node.slots.flatMap { slot -> slot.children.flatMap { shape(it) } }
+
+    @Test
+    fun reusingThePreviousTreeMatchesAFullProjection() {
+        val projector = BlockProjector(registrations(TestMapping()), null)
+        val first = projector.project(twoCallSource("99", version = 1L), kotlin)
+        val incremental = projector.project(twoCallSource("43"), kotlin, first)
+        val full = projector.project(twoCallSource("43"), kotlin)
+        assertEquals(2L, incremental.version)
+        assertEquals(shape(full.root), shape(incremental.root))
+    }
+
+    @Test
+    fun anUnchangedSubtreeIsReusedAsTheSameInstance() {
+        val projector = BlockProjector(registrations(TestMapping()), null)
+        val first = projector.project(twoCallSource("99", version = 1L), kotlin)
+        val incremental = projector.project(twoCallSource("43"), kotlin, first)
+        val before = childrenOf(first.root)
+        val after = childrenOf(incremental.root)
+        assertSame(before[0], after[0])
+        assertNotSame(before[1], after[1])
+        assertEquals("43", after[1].fields.single().text)
+    }
+
+    @Test
+    fun aVersionGapFallsBackToAFullProjection() {
+        val projector = BlockProjector(registrations(TestMapping()), null)
+        val first = projector.project(twoCallSource("99", version = 1L), kotlin)
+        val gapped = ParsedFile(twoCallSource("43").text(), 4L, twoCallSource("43").root)
+        val projected = projector.project(gapped, kotlin, first)
+        assertNotSame(childrenOf(first.root)[0], childrenOf(projected.root)[0])
+        assertEquals(shape(projector.project(gapped, kotlin).root), shape(projected.root))
     }
 
     @Test
