@@ -181,6 +181,15 @@ class BlockProjectorTest {
     }
 
     @Test
+    fun twoMappingsForOneLanguageFailResolutionInsteadOfTheFirstWinning() {
+        val point = registrations(TestMapping(), TestMapping())
+        val error = assertFailsWith<IllegalStateException> {
+            BlockProjector(point, null).project(parsed(), kotlin)
+        }
+        assertTrue(error.message.orEmpty().contains(kotlin.id))
+    }
+
+    @Test
     fun idsFollowTheParsePathAndNotTheOffsets() {
         val other = ParsedFile("f(99)", 1L, DomNode(call, TextRange(0, 5), "f(99)", listOf(DomNode(literal, TextRange(2, 4), "f(99)"))))
         val first = BlockProjector(registrations(TestMapping()), null).project(parsed(), kotlin).root

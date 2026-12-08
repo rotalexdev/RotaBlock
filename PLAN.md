@@ -593,9 +593,10 @@ Registry rules (`D-18`):
 
 - A registry is resolved **once per document version**, not per block, and the resolved set is passed to
   the engine.
-- Two adapters claiming the same `LanguageId`, or two mappings claiming the same language and the same
-  kind, are a **startup error**: the host reports it and refuses the language (`I-20`). The first version
-  silently took the first registration, which turns a packaging mistake into a mysterious projection.
+- Two adapters claiming the same `LanguageId`, or two mappings serving the same language, are rejected
+  at resolution (`I-20`): the resolution fails and the language is refused rather than projected by
+  chance. The first version silently took the first registration, which turns a packaging mistake into
+  a mysterious projection.
 - Resolution order is registration order, and it is stable across runs (§7.2 determinism).
 
 ### 6.10 Invariants
@@ -1265,7 +1266,7 @@ text behaviour is unverified.
 | `M-3` | Projection | Full and incremental projection of JSON, `I-18` differential tests green, performance budgets of §11 met for projection | Partial: full projection landed; incremental projection (§7.2) remains |
 | `M-4` | Edit compilation | Every variant of §6.5 with the golden examples of §6.5 and §8.4, `I-13` round trip green over the JSON corpus, budgets for keystroke latency met | Complete |
 | `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Partial: interaction landed; preview verification and IME suspension (§9.6) remain |
-| `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Partial: store, reparse loop and undo landed; `I-20` remains |
+| `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Complete |
 | `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Open |
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Partial: both applications open the sample document; open and save remain |
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Open |
