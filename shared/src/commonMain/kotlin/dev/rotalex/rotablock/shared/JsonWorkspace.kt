@@ -10,12 +10,15 @@ import dev.rotalex.rotablock.core.engine.EngineProjectionService
 import dev.rotalex.rotablock.core.language.Document
 import dev.rotalex.rotablock.core.language.LANGUAGE_ADAPTER_EP
 import dev.rotalex.rotablock.core.language.LanguageAdapter
+import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.adapterFor
 import dev.rotalex.rotablock.lang.json.JsonBlockMapping
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
+import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
+import dev.rotalex.rotablock.lang.yaml.YamlBlockMapping
 
 /**
- * The JSON workspace the application ships with: the grammar, the mapping registered for it and the service
+ * The workspace the application ships with: the grammars, the mappings registered for them and the service
  * that projects one through the other.
  *
  * Registration happens once, when this object is first touched, because an extension point appends and a
@@ -25,13 +28,22 @@ object JsonWorkspace {
     /** The adapter over the bundled JSON grammar. */
     val adapter: LanguageAdapter = TreeSitterJson.adapter()
 
+    /** The adapter over the bundled YAML grammar. */
+    val yamlAdapter: LanguageAdapter = TreeSitterYaml.adapter()
+
     /** The projection service both halves of the engine share. */
     val service: BlockProjectionService = EngineProjectionService()
 
-    /** Projects [text] at [version] into the blocks of the JSON language, reusing [previous] where it can. */
-    fun project(text: String, version: Long = 1L, previous: BlockTree? = null): BlockTree {
-        val resolved = LANGUAGE_ADAPTER_EP.adapterFor(TreeSitterJson.id) ?: adapter
-        return service.project(resolved.parse(text, version), TreeSitterJson.id, previous)
+    /** Projects [text] at [version] into the blocks of [language], reusing [previous] where it can. */
+    fun project(
+        text: String,
+        version: Long = 1L,
+        previous: BlockTree? = null,
+        language: LanguageId = TreeSitterJson.id,
+    ): BlockTree {
+        val resolved = LANGUAGE_ADAPTER_EP.adapterFor(language)
+            ?: if (language == TreeSitterYaml.id) yamlAdapter else adapter
+        return service.project(resolved.parse(text, version), language, previous)
     }
 
     /**
@@ -49,10 +61,10 @@ object JsonWorkspace {
     private val compiler = EditCompiler()
 
     /**
-     * Splits the element [id] at [offset] when the JSON layout policy has a rule for it, or returns `null`.
+     * Splits the element [id] at [offset] when its language's layout policy has a rule for it, or returns `null`.
      *
-     * JSON has no element that splits, so this answers `null` for every offset and `Enter` only commits. The
-     * parameter list exists so the store can be given a language that does split.
+     * Neither bundled language splits an element, so this answers `null` for every offset and `Enter` only
+     * commits. The parameter list exists so the store can be given a language that does split.
      */
     fun split(id: BlockId, offset: Int, tree: BlockTree, text: String): String? {
         val edits = compiler.split(id, offset, tree)
@@ -62,6 +74,8 @@ object JsonWorkspace {
 
     init {
         LANGUAGE_ADAPTER_EP.register(adapter)
+        LANGUAGE_ADAPTER_EP.register(yamlAdapter)
         BLOCK_MAPPING_EP.register(JsonBlockMapping())
+        BLOCK_MAPPING_EP.register(YamlBlockMapping())
     }
 }

@@ -878,7 +878,9 @@ takes the span to the following element or from the preceding one, so no line br
 survives the element. Insertion places one line break; the inserted line starts in column zero, so a
 nested insertion arrives unindented and the user repairs the indent as text. Flow containers offer no
 templates. Quoted keys and scalars are editable whole, quotes included. Comments inside a container
-project as elements of its slot; the ownership rules of §6.8 are not yet enforced for YAML.
+project as elements of its slot; the ownership rules of §6.8 are not yet enforced for YAML. The host
+opens YAML documents by file name extension (`yaml`, `yml`) and projects them through this mapping;
+JSON remains the default for every other name.
 
 ---
 
@@ -1306,7 +1308,7 @@ text behaviour is unverified.
 | `M-2` | Document and adapter | `:core:language` `Document`, `:parser:tree-sitter`, and `AdapterConformance` passing on a real grammar, including the astral-character cases of §8.2 | Complete |
 | `M-3` | Projection | Full and incremental projection of JSON, `I-18` differential tests green, performance budgets of §11 met for projection | Partial: full projection and incremental reuse landed; §11 budgets unmeasured |
 | `M-4` | Edit compilation | Every variant of §6.5 with the golden examples of §6.5 and §8.4, `I-13` round trip green over the JSON corpus, budgets for keystroke latency met | Complete |
-| `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Partial: interaction and IME suspension (§9.6) landed; preview verification remains |
+| `M-5` | Interaction and UI | `:ui:block` renders the JSON tree with ghosts, focus, keyboard and drag and drop per §9, verified by previews | Complete |
 | `M-6` | Host | `:shared` document store, reparse loop, registry with `I-20` conflict reporting, undo transactions per §7.5 | Complete |
 | `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Complete (§8.7) |
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
@@ -1379,7 +1381,7 @@ text behaviour is unverified.
 | `Q-2` | When does `Document` need a rope or piece table instead of an immutable string? | The budget of §11 for large documents | Only if the full-projection budget fails on text above ~5,000 lines |
 | `Q-3` | Should a semantic oracle be shipped for JSON, or only the SPI? | `M-4` | Ship the SPI and one oracle that infers kinds from content, no schema engine |
 | `Q-4` | Does the framework own formatting, or delegate to an external formatter? | `M-5` | Delegate: formatting is a separate intent, never automatic |
-| `Q-5` | How is a document's language detected when the host supports several? | `M-6` | A host policy over file name and content sniffing; never inside the engine |
+| `Q-5` | How is a document's language detected when the host supports several? | `M-6` | Decided in the host: file name extension (`json`, `yaml`, `yml`), defaulting to JSON; never inside the engine |
 | `Q-6` | Should inline rename of a slot's kind be supported, with reparse? | `M-5` | Yes as `ReplaceWithText` plus reconciliation, but after `M-4` |
 
 ---

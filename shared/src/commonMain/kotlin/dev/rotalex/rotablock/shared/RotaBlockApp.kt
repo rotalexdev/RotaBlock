@@ -24,6 +24,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
+import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.writeString
 import kotlinx.coroutines.launch
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.language.TextRange
+import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.BlockOutline
@@ -48,10 +50,16 @@ import androidx.compose.ui.tooling.preview.Preview
 fun RotaBlockApp() {
     MaterialTheme {
         var document by remember { mutableStateOf(SAMPLE_DOCUMENT) }
-        val store = remember(document) { EditorStore(document) }
+        var documentLanguage by remember { mutableStateOf(languageForFileName(null)) }
+        val store = remember(document, documentLanguage) { EditorStore(document, language = documentLanguage) }
         val scope = rememberCoroutineScope()
-        val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json")) { file ->
-            if (file != null) scope.launch { document = file.readString() }
+        val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json", "yaml", "yml")) { file ->
+            if (file != null) {
+                scope.launch {
+                    documentLanguage = languageForFileName(file.name)
+                    document = file.readString()
+                }
+            }
         }
         val saveLauncher = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
             if (file != null) scope.launch { file.writeString(store.snapshot.text) }
@@ -59,7 +67,12 @@ fun RotaBlockApp() {
         Column(modifier = Modifier.fillMaxSize()) {
             DocumentToolbar(
                 onOpen = { openLauncher.launch() },
-                onSave = { saveLauncher.launch(suggestedName = "document", defaultExtension = "json") },
+                onSave = {
+                    saveLauncher.launch(
+                        suggestedName = "document",
+                        defaultExtension = if (documentLanguage == TreeSitterYaml.id) "yaml" else "json",
+                    )
+                },
             )
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 RotaBlockWorkspace(store = store)
