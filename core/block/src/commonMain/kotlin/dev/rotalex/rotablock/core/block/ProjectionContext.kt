@@ -68,6 +68,17 @@ interface ProjectionContext {
         expects: String? = null,
     ): BlockSlot
 
-    /** Builds a field. */
-    fun field(role: String, text: String, editable: Boolean, range: TextRange? = null): BlockField
+    /**
+     * Builds a field.
+     *
+     * A delimiter declares [spacing] so it hugs the field it delimits; every other field leaves the
+     * default and stands apart from its neighbours.
+     */
+    fun field(
+        role: String,
+        text: String,
+        editable: Boolean,
+        range: TextRange? = null,
+        spacing: FieldSpacing = FieldSpacing.Normal,
+    ): BlockField
 }
