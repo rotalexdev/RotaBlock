@@ -1,16 +1,19 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,9 +31,11 @@ import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.writeString
 import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockCanvas
@@ -47,25 +52,50 @@ import androidx.compose.ui.tooling.preview.Preview
  * document dialogs, and the document shown is the one the user picked or the sample document.
  */
 @Composable
-fun RotaBlockApp() {
+fun RotaBlockApp(
+    windowStyle: WindowControlsStyle = WindowControlsStyle.None,
+    windowActions: WindowActions = WindowActions(),
+    titleBarDrag: @Composable (@Composable () -> Unit) -> Unit = { it() },
+) {
     MaterialTheme {
         var document by remember { mutableStateOf(SAMPLE_DOCUMENT) }
         var documentLanguage by remember { mutableStateOf(languageForFileName(null)) }
+        var fileName by remember { mutableStateOf("document.json") }
+        var savedText by remember { mutableStateOf(SAMPLE_DOCUMENT) }
         val store = remember(document, documentLanguage) { EditorStore(document, language = documentLanguage) }
         val scope = rememberCoroutineScope()
         val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json", "yaml", "yml")) { file ->
             if (file != null) {
                 scope.launch {
+                    val text = file.readString()
                     documentLanguage = languageForFileName(file.name)
-                    document = file.readString()
+                    fileName = file.name
+                    document = text
+                    savedText = text
                 }
             }
         }
         val saveLauncher = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
-            if (file != null) scope.launch { file.writeString(store.snapshot.text) }
+            if (file != null) {
+                scope.launch {
+                    val text = store.snapshot.text
+                    file.writeString(text)
+                    savedText = text
+                    fileName = file.name
+                }
+            }
         }
-        Column(modifier = Modifier.fillMaxSize()) {
-            DocumentToolbar(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            AppTitleBar(
+                style = windowStyle,
+                actions = windowActions,
+                fileName = fileName,
+                saved = store.snapshot.text == savedText,
                 onOpen = { openLauncher.launch() },
                 onSave = {
                     saveLauncher.launch(
@@ -73,49 +103,62 @@ fun RotaBlockApp() {
                         defaultExtension = if (documentLanguage == TreeSitterYaml.id) "yaml" else "json",
                     )
                 },
+                drag = titleBarDrag,
             )
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                RotaBlockWorkspace(store = store)
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                RotaBlockWorkspace(store = store, showOutline = maxWidth >= 600.dp)
+            }
+            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    Text(
+                        "${fileName} · ${documentLanguage.id.uppercase()} · UTF-8",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    val blocks = remember(store.snapshot.tree) { countBlocks(store.snapshot.tree.root) }
+                    Text(
+                        "$blocks blocks",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
 }
 
-@Composable
-private fun DocumentToolbar(onOpen: () -> Unit, onSave: () -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-    ) {
-        Button(onClick = onOpen) {
-            Text("Open")
-        }
-        Button(onClick = onSave) {
-            Text("Save")
-        }
-    }
-}
+private fun countBlocks(node: BlockNode): Int =
+    1 + node.slots.sumOf { slot -> slot.children.sumOf { countBlocks(it) } }
 
 @Composable
-private fun RotaBlockWorkspace(store: EditorStore) {
+private fun RotaBlockWorkspace(store: EditorStore, showOutline: Boolean) {
     val tree = store.snapshot.tree
     val rows = remember(tree) { outlineRows(tree.root) }
     Row(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            color = OUTLINE_BACKGROUND,
-            modifier = Modifier.fillMaxHeight().weight(0.45f),
-        ) {
-            BlockOutline(
-                rows = rows,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+        if (showOutline) {
+            Surface(
+                color = OUTLINE_BACKGROUND,
+                modifier = Modifier.fillMaxHeight().width(260.dp),
+            ) {
+                BlockOutline(
+                    rows = rows,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.outlineVariant),
             )
         }
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
         BlockCanvas(
             tree = tree,
             focus = store.focus,
@@ -133,12 +176,14 @@ private fun RotaBlockWorkspace(store: EditorStore) {
             onMove = { move -> store.move(move) },
             onClearSelection = { store.clearSelection() },
             onSelectAll = { store.selectAll() },
-            modifier = Modifier.fillMaxHeight().weight(0.55f),
+            modifier = Modifier.fillMaxHeight().weight(1f).background(CANVAS_PAPER),
         )
     }
 }
 
 private val OUTLINE_BACKGROUND = Color(0xFFFAF7EF)
+
+private val CANVAS_PAPER = Color(0xFFF7F3EA)
 
 private val SAMPLE_DOCUMENT = """
     {
@@ -204,4 +249,22 @@ private fun BlockSelectionPreview() {
     val text = """{"path": ???}"""
     val tree = remember { JsonWorkspace.project(text) }
     BlockCanvas(tree = tree, selection = TextRange(0, text.length))
+}
+
+@Preview(widthDp = 1280, heightDp = 800)
+@Composable
+private fun DesktopMacPreview() {
+    RotaBlockApp(windowStyle = WindowControlsStyle.Mac)
+}
+
+@Preview(widthDp = 1280, heightDp = 800)
+@Composable
+private fun DesktopWindowsPreview() {
+    RotaBlockApp(windowStyle = WindowControlsStyle.Windows)
+}
+
+@Preview(widthDp = 411, heightDp = 891)
+@Composable
+private fun PhonePreview() {
+    RotaBlockApp()
 }
