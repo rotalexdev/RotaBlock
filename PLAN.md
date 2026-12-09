@@ -1052,8 +1052,8 @@ The workspace decides its pane arrangement from the width it is given, never fro
 on, so one rule holds in a resized desktop window and on a phone that rotates.
 
 - Below 600dp the workspace shows one pane at a time, the blocks, the document text or the outline, and
-  the switch at the top of the workspace selects which. The blocks are the pane a compact width shows
-  first.
+  the switch floating over the bottom of the workspace selects which. The blocks are the pane a compact
+  width shows first.
 - From 600dp to 839dp the outline sits beside the canvas and is 200dp wide.
 - From 840dp the outline sits beside the canvas and is 244dp wide.
 
@@ -1072,6 +1072,11 @@ On a side width the sidebar carries the insert tray above the outline, listing t
 would offer, so nothing covers the canvas to insert.
 
 The outline is never hidden on a width that can show it beside the canvas.
+
+The surface draws edge to edge on every platform. The host enables edge-to-edge on Android and the
+surface pads its content by the safe drawing insets, so the top bar sits below the status bar and the
+floating controls above the navigation bar; on a desktop window those insets are zero. The top bar names
+the open document and the format and block count of the projection, and carries the open and save actions.
 
 ---
 

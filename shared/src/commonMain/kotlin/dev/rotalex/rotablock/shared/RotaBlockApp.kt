@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,16 +9,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
@@ -30,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockFocus
+import dev.rotalex.rotablock.ui.block.outlineRows
 import androidx.compose.ui.tooling.preview.Preview
 
 /**
@@ -69,54 +81,77 @@ fun RotaBlockApp() {
                 }
             }
         }
-        Column(modifier = Modifier.fillMaxSize()) {
-            DocumentToolbar(
-                name = documentName,
-                onOpen = { openLauncher.launch() },
-                onSave = {
-                    saveLauncher.launch(
-                        suggestedName = "document",
-                        defaultExtension = if (documentLanguage == TreeSitterYaml.id) "yaml" else "json",
-                    )
-                },
-            )
-            AdaptiveWorkspace(
-                store = store,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            )
+        val blockCount = remember(store.snapshot.tree) {
+            outlineRows(store.snapshot.tree.root).sumOf { row -> row.descendantCount }
+        }
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                DocumentToolbar(
+                    name = documentName,
+                    detail = "${if (documentLanguage == TreeSitterYaml.id) "YAML" else "JSON"} · $blockCount blocks",
+                    onOpen = { openLauncher.launch() },
+                    onSave = {
+                        saveLauncher.launch(
+                            suggestedName = "document",
+                            defaultExtension = if (documentLanguage == TreeSitterYaml.id) "yaml" else "json",
+                        )
+                    },
+                )
+                AdaptiveWorkspace(
+                    store = store,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun DocumentToolbar(name: String, onOpen: () -> Unit, onSave: () -> Unit) {
-    Surface(color = RotaBlockColors.chromeSurface) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            ) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onOpen) {
-                    Text("Open")
-                }
-                TextButton(onClick = onSave) {
-                    Text("Save")
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(RotaBlockColors.hairline),
+private fun DocumentToolbar(name: String, detail: String, onOpen: () -> Unit, onSave: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(start = 18.dp, end = 10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                color = RotaBlockColors.strongInk,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = detail,
+                color = RotaBlockColors.mutedInk,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
+        ToolbarAction(label = "Open", onClick = onOpen) { tint -> FolderOpenGlyph(tint) }
+        ToolbarAction(label = "Save", onClick = onSave) { tint -> SaveGlyph(tint) }
+    }
+}
+
+@Composable
+private fun ToolbarAction(label: String, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+            },
+    ) {
+        content(RotaBlockColors.actionInk)
     }
 }
 
@@ -138,6 +173,12 @@ private val SAMPLE_DOCUMENT = """
 @Preview(widthDp = 1100, heightDp = 700)
 @Composable
 private fun RotaBlockAppPreview() {
+    RotaBlockApp()
+}
+
+@Preview(widthDp = 411, heightDp = 891)
+@Composable
+private fun RotaBlockAppPhonePreview() {
     RotaBlockApp()
 }
 

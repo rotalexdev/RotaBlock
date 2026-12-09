@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.block.BlockTemplate
 
 @Composable
@@ -61,17 +62,7 @@ internal fun InsertTray(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             for (template in offer.templates) {
-                OutlinedButton(
-                    onClick = { onPick(offer, template) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = template.insertionText,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                TemplateChip(text = template.insertionText, onClick = { onPick(offer, template) })
             }
         }
     }
@@ -92,7 +83,7 @@ internal fun InsertSheet(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
             Surface(
-                color = MaterialTheme.colorScheme.outlineVariant,
+                color = RotaBlockColors.hairline,
                 shape = RoundedCornerShape(2.dp),
                 modifier = Modifier
                     .padding(top = 4.dp)
@@ -102,7 +93,9 @@ internal fun InsertSheet(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Insert block",
-                    style = MaterialTheme.typography.titleMedium,
+                    color = RotaBlockColors.strongInk,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = onDismiss) {
@@ -111,22 +104,36 @@ internal fun InsertSheet(
             }
             Text(
                 text = "Tap a shape to insert it at the focused position.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = RotaBlockColors.mutedInk,
+                fontSize = 11.sp,
             )
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
             ) {
                 for (template in templates) {
-                    OutlinedButton(
-                        onClick = { onPick(template) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(template.insertionText, fontFamily = FontFamily.Monospace)
-                    }
+                    TemplateChip(text = template.insertionText, onClick = { onPick(template) })
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TemplateChip(text: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = text,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        )
     }
 }
