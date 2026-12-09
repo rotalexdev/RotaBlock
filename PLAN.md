@@ -237,6 +237,37 @@ languages and wrong for the rest:
 So layout becomes a per-language policy supplied with the mapping (`D-21`, §6.7), and the engine only
 defines when it is consulted.
 
+### 4.7 Block editors people already know
+
+Two product families set the expectations a block editor is judged against, and RotaBlock is measured
+against both, not against text editors alone.
+
+**Educational block editors (Blockly, Scratch).** The palette is the lesson plan: categories group the
+blocks, and a block is created by dragging it from the palette onto the canvas, where an insertion
+marker shows where it will land before the drop. The canvas carries zoom controls and a trashcan that
+doubles as a recovery flyout, blocks carry a context menu (duplicate, collapse, disable, delete), and
+the whole workspace is operable from the keyboard: arrows move between blocks, `M` picks a block up and
+`T` opens the toolbox. Research on block-based editors for JSON and YAML makes the same point for
+semi-structured data: the palette, search and a layout cleanup action are what keep deep nesting
+editable.
+
+**Projectional IDEs (MPS).** Daily work runs on assistance at the caret: completion filtered by typing,
+intentions for the current node plus surround-with variants, navigation to definitions and between
+editable positions, and selection that always expands to valid subtrees. Errors are inspected in place
+rather than in a separate panel.
+
+Measured against that bar, RotaBlock today covers the canvas half — drag to move a block with a refused
+target shown (§9.8), the full keyboard table (§9.4), ghosts for empty slots (§9.3) — and lags on the
+palette half:
+
+| Capability | Bar set by | RotaBlock today | Direction |
+| --- | --- | --- | --- |
+| Create from palette | Drag with insertion marker (Blockly, Scratch) | Tap a template in the tray or sheet (§9.11) | `M-10` |
+| Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Keyboard actions only (§9.4) | `M-11` |
+| Navigate from an outline | Node explorer, go-to-definition (MPS) | Activating a row focuses its block (§9.11) | Covered by §9.11 |
+| Zoom the canvas | Zoom controls (Blockly) | Density only | `Q-7` |
+| Recover a deleted block | Trashcan flyout (Blockly) | Undo (§7.5) | No action: undo is the recovery model |
+
 ---
 
 ## 5. Architecture
@@ -1073,6 +1104,11 @@ would offer, so nothing covers the canvas to insert.
 
 The outline is never hidden on a width that can show it beside the canvas.
 
+Activating an outline row focuses that row's block on the canvas. On a compact width activation also
+shows the blocks pane, because the outline and the canvas are never on screen together there: the
+outline is a way to get to a block, not a second place to read one. The row activation is a button in
+the accessibility tree (§9.9), so the same navigation works without a pointer.
+
 The surface draws edge to edge on every platform. The host enables edge-to-edge on Android and the
 surface pads its content by the safe drawing insets, so the top bar sits below the status bar and the
 floating controls above the navigation bar; on a desktop window those insets are zero. The top bar names
@@ -1368,6 +1404,8 @@ text behaviour is unverified.
 | `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Complete (§8.7) |
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: previews render in CI as artifacts and projection timings record in CI logs; device budgets unmeasured |
+| `M-10` | Palette creation by drag | A template dragged from the tray or the sheet lands in the slot under the pointer, with the insertion marker of §9.8 shown during the drag, emitting the same insert a tap emits | Not started |
+| `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Not started |
 
 ---
 
@@ -1440,6 +1478,7 @@ text behaviour is unverified.
 | `Q-4` | Does the framework own formatting, or delegate to an external formatter? | `M-5` | Delegate: formatting is a separate intent, never automatic |
 | `Q-5` | How is a document's language detected when the host supports several? | `M-6` | Decided in the host: file name extension (`json`, `yaml`, `yml`), defaulting to JSON; never inside the engine |
 | `Q-6` | Should inline rename of a slot's kind be supported, with reparse? | `M-5` | Yes as `ReplaceWithText` plus reconciliation, but after `M-4` |
+| `Q-7` | Should the canvas zoom, as Blockly's workspace does? | `M-5` | Leaning no: density already scales every measurement (§6.7), and pinch would fight the scroll gestures; revisit only if deep documents prove unreadable at the layout policy's smallest sizes |
 
 ---
 
