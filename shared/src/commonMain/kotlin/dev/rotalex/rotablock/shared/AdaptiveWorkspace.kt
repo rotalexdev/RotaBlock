@@ -72,6 +72,11 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
 
 private val FLOATING_CONTROLS_INSET = 64.dp
 
+private val COMPACT_CANVAS_ORIGIN_START = 8.dp
+private val COMPACT_CANVAS_ORIGIN_TOP = 8.dp
+private val SIDE_CANVAS_ORIGIN_START = 28.dp
+private val SIDE_CANVAS_ORIGIN_TOP = 20.dp
+
 private enum class ContentPane(val label: String) {
     Blocks("Blocks"),
     Code("Code"),
@@ -123,7 +128,11 @@ private fun SingleWorkspace(
             else -> Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                 EditorCanvas(
                     store = store,
-                    modifier = Modifier.fillMaxSize().padding(bottom = FLOATING_CONTROLS_INSET),
+                    modifier = Modifier.fillMaxSize().padding(
+                        start = COMPACT_CANVAS_ORIGIN_START,
+                        top = COMPACT_CANVAS_ORIGIN_TOP,
+                        bottom = FLOATING_CONTROLS_INSET,
+                    ),
                 )
             }
         }
@@ -231,11 +240,13 @@ private fun SideWorkspace(
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.width(outlineWidthDp.dp).fillMaxHeight()) {
-            InsertTray(
-                offer = offer,
-                onPick = { current, template -> store.insertTemplate(current, template) },
-            )
-            if (offer != null) HorizontalHairline()
+            if (offer != null) {
+                InsertTray(
+                    templates = offer.templates,
+                    onPick = { template -> store.insertTemplate(offer, template) },
+                )
+                HorizontalHairline()
+            }
             OutlinePane(
                 rows = rows,
                 selected = store.focus?.id,
@@ -250,7 +261,11 @@ private fun SideWorkspace(
                 ) {
                     EditorCanvas(
                         store = store,
-                        modifier = Modifier.fillMaxSize().padding(bottom = FLOATING_CONTROLS_INSET),
+                        modifier = Modifier.fillMaxSize().padding(
+                            start = SIDE_CANVAS_ORIGIN_START,
+                            top = SIDE_CANVAS_ORIGIN_TOP,
+                            bottom = FLOATING_CONTROLS_INSET,
+                        ),
                     )
                 }
                 ContentPane.Code -> CodePane(
