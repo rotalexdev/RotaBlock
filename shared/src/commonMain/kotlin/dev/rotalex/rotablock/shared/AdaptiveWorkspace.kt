@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockOutline
@@ -245,3 +246,34 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         modifier = modifier,
     )
 }
+
+@Preview(widthDp = 411, heightDp = 891)
+@Composable
+private fun AdaptiveWorkspacePhonePreview() = PreviewWorkspace()
+
+@Preview(widthDp = 720, heightDp = 1024)
+@Composable
+private fun AdaptiveWorkspaceTabletPreview() = PreviewWorkspace()
+
+@Preview(widthDp = 1280, heightDp = 800)
+@Composable
+private fun AdaptiveWorkspaceDesktopPreview() = PreviewWorkspace()
+
+@Composable
+private fun PreviewWorkspace() {
+    val store = remember { EditorStore(PREVIEW_DOCUMENT) }
+    RotaBlockTheme {
+        AdaptiveWorkspace(store = store, modifier = Modifier.fillMaxSize())
+    }
+}
+
+private val PREVIEW_DOCUMENT = """
+    {
+      "name": "RotaBlock",
+      "version": 1,
+      "blocks": [
+        { "kind": "paragraph", "text": "Text is the source" },
+        { "kind": "code", "language": "kotlin", "text": "val blocks = project(text)" }
+      ]
+    }
+""".trimIndent()
