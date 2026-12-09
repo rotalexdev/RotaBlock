@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,8 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,6 +27,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockOutline
@@ -61,6 +72,8 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
     }
 }
 
+private val FLOATING_CONTROLS_INSET = 64.dp
+
 private enum class ContentPane(val label: String) {
     Blocks("Blocks"),
     Code("Code"),
@@ -97,29 +110,38 @@ private fun SingleWorkspace(
     var inserting by remember { mutableStateOf(false) }
     val blocksShown = !showOutline && content == ContentPane.Blocks
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            PaneSwitch(
-                selected = selected,
-                panes = listOf(CompactPane.Blocks, CompactPane.Code, CompactPane.Outline),
-                label = { pane -> pane.label },
-                onSelect = { picked ->
-                    inserting = false
-                    onSelect(picked)
-                },
+        when {
+            showOutline -> OutlinePane(
+                rows = rows,
+                bottomInset = FLOATING_CONTROLS_INSET,
+                modifier = Modifier.fillMaxSize(),
             )
-            if (showOutline) {
-                OutlinePane(rows = rows, modifier = Modifier.fillMaxSize())
-            } else {
-                when (content) {
-                    ContentPane.Blocks -> EditorCanvas(store = store, modifier = Modifier.fillMaxSize())
-                    ContentPane.Code -> CodePane(text = store.snapshot.text, modifier = Modifier.fillMaxSize())
-                }
+            content == ContentPane.Code -> CodePane(
+                text = store.snapshot.text,
+                bottomInset = FLOATING_CONTROLS_INSET,
+                modifier = Modifier.fillMaxSize(),
+            )
+            else -> Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                EditorCanvas(
+                    store = store,
+                    modifier = Modifier.fillMaxSize().padding(bottom = FLOATING_CONTROLS_INSET),
+                )
             }
         }
         if (blocksShown && offer != null && !inserting) {
             InsertButton(
                 onClick = { inserting = true },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
+            )
+        }
+        if (!inserting) {
+            CompactModeSwitch(
+                selected = selected,
+                onSelect = { picked ->
+                    inserting = false
+                    onSelect(picked)
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
             )
         }
         if (inserting && blocksShown && offer != null) {
@@ -133,6 +155,62 @@ private fun SingleWorkspace(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
+}
+
+@Composable
+private fun CompactModeSwitch(
+    selected: CompactPane,
+    onSelect: (CompactPane) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        shadowElevation = 8.dp,
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
+        ) {
+            for (pane in CompactPane.entries) {
+                ModeButton(
+                    selected = selected == pane,
+                    label = pane.label,
+                    onClick = { onSelect(pane) },
+                ) { tint ->
+                    when (pane) {
+                        CompactPane.Blocks -> BlocksGlyph(tint)
+                        CompactPane.Code -> CodeGlyph(tint)
+                        CompactPane.Outline -> OutlineGlyph(tint)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeButton(
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    content: @Composable (Color) -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = 48.dp, height = 34.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+            },
+    ) {
+        content(if (selected) MaterialTheme.colorScheme.onPrimaryContainer else RotaBlockColors.mutedInk)
     }
 }
 
@@ -197,9 +275,16 @@ private fun PaneButton(selected: Boolean, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun OutlinePane(rows: List<OutlineRow>, modifier: Modifier = Modifier) {
+private fun OutlinePane(
+    rows: List<OutlineRow>,
+    bottomInset: Dp = 0.dp,
+    modifier: Modifier = Modifier,
+) {
     Surface(color = RotaBlockColors.outlineSurface, modifier = modifier) {
-        BlockOutline(rows = rows, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
+        BlockOutline(
+            rows = rows,
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 12.dp + bottomInset),
+        )
     }
 }
 

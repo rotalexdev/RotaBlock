@@ -15,6 +15,7 @@ internal object RotaBlockColors {
     val outlineSurface = Color(0xFFEEF4F4)
     val codeSurface = Color(0xFFFCFEFE)
     val hairline = Color(0xFFDCE5E5)
+    val actionInk = Color(0xFF3D4A49)
     val mutedInk = Color(0xFF687473)
     val strongInk = Color(0xFF1B2423)
     val selectionTint = Color(0xFFD6EDEF)
