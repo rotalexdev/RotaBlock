@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.ui.block.BlockCanvas
+import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.BlockOutline
 import dev.rotalex.rotablock.ui.block.OutlineRow
 import dev.rotalex.rotablock.ui.block.outlineRows
@@ -117,6 +118,10 @@ private fun SingleWorkspace(
             showOutline -> OutlinePane(
                 rows = rows,
                 selected = store.focus?.id,
+                onSelect = { id ->
+                    store.focusOn(BlockFocus.Block(id))
+                    onSelect(CompactPane.Blocks)
+                },
                 bottomInset = FLOATING_CONTROLS_INSET,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -250,6 +255,7 @@ private fun SideWorkspace(
             OutlinePane(
                 rows = rows,
                 selected = store.focus?.id,
+                onSelect = { id -> store.focusOn(BlockFocus.Block(id)) },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
@@ -295,6 +301,7 @@ private fun SideWorkspace(
 private fun OutlinePane(
     rows: List<OutlineRow>,
     selected: BlockId? = null,
+    onSelect: (BlockId) -> Unit = {},
     bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -302,6 +309,7 @@ private fun OutlinePane(
         BlockOutline(
             rows = rows,
             selected = selected,
+            onSelect = onSelect,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 12.dp + bottomInset),
         )
     }

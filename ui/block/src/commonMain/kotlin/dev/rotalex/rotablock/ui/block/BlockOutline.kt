@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.ui.block
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,17 +41,24 @@ import dev.rotalex.rotablock.core.block.SlotCategory
  * @param rows the rows to show, in document order.
  * @param modifier the modifier applied to the column holding the rows.
  * @param selected the block the surface has focused, drawn with the selection tint; null when nothing is focused.
+ * @param onSelect called with a row's block when the row is activated.
  */
 @Composable
-fun BlockOutline(rows: List<OutlineRow>, modifier: Modifier = Modifier, selected: BlockId? = null) {
+fun BlockOutline(
+    rows: List<OutlineRow>,
+    modifier: Modifier = Modifier,
+    selected: BlockId? = null,
+    onSelect: (BlockId) -> Unit = {},
+) {
     Column(modifier.verticalScroll(rememberScrollState())) {
-        rows.forEach { row -> OutlineRowView(row, depth = 0, selected = selected) }
+        rows.forEach { row -> OutlineRowView(row, depth = 0, selected = selected, onSelect = onSelect) }
     }
 }
 
 @Composable
-private fun OutlineRowView(row: OutlineRow, depth: Int, selected: BlockId?) {
+private fun OutlineRowView(row: OutlineRow, depth: Int, selected: BlockId?, onSelect: (BlockId) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val label = displayLabel(row.block)
     val isSelected = row.block.id == selected
     Box(
         modifier = Modifier
@@ -65,6 +77,11 @@ private fun OutlineRowView(row: OutlineRow, depth: Int, selected: BlockId?) {
                 .padding(start = (GUIDE_START_DP + depth * GUIDE_STEP_DP).dp, end = 6.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
+                .clickable { onSelect(row.block.id) }
+                .semantics {
+                    contentDescription = label
+                    role = Role.Button
+                }
                 .padding(horizontal = 4.dp),
         ) {
             Box(
@@ -74,7 +91,7 @@ private fun OutlineRowView(row: OutlineRow, depth: Int, selected: BlockId?) {
                     .background(glyphColor(row.block.category, colors)),
             )
             Text(
-                text = displayLabel(row.block),
+                text = label,
                 color = colors.onSurface,
                 fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace,
@@ -88,7 +105,7 @@ private fun OutlineRowView(row: OutlineRow, depth: Int, selected: BlockId?) {
             )
         }
     }
-    row.children.forEach { child -> OutlineRowView(child, depth + 1, selected) }
+    row.children.forEach { child -> OutlineRowView(child, depth + 1, selected, onSelect) }
 }
 
 private fun blockCount(count: Int): String = if (count == 1) "1 block" else "$count blocks"
