@@ -1,8 +1,8 @@
 package dev.rotalex.rotablock.shared
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,11 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -135,8 +132,17 @@ private fun SingleWorkspace(
             )
         }
         if (!inserting) {
-            CompactModeSwitch(
+            GlyphSwitch(
+                options = CompactPane.entries,
                 selected = selected,
+                label = { pane -> pane.label },
+                glyph = { pane, tint ->
+                    when (pane) {
+                        CompactPane.Blocks -> BlocksGlyph(tint)
+                        CompactPane.Code -> CodeGlyph(tint)
+                        CompactPane.Outline -> OutlineGlyph(tint)
+                    }
+                },
                 onSelect = { picked ->
                     inserting = false
                     onSelect(picked)
@@ -159,33 +165,31 @@ private fun SingleWorkspace(
 }
 
 @Composable
-private fun CompactModeSwitch(
-    selected: CompactPane,
-    onSelect: (CompactPane) -> Unit,
+private fun <T> GlyphSwitch(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    glyph: @Composable (T, Color) -> Unit,
+    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(24.dp),
         shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, RotaBlockColors.hairline),
         modifier = modifier,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
         ) {
-            for (pane in CompactPane.entries) {
+            for (option in options) {
                 ModeButton(
-                    selected = selected == pane,
-                    label = pane.label,
-                    onClick = { onSelect(pane) },
-                ) { tint ->
-                    when (pane) {
-                        CompactPane.Blocks -> BlocksGlyph(tint)
-                        CompactPane.Code -> CodeGlyph(tint)
-                        CompactPane.Outline -> OutlineGlyph(tint)
-                    }
-                }
+                    selected = selected == option,
+                    label = label(option),
+                    onClick = { onSelect(option) },
+                ) { tint -> glyph(option, tint) }
             }
         }
     }
@@ -201,7 +205,7 @@ private fun ModeButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(width = 48.dp, height = 34.dp)
+            .size(width = 44.dp, height = 34.dp)
             .clip(RoundedCornerShape(17.dp))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .clickable(onClick = onClick)
@@ -233,44 +237,36 @@ private fun SideWorkspace(
             OutlinePane(rows = rows, modifier = Modifier.weight(1f).fillMaxWidth())
         }
         Hairline()
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            PaneSwitch(
-                selected = content,
-                panes = listOf(ContentPane.Blocks, ContentPane.Code),
-                label = { pane -> pane.label },
-                onSelect = onSelect,
-            )
+        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
             when (content) {
-                ContentPane.Blocks -> EditorCanvas(store = store, modifier = Modifier.fillMaxSize())
-                ContentPane.Code -> CodePane(text = store.snapshot.text, modifier = Modifier.fillMaxSize())
-            }
-        }
-    }
-}
-
-@Composable
-private fun <T> PaneSwitch(selected: T, panes: List<T>, label: (T) -> String, onSelect: (T) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Surface(color = RotaBlockColors.chromeSurface) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            ) {
-                for (option in panes) {
-                    PaneButton(selected = selected == option, label = label(option)) { onSelect(option) }
+                ContentPane.Blocks -> Box(
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+                ) {
+                    EditorCanvas(
+                        store = store,
+                        modifier = Modifier.fillMaxSize().padding(bottom = FLOATING_CONTROLS_INSET),
+                    )
                 }
+                ContentPane.Code -> CodePane(
+                    text = store.snapshot.text,
+                    bottomInset = FLOATING_CONTROLS_INSET,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
+            GlyphSwitch(
+                options = listOf(ContentPane.Blocks, ContentPane.Code),
+                selected = content,
+                label = { pane -> pane.label },
+                glyph = { pane, tint ->
+                    when (pane) {
+                        ContentPane.Blocks -> BlocksGlyph(tint)
+                        ContentPane.Code -> CodeGlyph(tint)
+                    }
+                },
+                onSelect = onSelect,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+            )
         }
-        HorizontalHairline()
-    }
-}
-
-@Composable
-private fun PaneButton(selected: Boolean, label: String, onClick: () -> Unit) {
-    if (selected) {
-        Button(onClick = onClick) { Text(label) }
-    } else {
-        OutlinedButton(onClick = onClick) { Text(label) }
     }
 }
 

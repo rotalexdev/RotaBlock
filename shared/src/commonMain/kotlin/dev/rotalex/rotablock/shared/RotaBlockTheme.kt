@@ -11,7 +11,6 @@ internal fun RotaBlockTheme(content: @Composable () -> Unit) {
 }
 
 internal object RotaBlockColors {
-    val chromeSurface = Color(0xFFF2F7F7)
     val outlineSurface = Color(0xFFEEF4F4)
     val codeSurface = Color(0xFFFCFEFE)
     val hairline = Color(0xFFDCE5E5)
