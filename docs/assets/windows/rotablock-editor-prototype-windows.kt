@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
@@ -1013,9 +1014,10 @@ private fun desktopShell(mode: ShellMode, titleBar: @Composable () -> Unit) {
         Surface(color = ShellScheme.background, modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 titleBar()
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(HairlineColor))
                 Box(modifier = Modifier.weight(1f)) {
                     Row(modifier = Modifier.fillMaxSize()) {
-                        OutlinePane()
+                        Sidebar()
                         Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(HairlineColor))
                         Box(modifier = Modifier.weight(1f)) {
                             when (mode) {
@@ -1034,15 +1036,79 @@ private fun desktopShell(mode: ShellMode, titleBar: @Composable () -> Unit) {
 }
 
 @Composable
-private fun OutlinePane() {
-    Column(modifier = Modifier.width(238.dp).fillMaxHeight().background(OutlineSurface).padding(horizontal = 12.dp)) {
-        Spacer(Modifier.height(16.dp))
+private fun Sidebar() {
+    Column(modifier = Modifier.width(244.dp).fillMaxHeight().background(OutlineSurface)) {
+        InsertTray()
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(HairlineColor))
+        OutlinePane()
+    }
+}
+
+@Composable
+private fun InsertTray() {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("Outline", color = MutedInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("INSERT", color = MutedInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Spacer(Modifier.weight(1f))
+            Text("7 blocks", color = MutedInk, fontSize = 10.sp)
+        }
+        Spacer(Modifier.height(5.dp))
+        Text("Drag a block into any slot", color = MutedInk, fontSize = 10.sp)
+        Spacer(Modifier.height(10.dp))
+        PaletteChip(DeclarationBlock, "\"key\": value", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            PaletteChip(ObjectBlock, "{ }", Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            PaletteChip(ArrayBlock, "[ ]", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            PaletteChip(ObjectBlock, "\"text\"", Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            PaletteChip(ObjectBlock, "123", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            PaletteChip(BooleanBlock, "true", Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            PaletteChip(ObjectBlock, "null", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun PaletteChip(fill: Color, label: String, modifier: Modifier = Modifier, height: Dp = 28.dp) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(height)
+            .clip(RoundedCornerShape(7.dp))
+            .background(fill)
+            .border(1.dp, strokeOf(fill), RoundedCornerShape(7.dp)),
+    ) {
+        Text(
+            label,
+            color = OnBlockText,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun OutlinePane() {
+    Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("OUTLINE", color = MutedInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
             Spacer(Modifier.weight(1f))
             Text("15 blocks", color = MutedInk, fontSize = 10.sp)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         OutlineRow(0, DeclarationBlock, "path", "\"/greeting\"", false)
         OutlineRow(0, DeclarationBlock, "cached", "true", false)
         OutlineRow(0, DeclarationBlock, "handler", "{ 2 }", true)
@@ -1062,12 +1128,30 @@ private fun OutlineRow(depth: Int, tint: Color, label: String, detail: String, s
             .fillMaxWidth()
             .clip(RoundedCornerShape(7.dp))
             .background(if (selected) SelectionTint else Color.Transparent)
-            .padding(start = (depth * 14 + 6).dp, top = 5.dp, bottom = 5.dp, end = 6.dp),
+            .padding(start = 4.dp, end = 6.dp),
     ) {
+        var level = 0
+        while (level < depth) {
+            OutlineGuide()
+            level += 1
+        }
         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(tint))
         Spacer(Modifier.width(9.dp))
-        Text(label, color = StrongInk, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+        Text(
+            label,
+            color = StrongInk,
+            fontSize = 12.sp,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+        )
         Text(detail, color = MutedInk, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun OutlineGuide() {
+    Canvas(Modifier.size(12.dp, 28.dp)) {
+        drawLine(HairlineColor, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), strokeWidth = 1f)
     }
 }
 
@@ -1101,7 +1185,7 @@ private fun ModeSwitch(mode: ShellMode, modifier: Modifier = Modifier) {
         color = ShellScheme.surface,
         shape = RoundedCornerShape(24.dp),
         shadowElevation = 8.dp,
-        modifier = modifier,
+        modifier = modifier.border(1.dp, HairlineColor, RoundedCornerShape(24.dp)),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1212,29 +1296,32 @@ private fun SaveGlyph(tint: Color) {
 
 @Composable
 private fun DesktopStatusBar(mode: ShellMode) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().height(26.dp).background(ChromeSurface).padding(horizontal = 14.dp),
-    ) {
-        Text("document.json", color = MutedInk, fontSize = 10.sp)
-        Text(" · JSON · UTF-8", color = MutedInk, fontSize = 10.sp)
-        Spacer(Modifier.weight(1f))
-        Text(
-            when (mode) {
-                ShellMode.Blocks -> "15 blocks · 10 lines"
-                ShellMode.Code -> "Ln 1, Col 1 · 10 lines"
-                ShellMode.Split -> "Ln 1, Col 1 · Blocks + Code"
-            },
-            color = MutedInk,
-            fontSize = 10.sp,
-        )
+    Column(modifier = Modifier.fillMaxWidth().background(ChromeSurface)) {
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(HairlineColor))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 14.dp),
+        ) {
+            Text("document.json", color = MutedInk, fontSize = 11.sp)
+            Text(" · JSON · UTF-8", color = MutedInk, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            Text(
+                when (mode) {
+                    ShellMode.Blocks -> "15 blocks · 10 lines"
+                    ShellMode.Code -> "Ln 1, Col 1 · 10 lines"
+                    ShellMode.Split -> "Ln 1, Col 1 · Blocks + Code"
+                },
+                color = MutedInk,
+                fontSize = 11.sp,
+            )
+        }
     }
 }
 @Composable
 private fun WindowsTitleBar() {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().height(44.dp).background(ChromeSurface),
+        modifier = Modifier.fillMaxWidth().height(46.dp).background(ChromeSurface),
     ) {
         Spacer(Modifier.width(14.dp))
         Box(
