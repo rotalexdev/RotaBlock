@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockOutline
@@ -174,13 +172,18 @@ private fun SideWorkspace(
 
 @Composable
 private fun <T> PaneSwitch(selected: T, panes: List<T>, label: (T) -> String, onSelect: (T) -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-    ) {
-        for (option in panes) {
-            PaneButton(selected = selected == option, label = label(option)) { onSelect(option) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(color = RotaBlockColors.chromeSurface) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            ) {
+                for (option in panes) {
+                    PaneButton(selected = selected == option, label = label(option)) { onSelect(option) }
+                }
+            }
         }
+        HorizontalHairline()
     }
 }
 
@@ -195,7 +198,7 @@ private fun PaneButton(selected: Boolean, label: String, onClick: () -> Unit) {
 
 @Composable
 private fun OutlinePane(rows: List<OutlineRow>, modifier: Modifier = Modifier) {
-    Surface(color = OUTLINE_BACKGROUND, modifier = modifier) {
+    Surface(color = RotaBlockColors.outlineSurface, modifier = modifier) {
         BlockOutline(rows = rows, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
     }
 }
@@ -206,7 +209,7 @@ private fun Hairline() {
         modifier = Modifier
             .width(1.dp)
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.outlineVariant),
+            .background(RotaBlockColors.hairline),
     )
 }
 
@@ -216,7 +219,7 @@ private fun HorizontalHairline() {
         modifier = Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant),
+            .background(RotaBlockColors.hairline),
     )
 }
 
@@ -242,5 +245,3 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         modifier = modifier,
     )
 }
-
-private val OUTLINE_BACKGROUND = Color(0xFFFAF7EF)

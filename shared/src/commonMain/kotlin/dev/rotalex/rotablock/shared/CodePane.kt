@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun CodePane(text: String, modifier: Modifier = Modifier) {
     val scroll = rememberScrollState()
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier) {
+    Surface(color = RotaBlockColors.codeSurface, modifier = modifier) {
         SelectionContainer {
             Box(
                 modifier = Modifier
