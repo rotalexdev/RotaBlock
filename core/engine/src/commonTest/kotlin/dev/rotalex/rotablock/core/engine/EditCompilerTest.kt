@@ -163,6 +163,17 @@ class EditCompilerTest : EditCompilerConformance() {
     }
 
     @Test
+    fun aSiblingInsertedBetweenTwoElementsIsSeparatedAfterIt() {
+        assertEquals(
+            listOf(DocumentEdit(4, 0, "9, ")),
+            compiler.compile(
+                BlockEdit.InsertTemplate(SlotRef(BlockRef(BlockId("array")), 0, 1), BlockTemplate("nine", element, "9", "")),
+                tree,
+            ),
+        )
+    }
+
+    @Test
     fun aTextReplacementInsideASlotAddressesTheChildItReplaces() {
         assertEquals(
             listOf(DocumentEdit(4, 1, "9")),
@@ -288,8 +299,8 @@ class EditCompilerTest : EditCompilerConformance() {
         }
 
         override fun onInsert(offset: Int, elementText: String, context: LayoutContext): List<DocumentEdit> = when {
-            context.previous != null -> listOf(DocumentEdit(offset, 0, ", "))
             context.next != null -> listOf(DocumentEdit(offset + elementText.length, 0, ", "))
+            context.previous != null -> listOf(DocumentEdit(offset, 0, ", "))
             else -> emptyList()
         }
 
