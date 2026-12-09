@@ -1,9 +1,14 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -11,6 +16,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -91,5 +100,31 @@ internal fun OutlineGlyph(tint: Color) {
             drawLine(tint, Offset(8f * u, y), Offset((20f - row * 1.5f) * u, y), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
             row += 1
         }
+    }
+}
+
+@Composable
+internal fun CloseGlyph(tint: Color) {
+    Canvas(Modifier.size(16.dp)) {
+        val u = size.minDimension / 24f
+        drawLine(tint, Offset(6f * u, 6f * u), Offset(18f * u, 18f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+        drawLine(tint, Offset(18f * u, 6f * u), Offset(6f * u, 18f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+internal fun EditorIconAction(label: String, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+            },
+    ) {
+        content(RotaBlockColors.actionInk)
     }
 }
