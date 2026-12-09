@@ -227,6 +227,62 @@ class EditorStore(
     }
 
     /**
+     * The templates an insert affordance may offer for the current focus, with the reference that places
+     * them, or `null` when the focused position cannot take another child.
+     *
+     * A focused empty slot takes the templates of that slot at the end of its children. A focused block or
+     * field takes the templates of the slot that holds it, as a sibling after it; a focused document block
+     * takes its own container slot instead, because a document holds one value and never takes a sibling.
+     * With no focus the document's container takes its own templates at the end, so content can be added
+     * before anything is focused.
+     */
+    internal fun insertOffer(): InsertOffer? {
+        val templates: List<BlockTemplate>
+        val reference: SlotRef
+        when (val focus = focus) {
+            null -> {
+                val document = snapshot.tree.root.slots.firstOrNull()?.children?.singleOrNull() ?: return null
+                val slot = document.slots.firstOrNull() ?: return null
+                if (!slot.multiple) return null
+                templates = slot.templates
+                reference = SlotRef(BlockRef(document.id), 0, slot.children.size)
+            }
+            is BlockFocus.Slot -> {
+                val slot = snapshot.tree.block(focus.id)?.slots?.getOrNull(focus.index) ?: return null
+                if (!slot.multiple && slot.children.isNotEmpty()) return null
+                templates = slot.templates
+                reference = SlotRef(BlockRef(focus.id), focus.index, slot.children.size)
+            }
+            is BlockFocus.Block, is BlockFocus.Field -> {
+                val position = positionOf(focus.id)
+                val target = if (position != null && position.owner != snapshot.tree.root.id) {
+                    position.slot to SlotRef(BlockRef(position.owner), position.slotIndex, position.index + 1)
+                } else {
+                    val slot = snapshot.tree.block(focus.id)?.slots?.firstOrNull() ?: return null
+                    slot to SlotRef(BlockRef(focus.id), 0, slot.children.size)
+                }
+                if (!target.first.multiple) return null
+                templates = target.first.templates
+                reference = target.second
+            }
+        }
+        if (templates.isEmpty()) return null
+        return InsertOffer(reference, templates)
+    }
+
+    /**
+     * Places [template] at [offer]'s reference and focuses what it created.
+     *
+     * Nothing happens when the offer does not accept that template, so a stale sheet can never insert a
+     * shape the language does not allow at that position.
+     */
+    internal fun insertTemplate(offer: InsertOffer, template: BlockTemplate) {
+        if (offer.templates.none { offered -> offered.id == template.id }) return
+        commit()
+        insert(offer.reference, template)
+    }
+
+    /**
      * Replaces the content of the slot at [slotIndex] of [owner] with [text], which is reparsed afterwards.
      *
      * Text typed into a hole is accepted as text and reconciled by the projection, so nothing is refused.
@@ -342,3 +398,12 @@ class EditorStore(
         const val HISTORY_LIMIT = 100
     }
 }
+
+/**
+ * What an insert affordance offers at one moment: the reference that places the next template and the
+ * shapes the target slot accepts.
+ *
+ * @property reference the slot position a chosen template goes into.
+ * @property templates the accepted shapes, in the order the language declares them.
+ */
+internal class InsertOffer(val reference: SlotRef, val templates: List<BlockTemplate>)

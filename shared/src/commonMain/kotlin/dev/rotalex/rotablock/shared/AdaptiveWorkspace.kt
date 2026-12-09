@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -90,20 +91,45 @@ private fun SingleWorkspace(
     selected: CompactPane,
     onSelect: (CompactPane) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        PaneSwitch(
-            selected = selected,
-            panes = listOf(CompactPane.Blocks, CompactPane.Code, CompactPane.Outline),
-            label = { pane -> pane.label },
-            onSelect = onSelect,
-        )
-        if (showOutline) {
-            OutlinePane(rows = rows, modifier = Modifier.fillMaxSize())
-        } else {
-            when (content) {
-                ContentPane.Blocks -> EditorCanvas(store = store, modifier = Modifier.fillMaxSize())
-                ContentPane.Code -> CodePane(text = store.snapshot.text, modifier = Modifier.fillMaxSize())
+    val offer = store.insertOffer()
+    var inserting by remember { mutableStateOf(false) }
+    val blocksShown = !showOutline && content == ContentPane.Blocks
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            PaneSwitch(
+                selected = selected,
+                panes = listOf(CompactPane.Blocks, CompactPane.Code, CompactPane.Outline),
+                label = { pane -> pane.label },
+                onSelect = { picked ->
+                    inserting = false
+                    onSelect(picked)
+                },
+            )
+            if (showOutline) {
+                OutlinePane(rows = rows, modifier = Modifier.fillMaxSize())
+            } else {
+                when (content) {
+                    ContentPane.Blocks -> EditorCanvas(store = store, modifier = Modifier.fillMaxSize())
+                    ContentPane.Code -> CodePane(text = store.snapshot.text, modifier = Modifier.fillMaxSize())
+                }
             }
+        }
+        if (blocksShown && offer != null && !inserting) {
+            InsertButton(
+                onClick = { inserting = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp),
+            )
+        }
+        if (inserting && blocksShown && offer != null) {
+            InsertSheet(
+                templates = offer.templates,
+                onPick = { template ->
+                    inserting = false
+                    store.insertTemplate(offer, template)
+                },
+                onDismiss = { inserting = false },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }
