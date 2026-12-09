@@ -1051,14 +1051,22 @@ and two remain open.
 The workspace decides its pane arrangement from the width it is given, never from the platform it runs
 on, so one rule holds in a resized desktop window and on a phone that rotates.
 
-- Below 600dp the workspace shows one pane at a time, the blocks or the outline, and the switch at the
-  top of the workspace selects which. The blocks are the pane a compact width shows first.
+- Below 600dp the workspace shows one pane at a time, the blocks, the document text or the outline, and
+  the switch at the top of the workspace selects which. The blocks are the pane a compact width shows
+  first.
 - From 600dp to 839dp the outline sits beside the canvas and is 200dp wide.
 - From 840dp the outline sits beside the canvas and is 244dp wide.
 
 The blocks and the document text are the two content panes, and the switch offers both at every width. The
 text pane shows the committed document only, so a field being typed into reaches it when the field is
 committed, never while the draft is open.
+
+On a compact width the blocks pane carries an insert button over its bottom end. The button opens a sheet
+that lists the templates the current position accepts: a focused empty slot's own templates, the templates
+of the slot holding a focused block or field as a sibling after it, the focused document block's own
+container, or, with nothing focused, the document container's own templates at its end. Picking one inserts
+it at that position. A position that cannot take another child offers no button, and a document never takes
+a sibling.
 
 The outline is never hidden on a width that can show it beside the canvas.
 
