@@ -1293,6 +1293,22 @@ A repository cannot be governed before it exists. Exactly one bootstrap commit l
 `main`, containing only repository governance. From that point on, `main` receives only `dev` pull
 requests and `dev` receives only work-branch pull requests.
 
+### 13.10 Releases
+
+- Every pull request merged to `main` is a release. The workflow derives the version from the
+  conventional subjects of the `dev` commits the release contains: a breaking marker bumps the major,
+  `feat` bumps the minor, and every other type bumps the patch (`D-30`). The same merge tags
+  `v<version>` and publishes the release.
+- A scheduled run builds `dev` every day and publishes one prerelease whose version carries the
+  `nightly` suffix. Each run replaces the previous nightly release and its artifacts, and a nightly
+  never moves a stable tag.
+- Both channels publish the Android APK and the desktop application image for Linux, macOS and
+  Windows, so a build installs without a local toolchain.
+- The Android `versionName` is the released version. `versionCode` is `major * 1000000 + minor * 1000 +
+  patch` for stable releases and the date as an integer for nightlies, which keeps a nightly able to
+  replace a stable build and the previous nightly. The date appears only in the version code, so
+  installing a stable build over a nightly of the same version needs an uninstall first.
+
 ---
 
 ## 14. Milestones
@@ -1370,6 +1386,7 @@ text behaviour is unverified.
 | `D-27` | Modules regroup under `:core`, `:parser`, `:lang`, `:ui`; applications stay top level | The prefix is a checkable statement about the boundary (§5.4) | Flat module list with responsibility encoded in suffixes |
 | `D-28` | Pull request bodies stay empty; reasoning lives in this document | Keeps the argument in the artifact that outlives the pull request (§13.3) | Descriptive bodies, which disappear with the review |
 | `D-29` | A slot declares the templates that may be created in it | `Enter` must insert a child, and a host that invented the text would encode the language (§9.4, §8.5) | The host holding per-language templates |
+| `D-30` | Release versions derive from conventional commits; nightlies use a `nightly` suffix and replace the previous nightly release | The single-line conventional subjects are the only version input the commit policy allows (§13.2), and one rolling prerelease keeps a nightly from being mistaken for a stable release (§13.10) | Hand-incremented versions, which drift from the commits they label, and one nightly release per day, which leaves stale artifacts behind |
 
 ---
 
