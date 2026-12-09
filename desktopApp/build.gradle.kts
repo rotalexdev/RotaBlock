@@ -12,5 +12,9 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "dev.rotalex.rotablock.desktop.MainKt"
+
+        nativeDistributions {
+            packageName = "RotaBlock"
+        }
     }
 }
