@@ -501,6 +501,7 @@ Normative examples, because "minimum number of edits" alone is not testable (JSO
 | `{"a": 1, "b": 2}` | `Delete` the pair `"b": 2` | `{"a": 1}` — the preceding separator, because a trailing comma is invalid |
 | `{}` | `InsertTemplate` a pair | `{"key": null}` — the template's text, no separator, since the object was empty |
 | `{"a": 1}` | `InsertTemplate` a pair | `{"a": 1, "key": null}` — separator inserted before the element |
+| `{"a": 1, "b": 2}` | `InsertTemplate` a pair between the two | `{"a": 1, "key": null, "b": 2}` — one separator, after the inserted element, because the one before it already exists |
 | `[1, 2]` | `Move` `1` after `2` | `[2, 1]` — two disjoint edits, descending offset |
 
 Rules:
