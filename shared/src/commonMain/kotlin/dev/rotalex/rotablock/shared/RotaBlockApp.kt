@@ -1,8 +1,6 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,12 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -133,25 +123,8 @@ private fun DocumentToolbar(name: String, detail: String, onOpen: () -> Unit, on
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        ToolbarAction(label = "Open", onClick = onOpen) { tint -> FolderOpenGlyph(tint) }
-        ToolbarAction(label = "Save", onClick = onSave) { tint -> SaveGlyph(tint) }
-    }
-}
-
-@Composable
-private fun ToolbarAction(label: String, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-            },
-    ) {
-        content(RotaBlockColors.actionInk)
+        EditorIconAction(label = "Open", onClick = onOpen) { tint -> FolderOpenGlyph(tint) }
+        EditorIconAction(label = "Save", onClick = onSave) { tint -> SaveGlyph(tint) }
     }
 }
 

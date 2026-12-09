@@ -3,8 +3,12 @@ package dev.rotalex.rotablock.shared
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -13,7 +17,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,8 +26,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.core.language.NodeKind
 
 @Composable
 internal fun InsertButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -51,18 +56,24 @@ internal fun InsertTray(
     modifier: Modifier = Modifier,
 ) {
     if (offer == null) return
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
+    Surface(color = RotaBlockColors.outlineSurface, modifier = modifier.fillMaxWidth()) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
         ) {
             Text(
-                text = "Insert",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "INSERT",
+                color = RotaBlockColors.mutedInk,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
             )
             for (template in offer.templates) {
-                TemplateChip(text = template.insertionText, onClick = { onPick(offer, template) })
+                TemplateChip(
+                    text = template.insertionText,
+                    onClick = { onPick(offer, template) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -98,9 +109,7 @@ internal fun InsertSheet(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onDismiss) {
-                    Text("Close")
-                }
+                EditorIconAction(label = "Close", onClick = onDismiss) { tint -> CloseGlyph(tint) }
             }
             Text(
                 text = "Tap a shape to insert it at the focused position.",
@@ -111,8 +120,20 @@ internal fun InsertSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
             ) {
-                for (template in templates) {
-                    TemplateChip(text = template.insertionText, onClick = { onPick(template) })
+                for (row in templates.chunked(2)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        for (template in row) {
+                            TemplateChip(
+                                text = template.insertionText,
+                                onClick = { onPick(template) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -120,20 +141,38 @@ internal fun InsertSheet(
 }
 
 @Composable
-private fun TemplateChip(text: String, onClick: () -> Unit) {
+private fun TemplateChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(7.dp),
+        modifier = modifier.height(34.dp),
     ) {
-        Text(
-            text = text,
-            fontFamily = FontFamily.Monospace,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+            Text(
+                text = text,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Preview(widthDp = 411, heightDp = 240)
+@Composable
+private fun InsertSheetPreview() {
+    RotaBlockTheme {
+        InsertSheet(
+            templates = listOf(
+                BlockTemplate("member", NodeKind("json.pair"), "\"key\": null", ""),
+                BlockTemplate("value", NodeKind("json.null"), "null", ""),
+            ),
+            onPick = {},
+            onDismiss = {},
         )
     }
 }
