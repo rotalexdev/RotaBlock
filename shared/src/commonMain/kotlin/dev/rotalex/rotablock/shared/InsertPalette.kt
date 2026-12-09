@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockTemplate
 
@@ -38,6 +39,40 @@ internal fun InsertButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             val stroke = 2.dp.toPx()
             drawLine(ink, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), stroke, StrokeCap.Round)
             drawLine(ink, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), stroke, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+internal fun InsertTray(
+    offer: InsertOffer?,
+    onPick: (InsertOffer, BlockTemplate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (offer == null) return
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Text(
+                text = "Insert",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            for (template in offer.templates) {
+                OutlinedButton(
+                    onClick = { onPick(offer, template) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = template.insertionText,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

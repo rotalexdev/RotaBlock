@@ -1068,6 +1068,9 @@ container, or, with nothing focused, the document container's own templates at i
 it at that position. A position that cannot take another child offers no button, and a document never takes
 a sibling.
 
+On a side width the sidebar carries the insert tray above the outline, listing the same templates the sheet
+would offer, so nothing covers the canvas to insert.
+
 The outline is never hidden on a width that can show it beside the canvas.
 
 ---
