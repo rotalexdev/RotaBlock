@@ -1,11 +1,15 @@
 package dev.rotalex.rotablock.shared
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,7 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
  */
 @Composable
 fun RotaBlockApp() {
-    MaterialTheme {
+    RotaBlockTheme {
         var document by remember { mutableStateOf(SAMPLE_DOCUMENT) }
         var documentLanguage by remember { mutableStateOf(languageForFileName(null)) }
         var documentName by remember { mutableStateOf(UNTITLED) }
@@ -86,22 +90,32 @@ fun RotaBlockApp() {
 
 @Composable
 private fun DocumentToolbar(name: String, onOpen: () -> Unit, onSave: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-    ) {
-        Text(
-            text = name,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = onOpen) {
-            Text("Open")
-        }
-        TextButton(onClick = onSave) {
-            Text("Save")
+    Surface(color = RotaBlockColors.chromeSurface) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onOpen) {
+                    Text("Open")
+                }
+                TextButton(onClick = onSave) {
+                    Text("Save")
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(RotaBlockColors.hairline),
+            )
         }
     }
 }
