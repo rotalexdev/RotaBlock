@@ -1042,7 +1042,7 @@ private fun Sidebar(showInsert: Boolean) {
             InsertTray()
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(HairlineColor))
         }
-        OutlinePane()
+        OutlinePane(Modifier.weight(1f))
     }
 }
 
@@ -1102,8 +1102,8 @@ private fun PaletteChip(fill: Color, label: String, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun OutlinePane() {
-    Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) {
+private fun OutlinePane(modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("OUTLINE", color = MutedInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
