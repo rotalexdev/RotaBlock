@@ -1055,6 +1055,10 @@ on, so one rule holds in a resized desktop window and on a phone that rotates.
 - From 600dp to 839dp the outline sits beside the canvas and is 200dp wide.
 - From 840dp the outline sits beside the canvas and is 244dp wide.
 
+The blocks and the document text are the two content panes, and the switch offers both at every width. The
+text pane shows the committed document only, so a field being typed into reaches it when the field is
+committed, never while the draft is open.
+
 The outline is never hidden on a width that can show it beside the canvas.
 
 ---
