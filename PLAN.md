@@ -1220,13 +1220,17 @@ DSL. `build-logic` is build logic, not a product module: it is on no product mod
 
 | Branch | Receives | Purpose |
 | --- | --- | --- |
-| `main` | Pull requests from `dev` only | Release line; every commit here is a release |
+| `main` | Pull requests from `release/*` only | Release line; every commit here is a release |
 | `dev` | Pull requests from work branches | Integration line; the default working base |
+| `release/*` | One commit from its author | A snapshot of the `dev` tree, cut from `main`, as the release pull request |
 | `feat/*`, `fix/*`, `ci/*`, `docs/*`, `refactor/*`, `test/*`, `chore/*`, `perf/*`, `build/*`, `revert/*` | Direct pushes by their author | One unit of work each |
 
-Rules: a work branch always branches from `dev` and targets `dev`; only `dev` may target `main`;
-`main` is updated exclusively through a release pull request and then tagged; direct pushes to `dev` and
-`main` are forbidden; branch names match `^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$`.
+Rules: a work branch always branches from `dev` and targets `dev`. A release branch is cut from `main`
+and carries exactly one commit whose tree equals the `dev` head being released; it targets `main` and
+nothing else may. `main` is updated exclusively through a release pull request and then tagged; direct
+pushes to `dev` and `main` are forbidden. Work branch names match
+`^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$`; release branch names match
+`^release/[a-z0-9._-]+$`.
 
 ### 13.2 Commits
 
@@ -1278,7 +1282,7 @@ file never mention a milestone, this plan, or a phase of it. Work is described b
 
 | Gate | Enforces |
 | --- | --- |
-| `pr-policy` | Target branch; `main` only from `dev`; branch naming; empty pull request body; title format |
+| `pr-policy` | Target branch; `main` only from `release/*`; branch naming; empty pull request body; title format |
 | `commit-policy` | Single-line conventional subjects, at most 72 characters, no body, no plan references |
 | `comment-policy` | No line comments and no non-KDoc block comments in Kotlin sources |
 | `plan-policy` | The documentation checks of §10.5 |
@@ -1290,15 +1294,17 @@ these checks before merging.
 ### 13.9 Bootstrap exception
 
 A repository cannot be governed before it exists. Exactly one bootstrap commit landed directly on
-`main`, containing only repository governance. From that point on, `main` receives only `dev` pull
+`main`, containing only repository governance. From that point on, `main` receives only release pull
 requests and `dev` receives only work-branch pull requests.
 
 ### 13.10 Releases
 
-- Every pull request merged to `main` is a release. The workflow derives the version from the
-  conventional subjects of the `dev` commits the release contains: a breaking marker bumps the major,
-  `feat` bumps the minor, and every other type bumps the patch (`D-30`). The same merge tags
-  `v<version>` and publishes the release.
+- Every pull request merged to `main` is a release. A release branch is cut from `main` and holds one
+  commit whose tree is the `dev` head being released, because squash merges keep `main` and `dev`
+  histories unrelated and a merge of one into the other cannot land (`D-31`). The workflow derives the
+  version from the conventional subjects of the `dev` commits the release contains: a breaking marker
+  bumps the major, `feat` bumps the minor, and every other type bumps the patch (`D-30`). The same merge
+  tags `v<version>` and publishes the release.
 - A scheduled run builds `dev` every day and publishes one prerelease whose version carries the
   `nightly` suffix. Each run replaces the previous nightly release and its artifacts, and a nightly
   never moves a stable tag.
@@ -1387,6 +1393,7 @@ text behaviour is unverified.
 | `D-28` | Pull request bodies stay empty; reasoning lives in this document | Keeps the argument in the artifact that outlives the pull request (§13.3) | Descriptive bodies, which disappear with the review |
 | `D-29` | A slot declares the templates that may be created in it | `Enter` must insert a child, and a host that invented the text would encode the language (§9.4, §8.5) | The host holding per-language templates |
 | `D-30` | Release versions derive from conventional commits; nightlies use a `nightly` suffix and replace the previous nightly release | The single-line conventional subjects are the only version input the commit policy allows (§13.2), and one rolling prerelease keeps a nightly from being mistaken for a stable release (§13.10) | Hand-incremented versions, which drift from the commits they label, and one nightly release per day, which leaves stale artifacts behind |
+| `D-31` | A release reaches `main` through a `release/*` branch cut from `main` with the `dev` tree | Squash-only merging and linear history leave `main` and `dev` with unrelated histories, so merging one into the other conflicts on files both added and cannot land (§13.1, §13.10) | Merge commits or disabled rulesets, which reopen the same conflict on every release |
 
 ---
 
