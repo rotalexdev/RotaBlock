@@ -1,18 +1,13 @@
 package dev.rotalex.rotablock.shared
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,18 +24,16 @@ import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.writeString
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockFocus
-import dev.rotalex.rotablock.ui.block.BlockOutline
-import dev.rotalex.rotablock.ui.block.outlineRows
 import androidx.compose.ui.tooling.preview.Preview
 
 /**
- * The embeddable RotaBlock application surface: the document's outline beside the blocks it projects.
+ * The embeddable RotaBlock application surface: the document's outline and the blocks it projects,
+ * arranged for the width the host gives it.
  *
  * A host renders this composable inside its own window or activity; everything the framework needs is
  * composed behind it. It never parses source text itself. Open and save go through the platform's native
@@ -74,9 +67,10 @@ fun RotaBlockApp() {
                     )
                 },
             )
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                RotaBlockWorkspace(store = store)
-            }
+            AdaptiveWorkspace(
+                store = store,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
         }
     }
 }
@@ -95,50 +89,6 @@ private fun DocumentToolbar(onOpen: () -> Unit, onSave: () -> Unit) {
         }
     }
 }
-
-@Composable
-private fun RotaBlockWorkspace(store: EditorStore) {
-    val tree = store.snapshot.tree
-    val rows = remember(tree) { outlineRows(tree.root) }
-    Row(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            color = OUTLINE_BACKGROUND,
-            modifier = Modifier.fillMaxHeight().weight(0.45f),
-        ) {
-            BlockOutline(
-                rows = rows,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        BlockCanvas(
-            tree = tree,
-            focus = store.focus,
-            selection = store.selection,
-            onFocus = { next -> store.focusOn(next) },
-            onEdit = { edit -> store.edit(edit) },
-            onCommit = { store.commit() },
-            onInsertAfter = { block -> store.insertAfter(block) },
-            onInsertInto = { owner, slot -> store.insertInto(owner, slot) },
-            onReplaceWithText = { owner, slot, text -> store.replaceWithText(owner, slot, text) },
-            onDelete = { block -> store.delete(block) },
-            onUndo = { store.undo() },
-            onRedo = { store.redo() },
-            onSplit = { caret -> store.splitAt(caret) },
-            onMove = { move -> store.move(move) },
-            onClearSelection = { store.clearSelection() },
-            onSelectAll = { store.selectAll() },
-            modifier = Modifier.fillMaxHeight().weight(0.55f),
-        )
-    }
-}
-
-private val OUTLINE_BACKGROUND = Color(0xFFFAF7EF)
 
 private val SAMPLE_DOCUMENT = """
     {
