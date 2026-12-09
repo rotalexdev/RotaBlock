@@ -105,6 +105,28 @@ class VersionBoundaryTest(unittest.TestCase):
         self.assertEqual(result["version_code"], 20_261_209)
 
 
+class ReleaseBranchTest(unittest.TestCase):
+    """Releases reach main through a release branch cut from main."""
+
+    def test_only_release_branches_may_target_main(self) -> None:
+        self.assertIn("Only release branches may target main.", PR_POLICY)
+        self.assertIn(r"^release/[a-z0-9._-]+$", PR_POLICY)
+
+    def test_a_release_branch_never_targets_dev(self) -> None:
+        self.assertIn(
+            "pattern='^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$'",
+            PR_POLICY,
+        )
+
+    def test_the_stable_version_reads_dev_commits(self) -> None:
+        self.assertIn("git fetch origin dev", WORKFLOW)
+        self.assertIn("end=$(git log --format='%H %T' origin/dev", WORKFLOW)
+
+    def test_the_plan_records_the_snapshot_release(self) -> None:
+        self.assertIn("| `D-31` |", PLAN)
+        self.assertIn("release branch", PLAN)
+
+
 class DocumentationTest(unittest.TestCase):
     """The decision and the release process live in the plan."""
 

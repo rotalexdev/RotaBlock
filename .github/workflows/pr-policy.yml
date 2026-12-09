@@ -21,8 +21,8 @@ jobs:
           set -euo pipefail
           pattern='^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$'
           if [ "$BASE" = "main" ]; then
-            if [ "$HEAD" != "dev" ]; then
-              echo "::error::Only dev may target main."
+            if ! printf '%s' "$HEAD" | grep -Eq '^release/[a-z0-9._-]+$'; then
+              echo "::error::Only release branches may target main."
               exit 1
             fi
             echo "release pull request accepted"
