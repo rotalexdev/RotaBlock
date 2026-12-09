@@ -51,33 +51,40 @@ internal fun InsertButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun InsertTray(
-    offer: InsertOffer?,
-    onPick: (InsertOffer, BlockTemplate) -> Unit,
+    templates: List<BlockTemplate>,
+    onPick: (BlockTemplate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (offer == null) return
     Surface(color = RotaBlockColors.outlineSurface, modifier = modifier.fillMaxWidth()) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-        ) {
-            Text(
-                text = "INSERT",
-                color = RotaBlockColors.mutedInk,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp,
-            )
-            for (template in offer.templates) {
-                TemplateChip(
-                    text = template.insertionText,
-                    onClick = { onPick(offer, template) },
-                    modifier = Modifier.fillMaxWidth(),
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "INSERT",
+                    color = RotaBlockColors.mutedInk,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = templateCount(templates.size),
+                    color = RotaBlockColors.mutedInk,
+                    fontSize = 10.sp,
                 )
             }
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = "Tap to insert at the focused slot.",
+                color = RotaBlockColors.mutedInk,
+                fontSize = 10.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            TemplateGrid(templates = templates, onPick = onPick)
         }
     }
 }
+
+private fun templateCount(count: Int): String = if (count == 1) "1 block" else "$count blocks"
 
 @Composable
 internal fun InsertSheet(
@@ -116,25 +123,35 @@ internal fun InsertSheet(
                 color = RotaBlockColors.mutedInk,
                 fontSize = 11.sp,
             )
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            TemplateGrid(
+                templates = templates,
+                onPick = onPick,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TemplateGrid(
+    templates: List<BlockTemplate>,
+    onPick: (BlockTemplate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        for (row in templates.chunked(2)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                for (row in templates.chunked(2)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        for (template in row) {
-                            TemplateChip(
-                                text = template.insertionText,
-                                onClick = { onPick(template) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
-                    }
+                for (template in row) {
+                    TemplateChip(
+                        text = template.insertionText,
+                        onClick = { onPick(template) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -173,6 +190,22 @@ private fun InsertSheetPreview() {
             ),
             onPick = {},
             onDismiss = {},
+        )
+    }
+}
+
+@Preview(widthDp = 244, heightDp = 300)
+@Composable
+private fun InsertTrayPreview() {
+    RotaBlockTheme {
+        InsertTray(
+            templates = listOf(
+                BlockTemplate("member", NodeKind("json.pair"), "\"key\": null", ""),
+                BlockTemplate("object", NodeKind("json.object"), "{ }", ""),
+                BlockTemplate("array", NodeKind("json.array"), "[ ]", ""),
+                BlockTemplate("value", NodeKind("json.null"), "null", ""),
+            ),
+            onPick = {},
         )
     }
 }
