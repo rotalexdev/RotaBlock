@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockOutline
 import dev.rotalex.rotablock.ui.block.OutlineRow
@@ -110,6 +111,7 @@ private fun SingleWorkspace(
         when {
             showOutline -> OutlinePane(
                 rows = rows,
+                selected = store.focus?.id,
                 bottomInset = FLOATING_CONTROLS_INSET,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -234,7 +236,11 @@ private fun SideWorkspace(
                 onPick = { current, template -> store.insertTemplate(current, template) },
             )
             if (offer != null) HorizontalHairline()
-            OutlinePane(rows = rows, modifier = Modifier.weight(1f).fillMaxWidth())
+            OutlinePane(
+                rows = rows,
+                selected = store.focus?.id,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
         }
         Hairline()
         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -273,13 +279,15 @@ private fun SideWorkspace(
 @Composable
 private fun OutlinePane(
     rows: List<OutlineRow>,
+    selected: BlockId? = null,
     bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     Surface(color = RotaBlockColors.outlineSurface, modifier = modifier) {
         BlockOutline(
             rows = rows,
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 12.dp + bottomInset),
+            selected = selected,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 12.dp + bottomInset),
         )
     }
 }
