@@ -33,35 +33,116 @@ import dev.rotalex.rotablock.ui.block.outlineRows
 internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier) {
         val rows = remember(store.snapshot.tree) { outlineRows(store.snapshot.tree.root) }
+        var content by remember { mutableStateOf(ContentPane.Blocks) }
+        var showOutline by remember { mutableStateOf(false) }
         when (val layout = workspaceLayout(maxWidth.value.toInt())) {
-            WorkspaceLayout.Single -> SingleWorkspace(store, rows)
-            is WorkspaceLayout.Side -> SideWorkspace(store, rows, layout.outlineWidthDp)
+            WorkspaceLayout.Single -> SingleWorkspace(
+                store = store,
+                rows = rows,
+                content = content,
+                showOutline = showOutline,
+                selected = if (showOutline) CompactPane.Outline else content.compact,
+                onSelect = { picked ->
+                    showOutline = picked == CompactPane.Outline
+                    if (picked != CompactPane.Outline) content = picked.content
+                },
+            )
+            is WorkspaceLayout.Side -> SideWorkspace(
+                store = store,
+                rows = rows,
+                outlineWidthDp = layout.outlineWidthDp,
+                content = content,
+                onSelect = { picked -> content = picked },
+            )
         }
     }
 }
 
-private enum class CompactPane { Blocks, Outline }
+private enum class ContentPane(val label: String) {
+    Blocks("Blocks"),
+    Code("Code"),
+}
+
+private enum class CompactPane(val label: String) {
+    Blocks("Blocks"),
+    Code("Code"),
+    Outline("Outline"),
+}
+
+private val ContentPane.compact: CompactPane
+    get() = when (this) {
+        ContentPane.Blocks -> CompactPane.Blocks
+        ContentPane.Code -> CompactPane.Code
+    }
+
+private val CompactPane.content: ContentPane
+    get() = when (this) {
+        CompactPane.Blocks, CompactPane.Outline -> ContentPane.Blocks
+        CompactPane.Code -> ContentPane.Code
+    }
 
 @Composable
-private fun SingleWorkspace(store: EditorStore, rows: List<OutlineRow>) {
-    var pane by remember { mutableStateOf(CompactPane.Blocks) }
+private fun SingleWorkspace(
+    store: EditorStore,
+    rows: List<OutlineRow>,
+    content: ContentPane,
+    showOutline: Boolean,
+    selected: CompactPane,
+    onSelect: (CompactPane) -> Unit,
+) {
     Column(modifier = Modifier.fillMaxSize()) {
-        PaneSwitch(pane = pane, onSelect = { selected -> pane = selected })
-        when (pane) {
-            CompactPane.Blocks -> EditorCanvas(store = store, modifier = Modifier.fillMaxSize())
-            CompactPane.Outline -> OutlinePane(rows = rows, modifier = Modifier.fillMaxSize())
+        PaneSwitch(
+            selected = selected,
+            panes = listOf(CompactPane.Blocks, CompactPane.Code, CompactPane.Outline),
+            label = { pane -> pane.label },
+            onSelect = onSelect,
+        )
+        if (showOutline) {
+            OutlinePane(rows = rows, modifier = Modifier.fillMaxSize())
+        } else {
+            when (content) {
+                ContentPane.Blocks -> EditorCanvas(store = store, modifier = Modifier.fillMaxSize())
+                ContentPane.Code -> CodePane(text = store.snapshot.text, modifier = Modifier.fillMaxSize())
+            }
         }
     }
 }
 
 @Composable
-private fun PaneSwitch(pane: CompactPane, onSelect: (CompactPane) -> Unit) {
+private fun SideWorkspace(
+    store: EditorStore,
+    rows: List<OutlineRow>,
+    outlineWidthDp: Int,
+    content: ContentPane,
+    onSelect: (ContentPane) -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxSize()) {
+        OutlinePane(rows = rows, modifier = Modifier.width(outlineWidthDp.dp).fillMaxHeight())
+        Hairline()
+        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            PaneSwitch(
+                selected = content,
+                panes = listOf(ContentPane.Blocks, ContentPane.Code),
+                label = { pane -> pane.label },
+                onSelect = onSelect,
+            )
+            when (content) {
+                ContentPane.Blocks -> EditorCanvas(store = store, modifier = Modifier.fillMaxSize())
+                ContentPane.Code -> CodePane(text = store.snapshot.text, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> PaneSwitch(selected: T, panes: List<T>, label: (T) -> String, onSelect: (T) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        PaneButton(selected = pane == CompactPane.Blocks, label = "Blocks") { onSelect(CompactPane.Blocks) }
-        PaneButton(selected = pane == CompactPane.Outline, label = "Outline") { onSelect(CompactPane.Outline) }
+        for (option in panes) {
+            PaneButton(selected = selected == option, label = label(option)) { onSelect(option) }
+        }
     }
 }
 
@@ -71,15 +152,6 @@ private fun PaneButton(selected: Boolean, label: String, onClick: () -> Unit) {
         Button(onClick = onClick) { Text(label) }
     } else {
         OutlinedButton(onClick = onClick) { Text(label) }
-    }
-}
-
-@Composable
-private fun SideWorkspace(store: EditorStore, rows: List<OutlineRow>, outlineWidthDp: Int) {
-    Row(modifier = Modifier.fillMaxSize()) {
-        OutlinePane(rows = rows, modifier = Modifier.width(outlineWidthDp.dp).fillMaxHeight())
-        Hairline()
-        EditorCanvas(store = store, modifier = Modifier.weight(1f).fillMaxHeight())
     }
 }
 
