@@ -1017,7 +1017,7 @@ private fun desktopShell(mode: ShellMode, titleBar: @Composable () -> Unit) {
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(HairlineColor))
                 Box(modifier = Modifier.weight(1f)) {
                     Row(modifier = Modifier.fillMaxSize()) {
-                        Sidebar()
+                        Sidebar(showInsert = mode != ShellMode.Code)
                         Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(HairlineColor))
                         Box(modifier = Modifier.weight(1f)) {
                             when (mode) {
@@ -1036,10 +1036,12 @@ private fun desktopShell(mode: ShellMode, titleBar: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Sidebar() {
+private fun Sidebar(showInsert: Boolean) {
     Column(modifier = Modifier.width(244.dp).fillMaxHeight().background(OutlineSurface)) {
-        InsertTray()
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(HairlineColor))
+        if (showInsert) {
+            InsertTray()
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(HairlineColor))
+        }
         OutlinePane()
     }
 }
@@ -1333,7 +1335,9 @@ private fun AndroidShell(mode: AndroidMode, insert: Boolean = false) {
                             AndroidMode.Code -> CodePane()
                         }
                         AndroidModeSwitch(mode, Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp))
-                        InsertFab(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp))
+                        if (mode == AndroidMode.Blocks) {
+                            InsertFab(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp))
+                        }
                     }
                     AndroidGestureBar()
                 }
