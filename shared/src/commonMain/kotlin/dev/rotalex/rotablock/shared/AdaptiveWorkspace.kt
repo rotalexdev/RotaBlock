@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
@@ -34,12 +35,14 @@ import dev.rotalex.rotablock.ui.block.outlineRows
 internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier) {
         val rows = remember(store.snapshot.tree) { outlineRows(store.snapshot.tree.root) }
+        val offer = store.insertOffer()
         var content by remember { mutableStateOf(ContentPane.Blocks) }
         var showOutline by remember { mutableStateOf(false) }
         when (val layout = workspaceLayout(maxWidth.value.toInt())) {
             WorkspaceLayout.Single -> SingleWorkspace(
                 store = store,
                 rows = rows,
+                offer = offer,
                 content = content,
                 showOutline = showOutline,
                 selected = if (showOutline) CompactPane.Outline else content.compact,
@@ -51,6 +54,7 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
             is WorkspaceLayout.Side -> SideWorkspace(
                 store = store,
                 rows = rows,
+                offer = offer,
                 outlineWidthDp = layout.outlineWidthDp,
                 content = content,
                 onSelect = { picked -> content = picked },
@@ -86,12 +90,12 @@ private val CompactPane.content: ContentPane
 private fun SingleWorkspace(
     store: EditorStore,
     rows: List<OutlineRow>,
+    offer: InsertOffer?,
     content: ContentPane,
     showOutline: Boolean,
     selected: CompactPane,
     onSelect: (CompactPane) -> Unit,
 ) {
-    val offer = store.insertOffer()
     var inserting by remember { mutableStateOf(false) }
     val blocksShown = !showOutline && content == ContentPane.Blocks
     Box(modifier = Modifier.fillMaxSize()) {
@@ -138,12 +142,20 @@ private fun SingleWorkspace(
 private fun SideWorkspace(
     store: EditorStore,
     rows: List<OutlineRow>,
+    offer: InsertOffer?,
     outlineWidthDp: Int,
     content: ContentPane,
     onSelect: (ContentPane) -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize()) {
-        OutlinePane(rows = rows, modifier = Modifier.width(outlineWidthDp.dp).fillMaxHeight())
+        Column(modifier = Modifier.width(outlineWidthDp.dp).fillMaxHeight()) {
+            InsertTray(
+                offer = offer,
+                onPick = { current, template -> store.insertTemplate(current, template) },
+            )
+            if (offer != null) HorizontalHairline()
+            OutlinePane(rows = rows, modifier = Modifier.weight(1f).fillMaxWidth())
+        }
         Hairline()
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             PaneSwitch(
@@ -194,6 +206,16 @@ private fun Hairline() {
         modifier = Modifier
             .width(1.dp)
             .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.outlineVariant),
+    )
+}
+
+@Composable
+private fun HorizontalHairline() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
             .background(MaterialTheme.colorScheme.outlineVariant),
     )
 }
