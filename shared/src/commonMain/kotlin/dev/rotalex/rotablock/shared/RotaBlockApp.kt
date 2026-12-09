@@ -1,14 +1,13 @@
 package dev.rotalex.rotablock.shared
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +23,8 @@ import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.writeString
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
@@ -44,21 +45,29 @@ fun RotaBlockApp() {
     MaterialTheme {
         var document by remember { mutableStateOf(SAMPLE_DOCUMENT) }
         var documentLanguage by remember { mutableStateOf(languageForFileName(null)) }
+        var documentName by remember { mutableStateOf(UNTITLED) }
         val store = remember(document, documentLanguage) { EditorStore(document, language = documentLanguage) }
         val scope = rememberCoroutineScope()
         val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json", "yaml", "yml")) { file ->
             if (file != null) {
                 scope.launch {
                     documentLanguage = languageForFileName(file.name)
+                    documentName = file.name
                     document = file.readString()
                 }
             }
         }
         val saveLauncher = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
-            if (file != null) scope.launch { file.writeString(store.snapshot.text) }
+            if (file != null) {
+                scope.launch {
+                    file.writeString(store.snapshot.text)
+                    documentName = file.name
+                }
+            }
         }
         Column(modifier = Modifier.fillMaxSize()) {
             DocumentToolbar(
+                name = documentName,
                 onOpen = { openLauncher.launch() },
                 onSave = {
                     saveLauncher.launch(
@@ -76,19 +85,28 @@ fun RotaBlockApp() {
 }
 
 @Composable
-private fun DocumentToolbar(onOpen: () -> Unit, onSave: () -> Unit) {
+private fun DocumentToolbar(name: String, onOpen: () -> Unit, onSave: () -> Unit) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     ) {
-        Button(onClick = onOpen) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onOpen) {
             Text("Open")
         }
-        Button(onClick = onSave) {
+        TextButton(onClick = onSave) {
             Text("Save")
         }
     }
 }
+
+private const val UNTITLED = "Untitled"
 
 private val SAMPLE_DOCUMENT = """
     {
