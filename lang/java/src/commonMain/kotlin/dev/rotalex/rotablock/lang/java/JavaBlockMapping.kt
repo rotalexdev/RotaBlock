@@ -166,7 +166,8 @@ class JavaBlockMapping : BlockMapping {
         val headEnd = params?.range?.start ?: cursor.children.firstOrNull()?.range?.start
             ?: return ValueKind.UNKNOWN
         val head = slice(context, cursor.range.start, headEnd).trim()
-        val typeWord = head.substringAfterLast(' ').substringAfterLast('\n').trim()
+        val words = head.split(' ', '\n', '\t').filter { word -> word.isNotEmpty() }
+        val typeWord = if (words.size >= 2) words[words.size - 2] else words.lastOrNull() ?: ""
         if (typeWord == "void") return ValueKind.UNKNOWN
         return kindOfTypeWord(typeWord)
     }
