@@ -31,7 +31,15 @@ class EditCompiler(
     private val mappings: ExtensionPoint<BlockMapping> = BLOCK_MAPPING_EP,
 ) {
     /** Compiles [edit] against [tree], returning the edits in descending offset order. */
-    fun compile(edit: BlockEdit, tree: BlockTree): List<DocumentEdit> {
+    fun compile(edit: BlockEdit, tree: BlockTree): List<DocumentEdit> = compile(edit, tree, null)
+
+    /**
+     * Compiles [edit] against [tree] and the exact [source] text it was projected from, when given.
+     *
+     * Range edits take their text verbatim from [source]; without it they reconstruct the span from
+     * the tree's ranged fields, which never invents a separator the source did not have.
+     */
+    fun compile(edit: BlockEdit, tree: BlockTree, source: CharSequence?): List<DocumentEdit> {
         val layout = layoutOf(tree)
         val edits = when (edit) {
             is BlockEdit.SetField -> setField(edit, tree)
@@ -41,9 +49,9 @@ class EditCompiler(
             is BlockEdit.Wrap -> wrap(edit.block.id, edit.template.prefix, edit.template.suffix, tree)
             is BlockEdit.Move -> move(edit, tree, layout)
             is BlockEdit.Duplicate -> duplicate(edit.block.id, tree, layout)
-            is BlockEdit.MoveRange -> moveRange(edit, tree, layout)
+            is BlockEdit.MoveRange -> moveRange(edit, tree, layout, source)
             is BlockEdit.DeleteRange -> deleteRange(edit, tree, layout)
-            is BlockEdit.WrapRange -> wrapRange(edit, tree, layout)
+            is BlockEdit.WrapRange -> wrapRange(edit, tree, layout, source)
         }
         return TextEdits.normalize(edits, tree.root.range.end)
     }
@@ -111,20 +119,30 @@ class EditCompiler(
         return removeRun(run, layout)
     }
 
-    private fun wrapRange(edit: BlockEdit.WrapRange, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
+    private fun wrapRange(
+        edit: BlockEdit.WrapRange,
+        tree: BlockTree,
+        layout: LayoutPolicy,
+        source: CharSequence?,
+    ): List<DocumentEdit> {
         val run = runOf(edit.first.id, edit.count, tree) ?: return emptyList()
-        val wrapped = edit.template.prefix + textOf(run.span, tree) + edit.template.suffix
+        val wrapped = edit.template.prefix + textOf(run.span, tree, source) + edit.template.suffix
         return listOf(DocumentEdit(run.span.start, run.span.length, wrapped))
     }
 
-    private fun moveRange(edit: BlockEdit.MoveRange, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
+    private fun moveRange(
+        edit: BlockEdit.MoveRange,
+        tree: BlockTree,
+        layout: LayoutPolicy,
+        source: CharSequence?,
+    ): List<DocumentEdit> {
         val run = runOf(edit.first.id, edit.count, tree) ?: return emptyList()
         val target = slotOf(edit.target, tree) ?: return emptyList()
         if (edit.target.index > target.children.size) return emptyList()
         val stays = run.slot === target &&
             edit.target.index in run.index..(run.index + run.blocks.size)
         if (stays) return emptyList()
-        val moved = textOf(run.span, tree)
+        val moved = textOf(run.span, tree, source)
         val insertion = insert(edit.target, moved, tree, layout)
         val removal = removeRun(run, layout)
         return removal + insertion
@@ -176,7 +194,7 @@ class EditCompiler(
     }
 
     private fun move(edit: BlockEdit.Move, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> =
-        moveRange(BlockEdit.MoveRange(edit.block, 1, edit.target), tree, layout)
+        moveRange(BlockEdit.MoveRange(edit.block, 1, edit.target), tree, layout, null)
 
     private fun duplicate(id: BlockId, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
         val block = tree.block(id) ?: return emptyList()
@@ -217,7 +235,10 @@ class EditCompiler(
     }
 
 
-    private fun textOf(span: TextRange, tree: BlockTree): String {
+    private fun textOf(span: TextRange, tree: BlockTree, source: CharSequence?): String {
+        if (source != null && span.start >= 0 && span.end <= source.length && span.start <= span.end) {
+            return source.subSequence(span.start, span.end).toString()
+        }
         val pieces = mutableListOf<Pair<Int, String>>()
         fun visit(block: BlockNode) {
             block.parts.forEach { part ->

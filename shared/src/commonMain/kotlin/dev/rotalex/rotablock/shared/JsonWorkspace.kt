@@ -59,7 +59,7 @@ object JsonWorkspace {
      * because a reference that has gone stale must not remove content.
      */
     fun apply(edit: BlockEdit, tree: BlockTree, text: String): String {
-        val edits = service.compile(edit, tree)
+        val edits = service.compile(edit, tree, text)
         if (edits.isEmpty()) return text
         return Document(text).edit(edits).text.toString()
     }

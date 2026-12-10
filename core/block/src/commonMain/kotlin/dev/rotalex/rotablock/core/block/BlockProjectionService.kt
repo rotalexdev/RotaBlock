@@ -27,4 +27,14 @@ interface BlockProjectionService {
 
     /** Compiles [edit] against [tree], the tree it was derived from. */
     fun compile(edit: BlockEdit, tree: BlockTree): List<DocumentEdit>
+
+    /**
+     * Compiles [edit] against [tree] and the exact [source] text it was projected from.
+     *
+     * Range edits read their moved or wrapped text verbatim from [source], separators included,
+     * because a tree alone does not say what stood between two siblings. The default delegates to
+     * [compile] so implementations that never read the source keep working unchanged.
+     */
+    fun compile(edit: BlockEdit, tree: BlockTree, source: CharSequence): List<DocumentEdit> =
+        compile(edit, tree)
 }
