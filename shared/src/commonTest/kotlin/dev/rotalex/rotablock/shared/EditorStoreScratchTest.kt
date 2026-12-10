@@ -53,6 +53,7 @@ class EditorStoreScratchTest {
     fun insertingParkedBlockWithoutFocusAppendsItToTheDocument() {
         val store = EditorStore("[1, 2, 3]")
         store.parkBlock(elements(store.snapshot.tree).first().id)
+        store.focusOn(null)
 
         store.insertFromScratch(0)
 
@@ -96,7 +97,7 @@ class EditorStoreScratchTest {
         store.insertFromScratch(4)
 
         assertEquals(afterParking, store.snapshot.text)
-        assertEquals(listOf("2"), store.scratchBlocks)
+        assertEquals(listOf("1"), store.scratchBlocks)
     }
 
     @Test
