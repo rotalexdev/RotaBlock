@@ -44,6 +44,14 @@ class JsonBlockMapping : BlockMapping {
         else -> null
     }
 
+    override fun wrapTemplates(block: BlockNode): List<BlockTemplate> = when (block.kind) {
+        JsonKinds.OBJECT, JsonKinds.ARRAY -> listOf(WRAP_IN_ARRAY)
+        JsonKinds.PAIR -> listOf(WRAP_IN_ARRAY, WRAP_IN_OBJECT)
+        JsonKinds.STRING, JsonKinds.NUMBER, JsonKinds.TRUE, JsonKinds.FALSE, JsonKinds.NULL ->
+            listOf(WRAP_IN_ARRAY, WRAP_IN_OBJECT)
+        else -> emptyList()
+    }
+
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
         NodeKind.ROOT -> container(node, context, SlotCategory.OPAQUE, ValueKind.UNKNOWN, listOf(VALUE_TEMPLATE))
         JsonKinds.OBJECT -> container(node, context, SlotCategory.DECLARATION, ValueKind.OBJECT, listOf(MEMBER_TEMPLATE))
@@ -207,3 +215,7 @@ private val MEMBER_TEMPLATE = BlockTemplate("member", JsonKinds.PAIR, "\"key\": 
 private val ELEMENT_TEMPLATE = BlockTemplate("element", JsonKinds.NULL, "null", "")
 
 private val VALUE_TEMPLATE = BlockTemplate("value", JsonKinds.NULL, "null", "")
+
+private val WRAP_IN_ARRAY = BlockTemplate("wrap-in-array", JsonKinds.ARRAY, "[", "]")
+
+private val WRAP_IN_OBJECT = BlockTemplate("wrap-in-object", JsonKinds.OBJECT, "{\"key\": ", "}")

@@ -9,6 +9,10 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,6 +58,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -71,6 +77,8 @@ import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.ui.block.ContextIntent
 import dev.rotalex.rotablock.ui.block.DeleteIntent
 import dev.rotalex.rotablock.ui.block.EnterIntent
 import kotlin.math.roundToInt
@@ -120,6 +128,10 @@ fun BlockCanvas(
     onReplaceWithText: (BlockId, Int, String) -> Unit = { _, _, _ -> },
     onDelete: (BlockId) -> Unit = {},
     onDuplicate: (BlockId) -> Unit = {},
+    onWrapOffer: (BlockId) -> List<BlockTemplate> = { emptyList() },
+    onWrap: (BlockId, BlockTemplate) -> Unit = { _, _ -> },
+    canDuplicateBlock: (BlockId) -> Boolean = { true },
+    canDeleteBlock: (BlockId) -> Boolean = { true },
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
     onSplit: (Int) -> Unit = {},
@@ -147,6 +159,9 @@ fun BlockCanvas(
     val fieldFocus = focus as? BlockFocus.Field
     val fieldToken = fieldFocus?.let { focusedToken(layout, it) }
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
+    var menuBlock by remember { mutableStateOf<BlockId?>(null) }
+    var menuOffer by remember { mutableStateOf<List<BlockTemplate>>(emptyList()) }
+    var menuAnchor by remember { mutableStateOf(Offset.Zero) }
     var dragged by remember { mutableStateOf<BlockId?>(null) }
     var dragPoint by remember { mutableStateOf(Offset.Zero) }
     var dragOrigin by remember { mutableStateOf(Offset.Zero) }
@@ -260,6 +275,23 @@ fun BlockCanvas(
                             true
                         }
                     }
+                    Key.F10 -> {
+                        if (event.isShiftPressed) {
+                            when (val intent = contextIntent(focus)) {
+                                ContextIntent.None -> false
+                                is ContextIntent.OpenBlock -> {
+                                    if (fieldFocus != null) commit()
+                                    menuBlock = intent.block
+                                    menuOffer = onWrapOffer(intent.block)
+                                    val placed = findPlaced(layout.blocks, intent.block)
+                                    menuAnchor = placed?.rect?.topLeft ?: Offset.Zero
+                                    true
+                                }
+                            }
+                        } else {
+                            false
+                        }
+                    }
                     Key.DirectionDown -> arrow(ArrowDirection.Down)
                     Key.DirectionUp -> arrow(ArrowDirection.Up)
                     Key.DirectionLeft -> arrow(ArrowDirection.Left)
@@ -356,11 +388,28 @@ fun BlockCanvas(
                     .onGloballyPositioned { coordinates ->
                         canvasOrigin = coordinates.positionInRoot()
                     }
-                    .pointerInput(layout) {
-                        detectTapGestures { point ->
-                            focusRequester.requestFocus()
-                            onFocus(focusAt(layout, point))
-                        }
+                    .pointerInput(layout, tree) {
+                        detectTapGestures(
+                            onTap = { point ->
+                                focusRequester.requestFocus()
+                                onFocus(focusAt(layout, point))
+                            },
+                            onLongPress = { point ->
+                                val target = focusAt(layout, point)
+                                val blockId = when (target) {
+                                    is BlockFocus.Block -> target.id
+                                    is BlockFocus.Field -> target.id
+                                    else -> null
+                                }
+                                if (blockId != null) {
+                                    focusRequester.requestFocus()
+                                    onFocus(BlockFocus.Block(blockId))
+                                    menuBlock = blockId
+                                    menuOffer = onWrapOffer(blockId)
+                                    menuAnchor = point
+                                }
+                            },
+                        )
                     }
                     .pointerInput(layout) {
                         detectDragGestures(
@@ -434,7 +483,18 @@ fun BlockCanvas(
                     paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
                 }
             }
-            SemanticOverlay(layout = layout, onFocus = onFocus)
+            SemanticOverlay(
+                layout = layout,
+                onFocus = onFocus,
+                onContextMenu = { id ->
+                    onFocus(BlockFocus.Block(id))
+                    menuBlock = id
+                    menuOffer = onWrapOffer(id)
+                    val placed = findPlaced(layout.blocks, id)
+                    menuAnchor = placed?.rect?.topLeft ?: Offset.Zero
+                    true
+                },
+            )
             if (slotFocus != null && slotGhost != null) {
                 SlotInput(
                     ghost = slotGhost,
@@ -470,6 +530,29 @@ fun BlockCanvas(
             }
         }
     }
+    val menuFor = menuBlock
+    if (menuFor != null) {
+        BlockContextMenu(
+            anchor = menuAnchor,
+            wrapTemplates = menuOffer,
+            canDuplicate = canDuplicateBlock(menuFor),
+            canDelete = canDeleteBlock(menuFor),
+            onDismiss = { menuBlock = null },
+            onDuplicate = {
+                menuBlock = null
+                onDuplicate(menuFor)
+            },
+            onDelete = {
+                menuBlock = null
+                onDelete(menuFor)
+            },
+            onWrap = { template ->
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onWrap(menuFor, template)
+            },
+        )
+    }
     if (isDragging && dragged != null) {
         TrashZone(
             highlighted = overTrash,
@@ -480,6 +563,55 @@ fun BlockCanvas(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
         )
     }
+    }
+}
+
+@Composable
+private fun BlockContextMenu(
+    anchor: Offset,
+    wrapTemplates: List<BlockTemplate>,
+    canDuplicate: Boolean,
+    canDelete: Boolean,
+    onDismiss: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit,
+    onWrap: (BlockTemplate) -> Unit,
+) {
+    Popup(
+        alignment = Alignment.TopStart,
+        offset = IntOffset(
+            x = anchor.x.roundToInt(),
+            y = anchor.y.roundToInt(),
+        ),
+        properties = PopupProperties(focusable = true),
+        onDismissRequest = onDismiss,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            shadowElevation = 8.dp,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.width(208.dp).padding(vertical = 6.dp)) {
+                if (canDuplicate) {
+                    DropdownMenuItem(
+                        text = { Text("Duplicate") },
+                        onClick = onDuplicate,
+                    )
+                }
+                for (template in wrapTemplates) {
+                    DropdownMenuItem(
+                        text = { Text("Wrap in ${template.kind.id.substringAfterLast('.')}") },
+                        onClick = { onWrap(template) },
+                    )
+                }
+                if (canDelete) {
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        onClick = onDelete,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -676,7 +808,7 @@ private fun DrawScope.paintGhost(
 }
 
 @Composable
-private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit) {
+private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit, onContextMenu: ((BlockId) -> Boolean)? = null) {
     val density = LocalDensity.current
     val nodes = remember(layout) { semanticNodes(layout) }
     nodes.forEach { node ->
@@ -691,9 +823,9 @@ private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit)
                 )
                 .semantics {
                     contentDescription = node.label
-                    onClick(label = "focus") {
+                    onClick(label = "block actions") {
                         onFocus(node.focus)
-                        true
+                        onContextMenu?.invoke(node.focus.id) ?: true
                     }
                 },
         )

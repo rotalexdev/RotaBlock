@@ -7,6 +7,7 @@ import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockRef
+import dev.rotalex.rotablock.core.block.BlockMapping
 import dev.rotalex.rotablock.core.block.BlockSlot
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.BlockTree
@@ -14,6 +15,7 @@ import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
+import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.reanchor
 
@@ -61,6 +63,7 @@ data class Snapshot(
  */
 class EditorStore(
     text: String,
+    private val mapping: BlockMapping? = null,
     private val project: (text: String, version: Long, previous: BlockTree?, language: LanguageId) -> BlockTree =
         JsonWorkspace::project,
     private val apply: (edit: BlockEdit, tree: BlockTree, text: String) -> String = JsonWorkspace::apply,
@@ -224,6 +227,66 @@ class EditorStore(
         val slot = snapshot.tree.block(owner)?.slots?.getOrNull(slotIndex) ?: return
         val template = slot.templates.firstOrNull() ?: return
         insert(SlotRef(BlockRef(owner), slotIndex, slot.children.size), template)
+    }
+
+    /**
+     * Whether [block] can be duplicated after itself.
+     */
+    fun canDuplicate(block: BlockId): Boolean {
+        val position = positionOf(block) ?: return false
+        return position.slot.multiple && position.owner != snapshot.tree.root.id
+    }
+
+    /**
+     * Whether [block] can be deleted.
+     */
+    fun canDelete(block: BlockId): Boolean = deletable(block) != null
+
+    /**
+     * The styles [block] can be wrapped in right now, or an empty list when none parse.
+     */
+    fun wrapOffer(block: BlockId): List<BlockTemplate> {
+        val target = snapshot.tree.block(block) ?: return emptyList()
+        if (positionOf(block)?.owner == snapshot.tree.root.id) return emptyList()
+        val activeMapping = mapping ?: when (snapshot.tree.language) {
+            TreeSitterYaml.id -> JsonWorkspace.yamlMapping
+            else -> JsonWorkspace.jsonMapping
+        }
+        if (snapshot.tree.language !in activeMapping.languages) return emptyList()
+        val before = errorIds(snapshot.tree.root)
+        return activeMapping.wrapTemplates(target).filter { template ->
+            val text = apply(BlockEdit.Wrap(BlockRef(block), template), snapshot.tree, snapshot.text)
+            if (text == snapshot.text) {
+                false
+            } else {
+                val reparsed = project(text, snapshot.version + 1, snapshot.tree, language)
+                errorIds(reparsed.root).all { it in before }
+            }
+        }
+    }
+
+    /**
+     * Wraps [block] in [template] and focuses what it created inside.
+     */
+    fun wrap(block: BlockId, template: BlockTemplate) {
+        commit()
+        val position = positionOf(block) ?: return
+        val tree = advance(BlockEdit.Wrap(BlockRef(block), template)) ?: return
+        val wrapper = tree.block(position.owner)?.slots?.getOrNull(position.slotIndex)
+            ?.children?.getOrNull(position.index) ?: return
+        val inside = wrapper.slots.firstOrNull { slot -> slot.children.isNotEmpty() }
+            ?.children?.firstOrNull()
+        focus = inside?.let(::focusInside) ?: BlockFocus.Block(wrapper.id)
+    }
+
+    private fun errorIds(node: BlockNode): Set<BlockId> {
+        val ids = mutableSetOf<BlockId>()
+        fun visit(block: BlockNode) {
+            if (block.isError) ids += block.id
+            block.slots.forEach { slot -> slot.children.forEach(::visit) }
+        }
+        visit(node)
+        return ids
     }
 
     /**
