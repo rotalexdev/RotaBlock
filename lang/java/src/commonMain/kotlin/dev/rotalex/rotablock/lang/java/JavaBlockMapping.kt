@@ -69,6 +69,7 @@ class JavaBlockMapping : BlockMapping {
         JavaKinds.IF_STATEMENT, JavaKinds.WHILE_STATEMENT -> conditional(node, context)
         JavaKinds.VARIABLE_DECLARATOR -> declarator(node, context)
         JavaKinds.RETURN_STATEMENT -> returnStatement(node, context)
+        JavaKinds.METHOD_INVOCATION -> collapsedCall(node, context)
         in JavaKinds.literals -> context.block(
             node.kind,
             node.range,
@@ -84,6 +85,128 @@ class JavaBlockMapping : BlockMapping {
             node.kind,
             node.range,
             context.carve(node),
+            anchor = node,
+            label = headerLabel(node.kind),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun collapsedCall(node: DomNode, context: ProjectionContext): BlockNode {
+        val segments = mutableListOf<CallSegment>()
+        var receiver: DomNode? = null
+        var current: DomNode? = node
+        while (current != null && current.kind == JavaKinds.METHOD_INVOCATION) {
+            val name = current.children.firstOrNull { child -> child.kind == JavaKinds.IDENTIFIER }
+                ?: return context.block(
+                    node.kind,
+                    node.range,
+                    context.carve(node),
+                    anchor = node,
+                    label = headerLabel(node.kind),
+                    valueKind = valueKindOf(node, context),
+                )
+            val typeArgs = current.children.firstOrNull { child ->
+                child.kind.id.endsWith("type_arguments")
+            }
+            val args = current.children.firstOrNull { child -> child.kind == JavaKinds.ARGUMENT_LIST }
+            val objectNode = current.children.firstOrNull { child ->
+                child !== name && child !== args && child !== typeArgs
+            }
+            segments += CallSegment(name, typeArgs, args)
+            val inner = objectNode?.children?.firstOrNull { child ->
+                child.kind == JavaKinds.METHOD_INVOCATION
+            }
+            if (inner == null) {
+                receiver = objectNode
+                current = null
+            } else {
+                current = inner
+            }
+        }
+        val parts = mutableListOf<BlockPart>()
+        var cursor = node.range.start
+        fun gap(role: String, to: Int) {
+            if (to > cursor) {
+                parts += BlockPart.Field(
+                    context.field(
+                        role,
+                        slice(context, cursor, to),
+                        editable = false,
+                        range = TextRange(cursor, to),
+                    ),
+                )
+                cursor = to
+            }
+        }
+        val pureName = receiver?.children?.singleOrNull { child -> child.kind == JavaKinds.IDENTIFIER }
+        if (pureName != null) {
+            gap("open", pureName.range.start)
+            parts += BlockPart.Field(
+                context.field(
+                    "qualifier",
+                    slice(context, pureName.range.start, pureName.range.end),
+                    editable = true,
+                    range = pureName.range,
+                ),
+            )
+            cursor = pureName.range.end
+        } else if (receiver != null) {
+            gap("open", receiver.range.start)
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.OPAQUE,
+                    children = listOfNotNull(context.child(receiver)),
+                    multiple = false,
+                    range = receiver.range,
+                ),
+            )
+            cursor = receiver.range.end
+        }
+        segments.asReversed().forEach { segment ->
+            gap("separator", segment.typeArguments?.range?.start ?: segment.name.range.start)
+            if (segment.typeArguments != null) {
+                parts += BlockPart.Slot(
+                    context.slot(
+                        category = SlotCategory.OPAQUE,
+                        children = listOfNotNull(context.child(segment.typeArguments)),
+                        multiple = false,
+                        range = segment.typeArguments.range,
+                    ),
+                )
+                cursor = segment.typeArguments.range.end
+                gap("separator", segment.name.range.start)
+            }
+            parts += BlockPart.Field(
+                context.field(
+                    "name",
+                    slice(context, segment.name.range.start, segment.name.range.end),
+                    editable = true,
+                    range = segment.name.range,
+                ),
+            )
+            cursor = segment.name.range.end
+            val args = segment.arguments
+            if (args != null) {
+                args.children.forEach { arg ->
+                    gap("separator", arg.range.start)
+                    parts += BlockPart.Slot(
+                        context.slot(
+                            category = SlotCategory.OPAQUE,
+                            children = listOfNotNull(context.child(arg)),
+                            multiple = false,
+                            range = arg.range,
+                        ),
+                    )
+                    cursor = arg.range.end
+                }
+                gap("close", args.range.end)
+            }
+        }
+        gap("close", node.range.end)
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
             anchor = node,
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
@@ -454,6 +577,12 @@ private val STATEMENT_TEMPLATE = BlockTemplate("statement", JavaKinds.EXPRESSION
 private val ELEMENT_TEMPLATE = BlockTemplate("element", JavaKinds.CLASS_LITERAL, "null", "")
 
 private val WRAP_IN_BLOCK = BlockTemplate("wrap-in-block", JavaKinds.BLOCK, "{ ", " }")
+
+private class CallSegment(
+    val name: DomNode,
+    val typeArguments: DomNode?,
+    val arguments: DomNode?,
+)
 
 private val NUMBER_LITERAL_KINDS = setOf(
     JavaKinds.DECIMAL_INTEGER_LITERAL,
