@@ -31,33 +31,38 @@ fun blocksInSelection(layout: BlockLayout, selection: TextRange): List<BlockId> 
  *
  * A selection only becomes a range when it holds whole siblings of a single list slot: the covered
  * blocks must share an owner and a slot, be consecutive with nothing between them, and sit in a slot
- * that holds several children. The selection must touch at least one edge of the run it covers,
- * because separators between siblings belong to neither block's range. Anything else — a partial
- * block, two slots, a single-child slot — is not a range and offers no range action.
+ * that holds several children. Separators between siblings belong to neither block's range, so the
+ * selection may start or end inside that chrome: what matters is that every covered sibling is
+ * whole and no uncovered sibling is partly covered. Anything else — a partial block, two slots, a
+ * single-child slot — is not a range and offers no range action.
  */
 fun siblingRange(tree: BlockTree, selection: TextRange): Pair<BlockId, Int>? {
     var found: Pair<BlockId, Int>? = null
     fun visit(owner: BlockNode) {
+        if (found != null) return
         owner.slots.forEachIndexed { slotIndex, slot ->
+            if (found != null) return@forEachIndexed
             if (slot.multiple) {
-                val covered = slot.children.filter { child ->
-                    child.range.start >= selection.start && child.range.end <= selection.end
+                val overlapping = slot.children.filter { child ->
+                    child.range.start < selection.end && child.range.end > selection.start
                 }
-                if (covered.isNotEmpty()) {
-                    val contiguous = covered.zipWithNext().all { (a, b) ->
+                if (overlapping.isNotEmpty()) {
+                    val whole = overlapping.all { child ->
+                        child.range.start >= selection.start && child.range.end <= selection.end
+                    }
+                    val contiguous = overlapping.zipWithNext().all { (a, b) ->
                         slot.children.indexOf(b) == slot.children.indexOf(a) + 1
                     }
-                    val touchesEdges = covered.first().range.start == selection.start ||
-                        covered.last().range.end == selection.end
-                    if (contiguous && touchesEdges && found == null) {
-                        found = owner.id to covered.size
+                    if (whole && contiguous) {
+                        found = owner.id to overlapping.size
+                        return@forEachIndexed
                     }
                 }
             }
             slot.children.forEach(::visit)
         }
     }
-    visit(tree.root)
+    tree.root.slots.forEach { slot -> slot.children.forEach(::visit) }
     return found
 }
 
