@@ -16,6 +16,8 @@ import dev.rotalex.rotablock.lang.json.JsonBlockMapping
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.lang.yaml.YamlBlockMapping
+import dev.rotalex.rotablock.lang.java.JavaBlockMapping
+import dev.rotalex.rotablock.lang.java.TreeSitterJava
 
 /**
  * The workspace the application ships with: the grammars, the mappings registered for them and the service
@@ -31,6 +33,9 @@ object JsonWorkspace {
     /** The adapter over the bundled YAML grammar. */
     val yamlAdapter: LanguageAdapter = TreeSitterYaml.adapter()
 
+    /** The adapter over the bundled Java grammar. */
+    val javaAdapter: LanguageAdapter = TreeSitterJava.adapter()
+
     /** The projection service both halves of the engine share. */
     val service: BlockProjectionService = EngineProjectionService()
 
@@ -40,6 +45,9 @@ object JsonWorkspace {
     /** The YAML mapping the workspace ships. */
     val yamlMapping: YamlBlockMapping = YamlBlockMapping()
 
+    /** The Java mapping the workspace ships. */
+    val javaMapping: JavaBlockMapping = JavaBlockMapping()
+
     /** Projects [text] at [version] into the blocks of [language], reusing [previous] where it can. */
     fun project(
         text: String,
@@ -48,7 +56,11 @@ object JsonWorkspace {
         language: LanguageId = TreeSitterJson.id,
     ): BlockTree {
         val resolved = LANGUAGE_ADAPTER_EP.adapterFor(language)
-            ?: if (language == TreeSitterYaml.id) yamlAdapter else adapter
+            ?: when (language) {
+                TreeSitterYaml.id -> yamlAdapter
+                TreeSitterJava.id -> javaAdapter
+                else -> adapter
+            }
         return service.project(resolved.parse(text, version), language, previous)
     }
 
@@ -81,7 +93,9 @@ object JsonWorkspace {
     init {
         LANGUAGE_ADAPTER_EP.register(adapter)
         LANGUAGE_ADAPTER_EP.register(yamlAdapter)
+        LANGUAGE_ADAPTER_EP.register(javaAdapter)
         BLOCK_MAPPING_EP.register(jsonMapping)
         BLOCK_MAPPING_EP.register(yamlMapping)
+        BLOCK_MAPPING_EP.register(javaMapping)
     }
 }

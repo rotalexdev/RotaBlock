@@ -15,6 +15,7 @@ kotlin {
             implementation(project(":ui:block"))
             implementation(project(":lang:json"))
             implementation(project(":lang:yaml"))
+            implementation(project(":lang:java"))
             implementation(libs.filekit.dialogs.compose)
             implementation(rootLibs.kotlinx.coroutines.core)
             implementation(rootLibs.jetbrains.compose.ui.tooling.preview)
