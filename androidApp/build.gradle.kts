@@ -12,6 +12,7 @@ android {
         applicationId = "dev.rotalex.rotablock"
         versionCode = rotablockVersionCode.getOrElse("1").toInt()
         versionName = rotablockVersion.getOrElse("0.1.0")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     androidResources {
@@ -22,4 +23,6 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }
