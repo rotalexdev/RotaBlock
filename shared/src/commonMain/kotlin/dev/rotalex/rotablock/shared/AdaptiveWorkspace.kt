@@ -6,17 +6,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,7 +137,8 @@ private fun SingleWorkspace(
                 bottomInset = FLOATING_CONTROLS_INSET,
                 modifier = Modifier.fillMaxSize(),
             )
-            else -> Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            else -> Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                ScratchLane(store)
                 EditorCanvas(
                     store = store,
                     modifier = Modifier.fillMaxSize().padding(
@@ -261,7 +268,9 @@ private fun SideWorkspace(
             )
         }
         Hairline()
-        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            ScratchLane(store)
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (content) {
                 ContentPane.Blocks -> Box(
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
@@ -294,6 +303,7 @@ private fun SideWorkspace(
                 onSelect = onSelect,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
             )
+            }
         }
     }
 }
@@ -336,6 +346,46 @@ private fun HorizontalHairline() {
     )
 }
 
+
+@Composable
+private fun ScratchLane(store: EditorStore) {
+    if (store.scratchBlocks.isEmpty()) return
+    Surface(color = RotaBlockColors.outlineSurface, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                text = "SCRATCH · ${store.scratchBlocks.size} parked",
+                color = RotaBlockColors.mutedInk,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            store.scratchBlocks.forEachIndexed { index, text ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                ) {
+                    Text(
+                        text = text,
+                        color = RotaBlockColors.strongInk,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "Take",
+                        color = RotaBlockColors.mutedInk,
+                        fontSize = 11.sp,
+                        modifier = Modifier.clickable { store.takeFromScratch(index) }.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
     BlockCanvas(
@@ -361,6 +411,7 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         onPasteInto = { owner, slot -> store.pasteInto(owner, slot) },
         onExtendSelection = { forward -> store.extendSelection(forward) },
         onDeleteRange = { store.deleteSelectionRange() },
+        onPark = { block -> store.parkBlock(block) },
         onWrapRange = { template -> store.wrapSelectionRange(template) },
         selectionRangeOffer = { store.selectionRange() },
         onSearch = { query -> searchBlocks(store.snapshot.tree, query) },

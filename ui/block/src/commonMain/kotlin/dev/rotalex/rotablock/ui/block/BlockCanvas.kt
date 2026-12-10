@@ -142,6 +142,7 @@ fun BlockCanvas(
     onPasteInto: (BlockId, Int) -> Unit = { _, _ -> },
     onExtendSelection: (Boolean) -> Unit = {},
     onDeleteRange: () -> Unit = {},
+    onPark: (BlockId) -> Unit = {},
     onWrapRange: (BlockTemplate) -> Unit = { _ -> },
     selectionRangeOffer: () -> Pair<BlockId, Int>? = { null },
     onSearch: (String) -> List<BlockId> = { emptyList() },
@@ -642,6 +643,8 @@ fun BlockCanvas(
                                     val target = dropTargetAt(layout, tree, dragPoint, metrics)
                                     if (id != null && target != null && acceptsDrop(tree, target, id)) {
                                         onMove(moveFor(target, id))
+                                    } else if (id != null && !over) {
+                                        onPark(id)
                                     }
                                 }
                             },
