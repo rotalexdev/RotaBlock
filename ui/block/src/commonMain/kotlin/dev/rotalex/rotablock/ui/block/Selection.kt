@@ -27,7 +27,8 @@ fun blocksInSelection(layout: BlockLayout, selection: TextRange): List<BlockId> 
 }
 
 /**
- * The consecutive siblings of one multiple slot that [selection] covers completely, in document order.
+ * The first block and the count of the consecutive siblings of one multiple slot that [selection]
+ * covers completely, in document order.
  *
  * A selection only becomes a range when it holds whole siblings of a single list slot: the covered
  * blocks must share an owner and a slot, be consecutive with nothing between them, and sit in a slot
@@ -54,7 +55,7 @@ fun siblingRange(tree: BlockTree, selection: TextRange): Pair<BlockId, Int>? {
                         slot.children.indexOf(b) == slot.children.indexOf(a) + 1
                     }
                     if (whole && contiguous) {
-                        found = owner.id to overlapping.size
+                        found = overlapping.first().id to overlapping.size
                         return@forEachIndexed
                     }
                 }
