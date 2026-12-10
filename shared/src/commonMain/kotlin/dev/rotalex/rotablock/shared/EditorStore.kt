@@ -20,7 +20,9 @@ import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockFocus
+import dev.rotalex.rotablock.ui.block.extendedSelection
 import dev.rotalex.rotablock.ui.block.reanchor
+import dev.rotalex.rotablock.ui.block.siblingRange
 
 /**
  * One consistent view of the document: the text, the version it was parsed at, and the projection of that
@@ -397,6 +399,49 @@ class EditorStore(
                 is BlockPart.Slot -> part.slot.children.forEach { append(textOf(it)) }
             }
         }
+    }
+
+    /**
+     * The sibling range the current selection covers, as the first block and how many follow it, or
+     * `null` when the selection is not whole consecutive siblings of one list slot.
+     */
+    fun selectionRange(): Pair<BlockId, Int>? =
+        selection?.let { current -> siblingRange(snapshot.tree, current) }
+
+    /**
+     * Extends the selection by one sibling of the focused block in [forward] direction.
+     *
+     * Nothing happens outside a multiple slot, or past its first or last child.
+     */
+    fun extendSelection(forward: Boolean) {
+        val anchor = when (val current = focus) {
+            is BlockFocus.Block -> current.id
+            is BlockFocus.Field -> current.id
+            else -> selectionRange()?.first ?: return
+        }
+        val next = extendedSelection(snapshot.tree, selection, anchor, forward) ?: return
+        selection = next
+    }
+
+    /**
+     * Deletes the selected sibling range as one undoable interaction.
+     */
+    fun deleteSelectionRange() {
+        val range = selectionRange() ?: return
+        commit()
+        val tree = advance(BlockEdit.DeleteRange(BlockRef(range.first), range.second)) ?: return
+        selection = null
+        focus = reanchor(BlockFocus.Block(range.first), tree)
+    }
+
+    /**
+     * Wraps the selected sibling range in [template] as one undoable interaction.
+     */
+    fun wrapSelectionRange(template: BlockTemplate) {
+        val range = selectionRange() ?: return
+        commit()
+        advance(BlockEdit.WrapRange(BlockRef(range.first), range.second, template)) ?: return
+        selection = null
     }
 
     /**

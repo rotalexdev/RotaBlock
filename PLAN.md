@@ -1032,6 +1032,8 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | `Ctrl+A` | The field's own select all | Select the whole document | Select the whole document |
 | `Ctrl+D` | Commit, then duplicate the block the field belongs to after itself | Duplicate the block after itself | Nothing |
 | `Shift+F10` or long-press | Open the block menu for the block the field belongs to | Open the block menu | Nothing |
+| `Shift+↑` / `Shift+↓` | Extend the sibling selection | Extend the sibling selection | Extend the sibling selection |
+| `Delete` with a sibling range selected | Delete the range | Delete the range | Delete the range |
 | `M` | Commit, then lift the block the field belongs to | Lift the block | Nothing |
 | Arrows while lifted, then `Enter` | Move the drop target | Move the drop target | Move the drop target |
 | `Escape` while lifted | Cancel the lift | Cancel the lift | Cancel the lift |
@@ -1490,7 +1492,7 @@ text behaviour is unverified.
 | `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Duplicate by `Ctrl+D` and by the block menu; wrap templates come from the mapping and only parse-clean wraps are offered |
 | `M-12` | Block clipboard | Copy holds a block's text and category in the store's clipboard; cut copies and deletes as one undoable interaction; paste inserts after the focus (or at the slot's end) only when the slot accepts the category and the pasted text reprojects without a new error, as one undoable interaction (§7.5) | Not started |
 | `M-13` | Keyboard move mode | `M` lifts the focused block; arrows step between the slot positions the block's category accepts (§9.8), showing the same insertion marker a pointer drag shows; `Enter` drops as one `Move`, `Escape` cancels without editing (§7.5) | Not started |
-| `M-14` | Sibling ranges | `MoveRange` / `DeleteRange` / `WrapRange` over consecutive siblings of one multiple slot, compiled through the language's layout policy (§6.5, §6.7); a range into itself or onto its own place compiles to nothing | Engine variants landed; the store/UI surface (selection ranges) follows |
+| `M-14` | Sibling ranges | `MoveRange` / `DeleteRange` / `WrapRange` over consecutive siblings of one multiple slot, compiled through the language's layout policy (§6.5, §6.7); a range into itself or onto its own place compiles to nothing | Engine variants, sibling selection by `Shift+` arrows, and range actions from the block menu and `Delete` landed |
 | `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Not started |
 
 ---

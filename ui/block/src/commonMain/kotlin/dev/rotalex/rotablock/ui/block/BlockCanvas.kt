@@ -139,6 +139,10 @@ fun BlockCanvas(
     onCopy: (BlockId) -> Unit = {},
     onPasteAfter: (BlockId) -> Unit = {},
     onPasteInto: (BlockId, Int) -> Unit = { _, _ -> },
+    onExtendSelection: (Boolean) -> Unit = {},
+    onDeleteRange: () -> Unit = {},
+    onWrapRange: (BlockTemplate) -> Unit = { _ -> },
+    selectionRangeOffer: () -> Pair<BlockId, Int>? = { null },
     onCut: (BlockId) -> Unit = {},
     canPasteAfterBlock: (BlockId) -> Boolean = { false },
     onUndo: () -> Unit = {},
@@ -339,13 +343,21 @@ fun BlockCanvas(
                             false
                         }
                     }
-                    Key.DirectionDown -> if (liftedBlock != null) {
+                    Key.DirectionDown -> if (event.isShiftPressed && liftedBlock == null) {
+                        if (fieldFocus != null) commit()
+                        onExtendSelection(true)
+                        true
+                    } else if (liftedBlock != null) {
                         liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = true)
                         true
                     } else {
                         arrow(ArrowDirection.Down)
                     }
-                    Key.DirectionUp -> if (liftedBlock != null) {
+                    Key.DirectionUp -> if (event.isShiftPressed && liftedBlock == null) {
+                        if (fieldFocus != null) commit()
+                        onExtendSelection(false)
+                        true
+                    } else if (liftedBlock != null) {
                         liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = false)
                         true
                     } else {
@@ -363,7 +375,10 @@ fun BlockCanvas(
                     } else {
                         arrow(ArrowDirection.Right)
                     }
-                    Key.Backspace, Key.Delete -> when (val intent = deleteIntent(focus)) {
+                    Key.Backspace, Key.Delete -> if (selectionRangeOffer() != null) {
+                        onDeleteRange()
+                        true
+                    } else when (val intent = deleteIntent(focus)) {
                         DeleteIntent.None -> when (val preceding = backspaceIntent(layout, focus, value.text)) {
                             BackspaceIntent.None -> false
                             is BackspaceIntent.DeletePreceding -> {
@@ -678,6 +693,8 @@ fun BlockCanvas(
             canCopy = true,
             canCut = canDeleteBlock(menuFor),
             canPaste = canPasteAfterBlock(menuFor),
+            rangeWrapTemplates = if (selectionRangeOffer() != null) onWrapOffer(menuFor) else emptyList(),
+            canDeleteRange = selectionRangeOffer() != null,
             onDismiss = { menuBlock = null },
             onDuplicate = {
                 menuBlock = null
@@ -706,6 +723,15 @@ fun BlockCanvas(
                 if (fieldFocus != null) commit()
                 onPasteAfter(menuFor)
             },
+            onDeleteRange = {
+                menuBlock = null
+                onDeleteRange()
+            },
+            onWrapRange = { template ->
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onWrapRange(template)
+            },
         )
     }
     if (isDragging && dragged != null) {
@@ -730,6 +756,8 @@ private fun BlockContextMenu(
     canCopy: Boolean,
     canCut: Boolean,
     canPaste: Boolean,
+    rangeWrapTemplates: List<BlockTemplate>,
+    canDeleteRange: Boolean,
     onDismiss: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
@@ -737,6 +765,8 @@ private fun BlockContextMenu(
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onPaste: () -> Unit,
+    onDeleteRange: () -> Unit,
+    onWrapRange: (BlockTemplate) -> Unit,
 ) {
     Popup(
         alignment = Alignment.TopStart,
@@ -761,6 +791,15 @@ private fun BlockContextMenu(
                 }
                 if (canPaste) {
                     DropdownMenuItem(text = { Text("Paste") }, onClick = onPaste)
+                }
+                if (canDeleteRange) {
+                    DropdownMenuItem(text = { Text("Delete range") }, onClick = onDeleteRange)
+                }
+                for (template in rangeWrapTemplates) {
+                    DropdownMenuItem(
+                        text = { Text("Wrap range in ${template.kind.id.substringAfterLast('.')}") },
+                        onClick = { onWrapRange(template) },
+                    )
                 }
                 if (canDuplicate) {
                     DropdownMenuItem(
