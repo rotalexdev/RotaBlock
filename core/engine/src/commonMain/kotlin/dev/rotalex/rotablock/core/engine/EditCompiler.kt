@@ -39,6 +39,7 @@ class EditCompiler(
             is BlockEdit.InsertTemplate -> insert(edit.slot, edit.template.insertionText, tree, layout)
             is BlockEdit.Wrap -> wrap(edit.block.id, edit.template.prefix, edit.template.suffix, tree)
             is BlockEdit.Move -> move(edit, tree, layout)
+            is BlockEdit.Duplicate -> duplicate(edit.block.id, tree, layout)
         }
         return TextEdits.normalize(edits, tree.root.range.end)
     }
@@ -141,6 +142,14 @@ class EditCompiler(
         return remove(block.id, tree, layout) + insertion
     }
 
+    private fun duplicate(id: BlockId, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
+        val block = tree.block(id) ?: return emptyList()
+        val position = positionsOf(tree)[id] ?: return emptyList()
+        if (!position.slot.multiple) return emptyList()
+        val reference = SlotRef(BlockRef(position.owner), position.slotIndex, position.index + 1)
+        return insert(reference, textOf(block), tree, layout)
+    }
+
     private fun separator(edit: DocumentEdit): String {
         if (edit.oldLength != 0) {
             throw IllegalStateException("A layout policy may only insert around a new element, but asked to remove at ${edit.offset}.")
@@ -160,9 +169,9 @@ class EditCompiler(
     private fun positionsOf(tree: BlockTree): Map<BlockId, Position> {
         val positions = mutableMapOf<BlockId, Position>()
         fun visit(node: BlockNode) {
-            node.slots.forEach { slot ->
+            node.slots.forEachIndexed { slotIndex, slot ->
                 slot.children.forEachIndexed { index, child ->
-                    positions[child.id] = Position(slot, index)
+                    positions[child.id] = Position(node.id, slotIndex, slot, index)
                     visit(child)
                 }
             }
@@ -180,5 +189,5 @@ class EditCompiler(
         }
     }
 
-    private class Position(val slot: BlockSlot, val index: Int)
+    private class Position(val owner: BlockId, val slotIndex: Int, val slot: BlockSlot, val index: Int)
 }

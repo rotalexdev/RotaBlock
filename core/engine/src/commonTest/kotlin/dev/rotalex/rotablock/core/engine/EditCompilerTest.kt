@@ -91,6 +91,7 @@ class EditCompilerTest : EditCompilerConformance() {
             BlockEdit.Move(BlockRef(BlockId("one")), SlotRef(BlockRef(BlockId("array")), 0, 2)),
             BlockEdit.InsertTemplate(SlotRef(BlockRef(BlockId("array")), 0, 2), BlockTemplate("nine", element, "9", "")),
             BlockEdit.ReplaceWithText(SlotRef(BlockRef(BlockId("array")), 0, 2), "9"),
+            BlockEdit.Duplicate(BlockRef(BlockId("one"))),
         ),
     )
 
@@ -179,6 +180,27 @@ class EditCompilerTest : EditCompilerConformance() {
             listOf(DocumentEdit(4, 1, "9")),
             compiler.compile(BlockEdit.ReplaceWithText(SlotRef(BlockRef(BlockId("array")), 0, 1), "9"), tree),
         )
+    }
+
+    @Test
+    fun duplicatingTheFirstElementInsertsItsCopyBeforeTheExistingSeparator() {
+        assertEquals(
+            listOf(DocumentEdit(4, 0, "1, ")),
+            compiler.compile(BlockEdit.Duplicate(BlockRef(BlockId("one"))), tree),
+        )
+    }
+
+    @Test
+    fun duplicatingTheLastElementAppendsItsCopyAfterASeparator() {
+        assertEquals(
+            listOf(DocumentEdit(5, 0, ", 2")),
+            compiler.compile(BlockEdit.Duplicate(BlockRef(BlockId("two"))), tree),
+        )
+    }
+
+    @Test
+    fun duplicatingAnUnknownBlockYieldsNoEdit() {
+        assertTrue(compiler.compile(BlockEdit.Duplicate(BlockRef(BlockId("missing"))), tree).isEmpty())
     }
 
     @Test

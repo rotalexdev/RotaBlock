@@ -59,4 +59,13 @@ sealed interface BlockEdit {
      * @property target the position it moves to, where the append position is legal.
      */
     data class Move(val block: BlockRef, val target: SlotRef) : BlockEdit
+
+    /**
+     * Insert a copy of a block after it, in the same slot.
+     *
+     * The copy carries the block's own text, so only a slot that holds several children can receive one.
+     *
+     * @property block the block that is duplicated.
+     */
+    data class Duplicate(val block: BlockRef) : BlockEdit
 }

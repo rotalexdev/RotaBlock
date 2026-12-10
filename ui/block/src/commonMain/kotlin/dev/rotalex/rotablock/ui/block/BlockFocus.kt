@@ -122,6 +122,26 @@ fun deleteIntent(focus: BlockFocus?): DeleteIntent = when (focus) {
     null, is BlockFocus.Field, is BlockFocus.Slot -> DeleteIntent.None
 }
 
+/**
+ * What a duplicate asks for at a focus, as the interaction model defines it for every language.
+ *
+ * A block duplicates itself after itself, and a field duplicates the block that owns it once the field is
+ * committed. An empty slot has nothing of its own to copy, so it asks for nothing.
+ */
+sealed interface DuplicateIntent {
+    /** The key belongs to the host, or to nothing. */
+    data object None : DuplicateIntent
+
+    /** Duplicate the block named by [block]. */
+    data class DuplicateBlock(val block: BlockId) : DuplicateIntent
+}
+
+/** What `Ctrl+D` does at [focus]. */
+fun duplicateIntent(focus: BlockFocus?): DuplicateIntent = when (focus) {
+    is BlockFocus.Block, is BlockFocus.Field -> DuplicateIntent.DuplicateBlock(focus.id)
+    null, is BlockFocus.Slot -> DuplicateIntent.None
+}
+
 /** The direction an arrow key names. */
 enum class ArrowDirection { Up, Down, Left, Right }
 
