@@ -8,6 +8,7 @@ import dev.rotalex.rotablock.core.block.KindNotation
 import dev.rotalex.rotablock.core.block.LayoutPolicy
 import dev.rotalex.rotablock.core.block.ProjectionContext
 import dev.rotalex.rotablock.core.block.SlotCategory
+import dev.rotalex.rotablock.core.block.ValueKind
 import dev.rotalex.rotablock.core.language.DomNode
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.NodeKind
@@ -63,7 +64,26 @@ class JavaBlockMapping : BlockMapping {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
         JavaKinds.ARRAY_INITIALIZER -> container(node, context, SlotCategory.EXPRESSION, listOf(ELEMENT_TEMPLATE))
+        in JavaKinds.literals -> context.block(
+            node.kind,
+            node.range,
+            listOf(
+                BlockPart.Field(
+                    context.field("text", context.textOf(node), editable = true, range = node.range),
+                ),
+            ),
+            anchor = node,
+            valueKind = valueKindOf(node.kind),
+        )
         else -> context.block(node.kind, node.range, context.carve(node), anchor = node)
+    }
+
+    private fun valueKindOf(kind: NodeKind): ValueKind = when (kind) {
+        in NUMBER_LITERAL_KINDS -> ValueKind.NUMBER
+        in STRING_LITERAL_KINDS -> ValueKind.STRING
+        JavaKinds.TRUE_LITERAL, JavaKinds.FALSE_LITERAL -> ValueKind.BOOLEAN
+        JavaKinds.NULL_LITERAL -> ValueKind.NULL
+        else -> ValueKind.UNKNOWN
     }
 
 
@@ -120,3 +140,14 @@ private val STATEMENT_TEMPLATE = BlockTemplate("statement", JavaKinds.EXPRESSION
 private val ELEMENT_TEMPLATE = BlockTemplate("element", JavaKinds.CLASS_LITERAL, "null", "")
 
 private val WRAP_IN_BLOCK = BlockTemplate("wrap-in-block", JavaKinds.BLOCK, "{ ", " }")
+
+private val NUMBER_LITERAL_KINDS = setOf(
+    JavaKinds.DECIMAL_INTEGER_LITERAL,
+    JavaKinds.HEX_INTEGER_LITERAL,
+    JavaKinds.OCTAL_INTEGER_LITERAL,
+    JavaKinds.BINARY_INTEGER_LITERAL,
+    JavaKinds.DECIMAL_FLOATING_POINT_LITERAL,
+    JavaKinds.HEX_FLOATING_POINT_LITERAL,
+)
+
+private val STRING_LITERAL_KINDS = setOf(JavaKinds.STRING_LITERAL, JavaKinds.CHARACTER_LITERAL)

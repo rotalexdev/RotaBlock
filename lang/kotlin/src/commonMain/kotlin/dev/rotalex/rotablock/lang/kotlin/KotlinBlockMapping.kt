@@ -8,6 +8,7 @@ import dev.rotalex.rotablock.core.block.KindNotation
 import dev.rotalex.rotablock.core.block.LayoutPolicy
 import dev.rotalex.rotablock.core.block.ProjectionContext
 import dev.rotalex.rotablock.core.block.SlotCategory
+import dev.rotalex.rotablock.core.block.ValueKind
 import dev.rotalex.rotablock.core.language.DomNode
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.NodeKind
@@ -58,7 +59,26 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.FUNCTION_BODY, KotlinKinds.LAMBDA_LITERAL -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
+        in KotlinKinds.literals -> context.block(
+            node.kind,
+            node.range,
+            listOf(
+                BlockPart.Field(
+                    context.field("text", context.textOf(node), editable = true, range = node.range),
+                ),
+            ),
+            anchor = node,
+            valueKind = valueKindOf(node.kind),
+        )
         else -> context.block(node.kind, node.range, context.carve(node), anchor = node)
+    }
+
+    private fun valueKindOf(kind: NodeKind): ValueKind = when (kind) {
+        KotlinKinds.INTEGER_LITERAL, KotlinKinds.REAL_LITERAL -> ValueKind.NUMBER
+        KotlinKinds.STRING_LITERAL, KotlinKinds.CHARACTER_LITERAL -> ValueKind.STRING
+        KotlinKinds.BOOLEAN_LITERAL -> ValueKind.BOOLEAN
+        KotlinKinds.NULL_LITERAL -> ValueKind.NULL
+        else -> ValueKind.UNKNOWN
     }
 
     private fun container(

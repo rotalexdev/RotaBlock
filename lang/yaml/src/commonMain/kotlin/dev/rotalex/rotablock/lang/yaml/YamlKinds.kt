@@ -15,8 +15,31 @@ internal object YamlKinds {
     val FLOW_PAIR: NodeKind = NodeKind("yaml.flow_pair")
     val FLOW_SEQUENCE: NodeKind = NodeKind("yaml.flow_sequence")
     val COMMENT: NodeKind = NodeKind("yaml.comment")
+    val PLAIN_SCALAR: NodeKind = NodeKind("yaml.plain_scalar")
+    val STRING_SCALAR: NodeKind = NodeKind("yaml.string_scalar")
+    val INTEGER_SCALAR: NodeKind = NodeKind("yaml.integer_scalar")
+    val FLOAT_SCALAR: NodeKind = NodeKind("yaml.float_scalar")
+    val BOOLEAN_SCALAR: NodeKind = NodeKind("yaml.boolean_scalar")
+    val NULL_SCALAR: NodeKind = NodeKind("yaml.null_scalar")
+    val SINGLE_QUOTE_SCALAR: NodeKind = NodeKind("yaml.single_quote_scalar")
+    val DOUBLE_QUOTE_SCALAR: NodeKind = NodeKind("yaml.double_quote_scalar")
+    val BLOCK_SCALAR: NodeKind = NodeKind("yaml.block_scalar")
+    val TIMESTAMP_SCALAR: NodeKind = NodeKind("yaml.timestamp_scalar")
 
-    val handled: Set<NodeKind> = setOf(
+    val literals: Set<NodeKind> = setOf(
+        PLAIN_SCALAR,
+        STRING_SCALAR,
+        INTEGER_SCALAR,
+        FLOAT_SCALAR,
+        BOOLEAN_SCALAR,
+        NULL_SCALAR,
+        SINGLE_QUOTE_SCALAR,
+        DOUBLE_QUOTE_SCALAR,
+        BLOCK_SCALAR,
+        TIMESTAMP_SCALAR,
+    )
+
+    val handled: Set<NodeKind> = literals + setOf(
         NodeKind.ROOT,
         DOCUMENT,
         BLOCK_NODE,

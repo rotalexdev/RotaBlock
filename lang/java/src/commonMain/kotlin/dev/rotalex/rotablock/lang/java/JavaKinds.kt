@@ -53,6 +53,31 @@ internal object JavaKinds {
     val THIS: NodeKind = NodeKind("java.this")
     val SUPER: NodeKind = NodeKind("java.super")
     val CLASS_LITERAL: NodeKind = NodeKind("java.class_literal")
+    val DECIMAL_INTEGER_LITERAL: NodeKind = NodeKind("java.decimal_integer_literal")
+    val HEX_INTEGER_LITERAL: NodeKind = NodeKind("java.hex_integer_literal")
+    val OCTAL_INTEGER_LITERAL: NodeKind = NodeKind("java.octal_integer_literal")
+    val BINARY_INTEGER_LITERAL: NodeKind = NodeKind("java.binary_integer_literal")
+    val DECIMAL_FLOATING_POINT_LITERAL: NodeKind = NodeKind("java.decimal_floating_point_literal")
+    val HEX_FLOATING_POINT_LITERAL: NodeKind = NodeKind("java.hex_floating_point_literal")
+    val STRING_LITERAL: NodeKind = NodeKind("java.string_literal")
+    val CHARACTER_LITERAL: NodeKind = NodeKind("java.character_literal")
+    val TRUE_LITERAL: NodeKind = NodeKind("java.true")
+    val FALSE_LITERAL: NodeKind = NodeKind("java.false")
+    val NULL_LITERAL: NodeKind = NodeKind("java.null_literal")
+
+    val literals: Set<NodeKind> = setOf(
+        DECIMAL_INTEGER_LITERAL,
+        HEX_INTEGER_LITERAL,
+        OCTAL_INTEGER_LITERAL,
+        BINARY_INTEGER_LITERAL,
+        DECIMAL_FLOATING_POINT_LITERAL,
+        HEX_FLOATING_POINT_LITERAL,
+        STRING_LITERAL,
+        CHARACTER_LITERAL,
+        TRUE_LITERAL,
+        FALSE_LITERAL,
+        NULL_LITERAL,
+    )
 
     val statements: Set<NodeKind> = setOf(
         IF_STATEMENT, WHILE_STATEMENT, DO_STATEMENT, FOR_STATEMENT, ENHANCED_FOR_STATEMENT,
@@ -76,5 +101,5 @@ internal object JavaKinds {
         INSTANCEOF, LAMBDA, ARRAY_ACCESS, FIELD_ACCESS, THIS, SUPER, CLASS_LITERAL, SWITCH_EXPRESSION,
     )
 
-    val handled: Set<NodeKind> = setOf(NodeKind.ROOT, PROGRAM) + declarations + containers + statements + expressions
+    val handled: Set<NodeKind> = setOf(NodeKind.ROOT, PROGRAM) + declarations + containers + statements + expressions + literals
 }
