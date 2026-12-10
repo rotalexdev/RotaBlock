@@ -18,6 +18,8 @@ import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.lang.yaml.YamlBlockMapping
 import dev.rotalex.rotablock.lang.java.JavaBlockMapping
 import dev.rotalex.rotablock.lang.java.TreeSitterJava
+import dev.rotalex.rotablock.lang.kotlin.KotlinBlockMapping
+import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 
 /**
  * The workspace the application ships with: the grammars, the mappings registered for them and the service
@@ -36,6 +38,9 @@ object JsonWorkspace {
     /** The adapter over the bundled Java grammar. */
     val javaAdapter: LanguageAdapter = TreeSitterJava.adapter()
 
+    /** The adapter over the bundled Kotlin grammar. */
+    val kotlinAdapter: LanguageAdapter = TreeSitterKotlin.adapter()
+
     /** The projection service both halves of the engine share. */
     val service: BlockProjectionService = EngineProjectionService()
 
@@ -48,6 +53,9 @@ object JsonWorkspace {
     /** The Java mapping the workspace ships. */
     val javaMapping: JavaBlockMapping = JavaBlockMapping()
 
+    /** The Kotlin mapping the workspace ships. */
+    val kotlinMapping: KotlinBlockMapping = KotlinBlockMapping()
+
     /** Projects [text] at [version] into the blocks of [language], reusing [previous] where it can. */
     fun project(
         text: String,
@@ -59,6 +67,7 @@ object JsonWorkspace {
             ?: when (language) {
                 TreeSitterYaml.id -> yamlAdapter
                 TreeSitterJava.id -> javaAdapter
+                TreeSitterKotlin.id -> kotlinAdapter
                 else -> adapter
             }
         return service.project(resolved.parse(text, version), language, previous)
@@ -94,8 +103,10 @@ object JsonWorkspace {
         LANGUAGE_ADAPTER_EP.register(adapter)
         LANGUAGE_ADAPTER_EP.register(yamlAdapter)
         LANGUAGE_ADAPTER_EP.register(javaAdapter)
+        LANGUAGE_ADAPTER_EP.register(kotlinAdapter)
         BLOCK_MAPPING_EP.register(jsonMapping)
         BLOCK_MAPPING_EP.register(yamlMapping)
         BLOCK_MAPPING_EP.register(javaMapping)
+        BLOCK_MAPPING_EP.register(kotlinMapping)
     }
 }

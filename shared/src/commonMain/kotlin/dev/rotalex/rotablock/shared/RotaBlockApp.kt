@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.java.TreeSitterJava
+import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockFocus
@@ -55,7 +56,7 @@ fun RotaBlockApp() {
         var documentName by remember { mutableStateOf(UNTITLED) }
         val store = remember(document, documentLanguage) { EditorStore(document, language = documentLanguage) }
         val scope = rememberCoroutineScope()
-        val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json", "yaml", "yml", "java")) { file ->
+        val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json", "yaml", "yml", "java", "kt", "kts")) { file ->
             if (file != null) {
                 scope.launch {
                     documentLanguage = languageForFileName(file.name)
@@ -82,6 +83,7 @@ fun RotaBlockApp() {
                     detail = "${when (documentLanguage) {
                         TreeSitterYaml.id -> "YAML"
                         TreeSitterJava.id -> "Java"
+                        TreeSitterKotlin.id -> "Kotlin"
                         else -> "JSON"
                     }} · $blockCount blocks",
                     onOpen = { openLauncher.launch() },
@@ -91,6 +93,7 @@ fun RotaBlockApp() {
                             defaultExtension = when (documentLanguage) {
                                 TreeSitterYaml.id -> "yaml"
                                 TreeSitterJava.id -> "java"
+                                TreeSitterKotlin.id -> "kt"
                                 else -> "json"
                             },
                         )

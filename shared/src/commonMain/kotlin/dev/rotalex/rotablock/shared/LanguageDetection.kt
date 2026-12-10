@@ -3,6 +3,7 @@ package dev.rotalex.rotablock.shared
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.java.TreeSitterJava
+import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 
 /**
@@ -16,6 +17,7 @@ fun languageForFileName(fileName: String?): LanguageId {
     return when (extension) {
         "yaml", "yml" -> TreeSitterYaml.id
         "java" -> TreeSitterJava.id
+        "kt", "kts" -> TreeSitterKotlin.id
         else -> TreeSitterJson.id
     }
 }

@@ -19,6 +19,7 @@ import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.java.TreeSitterJava
+import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.extendedSelection
@@ -266,6 +267,7 @@ class EditorStore(
         val activeMapping = mapping ?: when (snapshot.tree.language) {
             TreeSitterYaml.id -> JsonWorkspace.yamlMapping
             TreeSitterJava.id -> JsonWorkspace.javaMapping
+            TreeSitterKotlin.id -> JsonWorkspace.kotlinMapping
             else -> JsonWorkspace.jsonMapping
         }
         if (snapshot.tree.language !in activeMapping.languages) return emptyList()
