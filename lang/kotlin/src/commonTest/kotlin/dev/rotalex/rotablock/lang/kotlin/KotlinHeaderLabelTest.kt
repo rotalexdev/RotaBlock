@@ -36,14 +36,17 @@ class KotlinHeaderLabelTest {
         assertEquals(listOf("if"), labelsOf("if_expression"))
         assertEquals(listOf("while"), labelsOf("while_statement"))
         assertEquals(listOf("for"), labelsOf("for_statement"))
-        fun callLabel(call: String): String? = blocks.single { block ->
-            block.kind.id.substringAfter('.') == "call_expression" &&
-                fixture.text.substring(block.range.start, block.range.end).contains(call)
-        }.label
+        fun callLabels(call: String): List<String?> = blocks
+            .filter { block ->
+                block.kind.id.substringAfter('.') == "call_expression" &&
+                    fixture.text.substring(block.range.start, block.range.end).contains(call)
+            }
+            .map { block -> block.label }
+            .distinct()
 
-        assertEquals("call", callLabel("go()"))
-        assertEquals("call", callLabel("step()"))
-        assertEquals("call", callLabel("tick()"))
-        assertEquals("call", callLabel("total()"))
+        assertEquals(listOf("call"), callLabels("go()"))
+        assertEquals(listOf("call"), callLabels("step()"))
+        assertEquals(listOf("call"), callLabels("tick()"))
+        assertEquals(listOf("call"), callLabels("total()"))
     }
 }

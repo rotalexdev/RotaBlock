@@ -58,7 +58,7 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.CLASS_BODY, KotlinKinds.ENUM_CLASS_BODY -> {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         }
-        KotlinKinds.FUNCTION_BODY -> bodyContainer(node, context)
+        KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY -> bodyContainer(node, context)
         KotlinKinds.LAMBDA_LITERAL, KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
