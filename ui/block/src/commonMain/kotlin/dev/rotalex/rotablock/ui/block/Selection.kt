@@ -31,8 +31,9 @@ fun blocksInSelection(layout: BlockLayout, selection: TextRange): List<BlockId> 
  *
  * A selection only becomes a range when it holds whole siblings of a single list slot: the covered
  * blocks must share an owner and a slot, be consecutive with nothing between them, and sit in a slot
- * that holds several children. Anything else — a partial block, two slots, a single-child slot — is
- * not a range and offers no range action.
+ * that holds several children. The selection must touch at least one edge of the run it covers,
+ * because separators between siblings belong to neither block's range. Anything else — a partial
+ * block, two slots, a single-child slot — is not a range and offers no range action.
  */
 fun siblingRange(tree: BlockTree, selection: TextRange): Pair<BlockId, Int>? {
     var found: Pair<BlockId, Int>? = null
@@ -46,9 +47,9 @@ fun siblingRange(tree: BlockTree, selection: TextRange): Pair<BlockId, Int>? {
                     val contiguous = covered.zipWithNext().all { (a, b) ->
                         slot.children.indexOf(b) == slot.children.indexOf(a) + 1
                     }
-                    val exact = covered.first().range.start == selection.start &&
+                    val touchesEdges = covered.first().range.start == selection.start ||
                         covered.last().range.end == selection.end
-                    if (contiguous && exact && found == null) {
+                    if (contiguous && touchesEdges && found == null) {
                         found = owner.id to covered.size
                     }
                 }
