@@ -15,6 +15,7 @@ import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
+import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.reanchor
 
