@@ -270,8 +270,13 @@ class EditorStore(
      */
     fun wrap(block: BlockId, template: BlockTemplate) {
         commit()
-        advance(BlockEdit.Wrap(BlockRef(block), template)) ?: return
-        focus = reanchor(BlockFocus.Block(block), snapshot.tree) ?: BlockFocus.Block(block)
+        val position = positionOf(block) ?: return
+        val tree = advance(BlockEdit.Wrap(BlockRef(block), template)) ?: return
+        val wrapper = tree.block(position.owner)?.slots?.getOrNull(position.slotIndex)
+            ?.children?.getOrNull(position.index) ?: return
+        val inside = wrapper.slots.firstOrNull { slot -> slot.children.isNotEmpty() }
+            ?.children?.firstOrNull()
+        focus = inside?.let(::focusInside) ?: BlockFocus.Block(wrapper.id)
     }
 
     private fun errorIds(node: BlockNode): Set<BlockId> {

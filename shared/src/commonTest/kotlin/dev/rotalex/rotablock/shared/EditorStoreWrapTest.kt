@@ -62,8 +62,11 @@ class EditorStoreWrapTest {
         store.wrap(first.id, offer.first())
 
         val focus = store.focus
-        assertTrue(focus is BlockFocus.Block)
-        assertEquals(first.id, focus.id)
+        assertTrue(focus is BlockFocus.Field)
+        val wrapper = elements(store.snapshot.tree).first()
+        val inside = wrapper.slots.single().children.single()
+        assertEquals(inside.id, focus.id)
+        assertEquals("1", inside.fields[focus.index].text)
     }
 
     @Test
