@@ -3,7 +3,6 @@ package dev.rotalex.rotablock.lang.kotlin
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
-import dev.rotalex.rotablock.core.language.NodeKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,14 +39,24 @@ class KotlinConditionHoleTest {
         val fixture = KotlinFixture("fun m() { if () { go() } }\n")
         val slot = blocksOfKind(fixture, "if_expression").single().slots.first()
         assertTrue(slot.children.size == 1)
-        assertTrue(slot.children[0].kind == NodeKind.ERROR)
-        assertTrue(slot.children[0].kind.id == "kotlin.control_structure_body")
-        assertTrue(slot.children[0].kind.id == "kotlin.statements")
-        assertTrue(slot.children[0].kind.id == "kotlin.block")
-        assertTrue(slot.children[0].kind.id == "kotlin.parenthesized_expression")
-        assertTrue(slot.children[0].kind.id == "kotlin.call_expression")
-        assertTrue(slot.children[0].kind.id == "kotlin.lambda_literal")
-        assertTrue(slot.children[0].kind.id == "kotlin.function_body")
+        val kind = slot.children[0].kind.id
+        if (kind == "kotlin.control_structure_body") error(kind)
+        if (kind == "kotlin.parenthesized_expression") error(kind)
+        if (kind == "kotlin.statements") error(kind)
+        if (kind == "kotlin.lambda_literal") error(kind)
+        if (kind == "kotlin.annotated_lambda") error(kind)
+        if (kind == "kotlin.call_expression") error(kind)
+        if (kind == "kotlin.navigation_expression") error(kind)
+        if (kind == "kotlin.function_body") error(kind)
+        if (kind == "kotlin.simple_identifier") error(kind)
+        if (kind == "kotlin.collection_literal") error(kind)
+        if (kind == "kotlin.object_literal") error(kind)
+        if (kind == "kotlin.when_expression") error(kind)
+        if (kind == "kotlin.if_expression") error(kind)
+        if (kind == "kotlin.jump_expression") error(kind)
+        if (kind == "kotlin.infix_expression") error(kind)
+        if (kind == "kotlin.value_arguments") error(kind)
+        error("unlisted")
     }
 
     @Test
