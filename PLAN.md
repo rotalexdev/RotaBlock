@@ -983,9 +983,9 @@ the container. The host
 opens YAML documents by file name extension (`yaml`, `yml`) and projects them through this mapping;
 JSON remains the default for every other name.
 
-### 8.8 Java and Kotlin (future languages)
+### 8.8 Java and Kotlin
 
-Java and Kotlin are the next languages after YAML, and they are materially harder than JSON or YAML:
+Java and Kotlin are materially harder than JSON or YAML:
 statements are line-separated, blocks carry braces, expressions nest operators, and a call's arguments
 are positional holes. They are added only by data (§8.5) — a grammar binding, a mapping and a dialect
 reading per language — with no change to `:core:*`. CodeAssist's Java/Kotlin mappings are the
