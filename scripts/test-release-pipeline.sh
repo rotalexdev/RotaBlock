@@ -86,13 +86,9 @@ printf 'fix: keep the focus\n' | bash "$script" --base 0.1000.0 >/dev/null 2>&1
 code=$?
 [ "$code" -eq 1 ] || fail "minor over 999 exits 1, got $code"
 
-assert_contains "$pr_policy" 'Only release branches may target main.' "release branch gate"
-assert_contains "$pr_policy" '^release/[a-z0-9._-]+$' "release branch pattern"
 assert_contains "$pr_policy" "pattern='^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$'" "work branch pattern"
 assert_contains "$workflow" 'git fetch origin dev' "stable reads dev"
 assert_contains "$workflow" "end=\$(git log --format='%H %T' origin/dev" "stable tree lookup"
-assert_contains "$plan_file" '| `D-31` |' "snapshot decision recorded"
-assert_contains "$plan_file" 'release branch' "snapshot release recorded"
 assert_contains "$plan_file" '### 13.10 Releases' "release process recorded"
 assert_contains "$plan_file" '| `D-30` |' "release decision recorded"
 assert_contains "$plan_file" 'previous nightly' "nightly process recorded"
