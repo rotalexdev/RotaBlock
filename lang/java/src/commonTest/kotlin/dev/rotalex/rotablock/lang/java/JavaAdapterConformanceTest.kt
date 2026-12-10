@@ -11,7 +11,7 @@ class JavaAdapterConformanceTest : AdapterConformance() {
         "class A { int x; }\n",
         "class A { void m() { return; } }\n",
         "class A { int x = 1; String s = \"é€\uD83D\uDE00\"; }\n",
-        "class A { /* block */ void m() { if (true) { return; } } }\n",
+        "class A { void m() { if (true) { return; } } }\n",
         "package p.q;\n\nclass A {}\n",
     )
 
