@@ -391,4 +391,5 @@ private val TYPE_KINDS = setOf(
     NodeKind("kotlin.nullable_type"),
     NodeKind("kotlin.not_nullable_type"),
     NodeKind("kotlin.parenthesized_type"),
+    NodeKind("kotlin.simple_identifier"),
 )
