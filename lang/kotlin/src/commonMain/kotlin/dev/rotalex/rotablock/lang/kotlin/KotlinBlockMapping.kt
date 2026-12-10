@@ -86,13 +86,20 @@ class KotlinBlockMapping : BlockMapping {
 
     private fun conditional(node: DomNode, context: ProjectionContext): BlockNode {
         val first = node.children.firstOrNull()
-        val condition = first?.takeUnless { child ->
+        val candidate = first?.takeUnless { child ->
             child.kind == NodeKind.ERROR || child.text().startsWith("{")
+        }
+        val condition = candidate?.let { wrapper ->
+            if (wrapper.kind.id.endsWith("parenthesized_expression")) {
+                wrapper.children.firstOrNull { child -> child.kind != NodeKind.ERROR }
+            } else {
+                wrapper
+            }
         }
         val conditionRange = condition?.range ?: run {
             val headEnd = when {
                 first == null -> node.range.end
-                first.kind == NodeKind.ERROR -> first.range.end
+                condition == null && !first.text().startsWith("{") -> first.range.end
                 else -> first.range.start
             }
             val head = slice(context, node.range.start, headEnd)
@@ -115,7 +122,8 @@ class KotlinBlockMapping : BlockMapping {
             ),
         )
         var cursor = conditionRange.end
-        val rest = if (condition == null && first?.kind != NodeKind.ERROR) node.children else node.children.drop(1)
+        val consumedFirst = first != null && (condition != null || !first.text().startsWith("{"))
+        val rest = if (consumedFirst) node.children.drop(1) else node.children
         rest.forEach { child ->
             if (child.range.start > cursor) {
                 parts += BlockPart.Field(
