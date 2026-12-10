@@ -44,10 +44,8 @@ previews are checked off-screen where they need no native parser (PLAN.md sectio
 
 ### 4.1 Branches
 
-- Work branches branch from `dev` and target `dev`. Never target `main`.
-- A release branch is cut from `main`, carries exactly one commit with the tree of `dev`, and targets `main`.
-- Name work branches `^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$`; name
-  release branches `^release/[a-z0-9._-]+$`.
+- Work branches branch from `dev` and target `dev`.
+- Name work branches `^(feat|fix|ci|docs|refactor|test|chore|perf|build|revert)/[a-z0-9._-]+$`.
 - Never push directly to `dev` or `main`.
 
 ### 4.2 Commits
