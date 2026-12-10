@@ -11,7 +11,7 @@ Text is the only stored representation; blocks are a live projection of the pars
 edit compiles back into a minimal text edit.
 
 Modules: `:core:language`, `:core:block`, `:core:engine`, `:core:testkit`, `:parser:tree-sitter`,
-`:lang:json`, `:lang:yaml`, `:ui:block`, `:shared`, `:androidApp`, `:desktopApp`.
+`:lang:json`, `:lang:yaml`, `:lang:java`, `:lang:kotlin`, `:ui:block`, `:shared`, `:androidApp`, `:desktopApp`.
 Applications are entrypoints only. All product code lives in `:shared` and below.
 
 ## 2. Build environment

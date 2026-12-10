@@ -1,10 +1,6 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '0 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -24,6 +20,7 @@ jobs:
       tag: ${{ steps.derive.outputs.tag }}
       channel: ${{ steps.derive.outputs.channel }}
       target: ${{ steps.derive.outputs.target }}
+      base: ${{ steps.derive.outputs.base }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,10 +34,11 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin dev --force --tags
-          channel=nightly
-          if [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/main" ]; then
-            channel=stable
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Stable releases are dispatched from main only."
+            exit 1
           fi
+          channel=stable
           last_tag=$(git tag --list 'v*' --sort=-v:refname | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | awk 'NR == 1' || true)
           base=0.0.0
           start=""
@@ -49,29 +47,71 @@ jobs:
             tag_tree=$(git rev-parse "$last_tag^{tree}")
             start=$(git log --format='%H %T' origin/dev | awk -v t="$tag_tree" '$2 == t && !found { print $1; found = 1 }')
           fi
-          if [ "$channel" = "stable" ]; then
-            end_tree=$(git rev-parse 'HEAD^{tree}')
-            end=$(git log --format='%H %T' origin/dev | awk -v t="$end_tree" '$2 == t && !found { print $1; found = 1 }')
-            if [ -z "$end" ]; then
-              echo "::error::The release tree does not match any dev commit."
-              exit 1
-            fi
-            if [ -n "$start" ] && [ "$start" = "$end" ]; then
-              echo "::error::The release tree was already released as $last_tag."
-              exit 1
-            fi
-            target=$(git rev-parse HEAD)
-            range=${start:+$start..}$end
-            channel_args=(--channel stable)
-          else
-            target=$(git rev-parse origin/dev)
-            range=${start:+$start..}origin/dev
-            channel_args=(--channel nightly --date "$(date -u +%Y%m%d)")
+          end_tree=$(git rev-parse 'HEAD^{tree}')
+          end=$(git log --format='%H %T' origin/dev | awk -v t="$end_tree" '$2 == t && !found { print $1; found = 1 }')
+          if [ -z "$end" ]; then
+            echo "::error::The release tree does not match any dev commit."
+            exit 1
           fi
-          git log --format=%s "$range" | python3 tools/release_version.py --base "$base" "${channel_args[@]}" --format actions >> "$GITHUB_OUTPUT"
+          if [ -n "$start" ] && [ "$start" = "$end" ]; then
+            echo "::error::The release tree was already released as $last_tag."
+            exit 1
+          fi
+          target=$(git rev-parse HEAD)
+          range=${start:+$start..}$end
+          channel_args=(--channel stable)
+          git log --format=%s "$range" | bash scripts/release-version.sh --base "$base" "${channel_args[@]}" --format actions >> "$GITHUB_OUTPUT"
           version=$(grep '^version=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+  changelog:
+    name: changelog
+    needs: version
+    if: needs.version.outputs.channel == 'stable'
+    runs-on: ubuntu-latest
+    outputs:
+      section: ${{ steps.section.outputs.path }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.target }}
+          submodules: recursive
+      - name: Generate the stable section
+        id: section
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          BASE: ${{ needs.version.outputs.base }}
+          TARGET: ${{ needs.version.outputs.target }}
+        run: |
+          set -euo pipefail
+          git fetch origin dev --force --tags
+          last_tag=""
+          if [ "$BASE" != "0.0.0" ]; then
+            last_tag="v$BASE"
+          fi
+          start=""
+          if [ -n "$last_tag" ]; then
+            tag_tree=$(git rev-parse "$last_tag^{tree}")
+            start=$(git log --format='%H %T' origin/dev | awk -v t="$tag_tree" '$2 == t && !found { print $1; found = 1 }')
+          fi
+          end_tree=$(git rev-parse "$TARGET^{tree}")
+          end=$(git log --format='%H %T' origin/dev | awk -v t="$end_tree" '$2 == t && !found { print $1; found = 1 }')
+          if [ -z "$end" ]; then
+            echo "::error::The release tree does not match any dev commit."
+            exit 1
+          fi
+          range=${start:+$start..}$end
+          mkdir -p /tmp/changelog-section
+          : > /tmp/changelog-section/changelog-section.md
+          git log --format=%s "$range" | bash scripts/changelog.sh "$VERSION" "$BASE" >> /tmp/changelog-section/changelog-section.md
+          echo "path=/tmp/changelog-section/changelog-section.md" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: changelog-section
+          path: /tmp/changelog-section/changelog-section.md
+          if-no-files-found: error
 
   android:
     name: android
@@ -103,14 +143,14 @@ jobs:
           mkdir -p dist
           apk=$(find androidApp/build/outputs/apk/debug -name '*.apk' -type f | head -n1)
           test -n "$apk"
-          cp "$apk" "dist/rotablock-$VERSION.apk"
+          cp "$apk" "dist/rotablock-debug.apk"
       - name: Check the APK version
         env:
           VERSION: ${{ needs.version.outputs.version }}
           VERSION_CODE: ${{ needs.version.outputs.version_code }}
         run: |
           set -euo pipefail
-          badging=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "dist/rotablock-$VERSION.apk")
+          badging=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "dist/rotablock-debug.apk")
           case "$badging" in
             *"versionCode='$VERSION_CODE'"*) ;;
             *) echo "::error::The APK does not carry version code $VERSION_CODE."; exit 1 ;;
@@ -157,7 +197,6 @@ jobs:
       - name: Archive the application image
         shell: bash
         env:
-          VERSION: ${{ needs.version.outputs.version }}
           PLATFORM: ${{ matrix.platform }}
           OS: ${{ runner.os }}
           ARCH: ${{ runner.arch }}
@@ -167,7 +206,8 @@ jobs:
           app_dir=$(find "$app_root" -mindepth 1 -maxdepth 1 -type d | head -n1)
           test -n "$app_dir"
           mkdir -p dist
-          out="$PWD/dist/rotablock-$VERSION-$PLATFORM-$ARCH.zip"
+          arch_lower=$(printf '%s' "$ARCH" | tr '[:upper:]' '[:lower:]')
+          out="$PWD/dist/rotablock-$PLATFORM-$arch_lower.zip"
           case "$OS" in
             macOS)
               ditto -c -k --sequesterRsrc --keepParent "$app_dir" "$out"
@@ -189,8 +229,8 @@ jobs:
 
   publish:
     name: publish
-    needs: [version, android, desktop]
-    if: github.ref == 'refs/heads/main'
+    needs: [version, changelog, android, desktop]
+    if: always() && needs.version.result == 'success' && needs.android.result == 'success' && needs.desktop.result == 'success' && (needs.changelog.result == 'success' || needs.changelog.result == 'skipped')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -199,6 +239,12 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Download the changelog section
+        if: needs.version.outputs.channel == 'stable'
+        uses: actions/download-artifact@v4
+        with:
+          name: changelog-section
+          path: /tmp/changelog-section
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -210,24 +256,70 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
-          if [ "$CHANNEL" = "nightly" ]; then
-            gh release list --limit 100 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName | select(endswith("-nightly"))' | while IFS= read -r old_tag; do
-              if [ "$old_tag" != "$TAG" ]; then
-                gh release delete "$old_tag" --yes --cleanup-tag
-              fi
-            done
-            if gh release view "$TAG" >/dev/null 2>&1; then
-              gh release delete "$TAG" --yes --cleanup-tag
-            fi
-          fi
-          release_args=()
-          if [ "$CHANNEL" = "nightly" ]; then
-            release_args+=(--prerelease)
-          else
-            release_args+=(--latest)
-          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file /tmp/changelog-section/changelog-section.md --latest
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --target "$TARGET" --title "$VERSION" --generate-notes "${release_args[@]}"
+            gh release create "$TAG" dist/* --target "$TARGET" --title "$VERSION" --notes-file /tmp/changelog-section/changelog-section.md --latest
           fi
+
+  changelog-commit:
+    name: changelog-commit
+    needs: [publish]
+    if: needs.publish.result == 'success' && needs.version.outputs.channel == 'stable'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.CHANGELOG_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: changelog-section
+          path: /tmp/changelog-section
+      - name: Prepend the stable section to CHANGELOG.md
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          SECTION: /tmp/changelog-section/changelog-section.md
+        run: |
+          set -euo pipefail
+          if [ -z "${SECTION:-}" ] || [ ! -f "$SECTION" ]; then
+            echo "::error::No changelog section was generated for $VERSION."
+            exit 1
+          fi
+          missing=0
+          while IFS= read -r published; do
+            [ -z "$published" ] && continue
+            if ! grep -Fq "## [$published]" CHANGELOG.md; then
+              echo "::error::CHANGELOG.md is missing published version $published."
+              missing=1
+            fi
+          done <<EOF
+          $(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | sed 's/^v//' | grep -v '^$' || true)
+          EOF
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          if grep -Fq "## [$VERSION]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md already contains $VERSION."
+            exit 1
+          fi
+          tmp="$(mktemp)"
+          awk -v section="$SECTION" '
+            BEGIN { while ((getline line < section) > 0) buffer = buffer line "\n" }
+            /^## \[Unreleased\]/ && !done { print; printf "\n%s", buffer; done = 1; next }
+            { print }
+          ' CHANGELOG.md > "$tmp"
+          mv "$tmp" CHANGELOG.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "::error::Prepending the section produced no change."
+            exit 1
+          fi
+          git add CHANGELOG.md
+          git commit -m "docs: changelog section for $VERSION"
+          git push origin HEAD:main

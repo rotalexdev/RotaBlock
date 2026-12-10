@@ -39,4 +39,7 @@ class EngineProjectionService(
 
     override fun compile(edit: BlockEdit, tree: BlockTree): List<DocumentEdit> =
         compiler.compile(edit, tree)
+
+    override fun compile(edit: BlockEdit, tree: BlockTree, source: CharSequence): List<DocumentEdit> =
+        compiler.compile(edit, tree, source)
 }

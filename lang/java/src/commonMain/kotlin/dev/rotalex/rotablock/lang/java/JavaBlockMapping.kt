@@ -1,0 +1,122 @@
+package dev.rotalex.rotablock.lang.java
+
+import dev.rotalex.rotablock.core.block.BlockMapping
+import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockPart
+import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.core.block.KindNotation
+import dev.rotalex.rotablock.core.block.LayoutPolicy
+import dev.rotalex.rotablock.core.block.ProjectionContext
+import dev.rotalex.rotablock.core.block.SlotCategory
+import dev.rotalex.rotablock.core.language.DomNode
+import dev.rotalex.rotablock.core.language.LanguageId
+import dev.rotalex.rotablock.core.language.NodeKind
+import dev.rotalex.rotablock.core.language.TextRange
+
+/**
+ * The Java decomposition: a compilation unit, a class body and a block body become one multiple
+ * slot of declarations or statements between chrome braces, statements and key expressions decompose
+ * through the generic carve, and everything else collapses to one editable field through the engine.
+ *
+ * The dialect reading lives next to the decomposition, as §8.8 requires: which category a kind
+ * satisfies, which role a leaf token carries, and which value kind a position expects are all
+ * decided here, per kind, never in the engine.
+ */
+class JavaBlockMapping : BlockMapping {
+    override val languages: Set<LanguageId> = setOf(TreeSitterJava.id)
+
+    override val handles: Set<NodeKind> = JavaKinds.handled
+
+    override val categories: Map<NodeKind, SlotCategory> = JavaKinds.handled.associateWith { kind ->
+        when (kind) {
+            NodeKind.ROOT, JavaKinds.PROGRAM -> SlotCategory.DECLARATION
+            in JavaKinds.declarations -> SlotCategory.DECLARATION
+            in JavaKinds.containers -> SlotCategory.STATEMENT
+            in JavaKinds.statements -> SlotCategory.STATEMENT
+            in JavaKinds.expressions -> SlotCategory.EXPRESSION
+            else -> SlotCategory.EXPRESSION
+        }
+    }
+
+    override val layout: LayoutPolicy = JavaLayoutPolicy
+
+    override fun wrapTemplates(block: BlockNode): List<BlockTemplate> = when (block.kind) {
+        in JavaKinds.statements, in JavaKinds.declarations -> listOf(WRAP_IN_BLOCK)
+        else -> emptyList()
+    }
+
+    override fun notation(kind: NodeKind): KindNotation? = when (kind) {
+        JavaKinds.CLASS_BODY, JavaKinds.INTERFACE_BODY, JavaKinds.ENUM_BODY -> KindNotation("member")
+        JavaKinds.BLOCK, JavaKinds.CONSTRUCTOR_BODY -> KindNotation("statement")
+        JavaKinds.ARRAY_INITIALIZER -> KindNotation("element")
+        JavaKinds.METHOD_DECLARATION, JavaKinds.CONSTRUCTOR_DECLARATION -> KindNotation("statement")
+        else -> null
+    }
+
+    override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
+        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
+        JavaKinds.PROGRAM -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
+        JavaKinds.CLASS_BODY, JavaKinds.INTERFACE_BODY, JavaKinds.ENUM_BODY -> {
+            container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
+        }
+        JavaKinds.BLOCK, JavaKinds.CONSTRUCTOR_BODY -> {
+            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
+        }
+        JavaKinds.ARRAY_INITIALIZER -> container(node, context, SlotCategory.EXPRESSION, listOf(ELEMENT_TEMPLATE))
+        else -> context.block(node.kind, node.range, context.carve(node), anchor = node)
+    }
+
+
+    private fun container(
+        node: DomNode,
+        context: ProjectionContext,
+        category: SlotCategory,
+        templates: List<BlockTemplate>,
+    ): BlockNode {
+        val children = node.children
+        val start = node.range.start
+        val end = node.range.end
+        if (children.isEmpty()) {
+            val parts = listOf(
+                BlockPart.Field(context.field("open", context.textOf(node), editable = false, range = node.range)),
+                BlockPart.Slot(
+                    context.slot(
+                        category = category,
+                        children = emptyList(),
+                        multiple = true,
+                        range = if (end - start >= 2) TextRange(start + 1, end - 1) else TextRange(start, start),
+                        templates = templates,
+                    ),
+                ),
+            )
+            return context.block(node.kind, node.range, parts, anchor = node)
+        }
+        val first = children.first()
+        val last = children.last()
+        val parts = listOf(
+            BlockPart.Field(context.field("open", slice(context, start, first.range.start), editable = false)),
+            BlockPart.Slot(
+                context.slot(
+                    category = category,
+                    children = children.mapNotNull(context::child),
+                    multiple = true,
+                    range = TextRange(first.range.start, last.range.end),
+                    templates = templates,
+                ),
+            ),
+            BlockPart.Field(context.field("close", slice(context, last.range.end, end), editable = false)),
+        )
+        return context.block(node.kind, node.range, parts, anchor = node)
+    }
+
+    private fun slice(context: ProjectionContext, start: Int, end: Int): String =
+        context.source.subSequence(start, end).toString()
+}
+
+private val MEMBER_TEMPLATE = BlockTemplate("member", JavaKinds.CLASS_DECLARATION, "class Member {\n\n}\n", "")
+
+private val STATEMENT_TEMPLATE = BlockTemplate("statement", JavaKinds.EXPRESSION_STATEMENT, ";\n", "")
+
+private val ELEMENT_TEMPLATE = BlockTemplate("element", JavaKinds.CLASS_LITERAL, "null", "")
+
+private val WRAP_IN_BLOCK = BlockTemplate("wrap-in-block", JavaKinds.BLOCK, "{ ", " }")

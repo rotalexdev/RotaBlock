@@ -77,6 +77,9 @@ interface LayoutPolicy {
     /**
      * The separators that appear when [elementText] is inserted at [offset].
      *
+     * A separator is placed only where the document does not already carry one: after the inserted element
+     * when a following element exists, before it when it is appended to the end, and never in an empty slot.
+     *
      * @param offset the offset the element is inserted at.
      * @param elementText the text of the element being inserted.
      * @param context the source and the neighbouring elements, when they exist.

@@ -1,10 +1,19 @@
 package dev.rotalex.rotablock.ui.block
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +39,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -44,7 +56,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +78,12 @@ import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.ui.block.ClipboardAction
+import dev.rotalex.rotablock.ui.block.ClipboardIntent
+import dev.rotalex.rotablock.ui.block.ContextIntent
+import dev.rotalex.rotablock.ui.block.LiftIntent
+import dev.rotalex.rotablock.ui.block.liftIntent
 import dev.rotalex.rotablock.ui.block.DeleteIntent
 import dev.rotalex.rotablock.ui.block.EnterIntent
 import kotlin.math.roundToInt
@@ -110,6 +132,23 @@ fun BlockCanvas(
     onInsertInto: (BlockId, Int) -> Unit = { _, _ -> },
     onReplaceWithText: (BlockId, Int, String) -> Unit = { _, _, _ -> },
     onDelete: (BlockId) -> Unit = {},
+    onDuplicate: (BlockId) -> Unit = {},
+    onWrapOffer: (BlockId) -> List<BlockTemplate> = { emptyList() },
+    onWrap: (BlockId, BlockTemplate) -> Unit = { _, _ -> },
+    canDuplicateBlock: (BlockId) -> Boolean = { true },
+    canDeleteBlock: (BlockId) -> Boolean = { true },
+    onCopy: (BlockId) -> Unit = {},
+    onPasteAfter: (BlockId) -> Unit = {},
+    onPasteInto: (BlockId, Int) -> Unit = { _, _ -> },
+    onExtendSelection: (Boolean) -> Unit = {},
+    onDeleteRange: () -> Unit = {},
+    onPark: (BlockId) -> Unit = {},
+    onWrapRange: (BlockTemplate) -> Unit = { _ -> },
+    selectionRangeOffer: () -> Pair<BlockId, Int>? = { null },
+    onSearch: (String) -> List<BlockId> = { emptyList() },
+    findBarContent: @Composable androidx.compose.foundation.layout.BoxScope.(FindBarState) -> Unit = {},
+    onCut: (BlockId) -> Unit = {},
+    canPasteAfterBlock: (BlockId) -> Boolean = { false },
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
     onSplit: (Int) -> Unit = {},
@@ -119,8 +158,11 @@ fun BlockCanvas(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    var zoom by remember { mutableStateOf(CanvasZoom.DEFAULT) }
     val typography = MaterialTheme.typography.bodyMedium
-    val metrics = remember(density) { BlockMetrics(grid = with(density) { 4.dp.toPx() }) }
+    val metrics = remember(density, zoom) {
+        BlockMetrics(grid = CanvasZoom.gridFor(zoom, with(density) { 4.dp.toPx() }))
+    }
     val textStyle = remember(metrics, typography, density) {
         typography.copy(
             fontFamily = FontFamily.Monospace,
@@ -137,13 +179,57 @@ fun BlockCanvas(
     val fieldFocus = focus as? BlockFocus.Field
     val fieldToken = fieldFocus?.let { focusedToken(layout, it) }
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
+    var menuBlock by remember { mutableStateOf<BlockId?>(null) }
+    var findOpen by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+    var findIndex by remember { mutableStateOf(0) }
+    var liftedBlock by remember { mutableStateOf<BlockId?>(null) }
+    var liftedTargets by remember { mutableStateOf<List<DropTarget>>(emptyList()) }
+    var liftedTarget by remember { mutableStateOf<DropTarget?>(null) }
+    var menuOffer by remember { mutableStateOf<List<BlockTemplate>>(emptyList()) }
+    var menuAnchor by remember { mutableStateOf(Offset.Zero) }
     var dragged by remember { mutableStateOf<BlockId?>(null) }
     var dragPoint by remember { mutableStateOf(Offset.Zero) }
+    var dragOrigin by remember { mutableStateOf(Offset.Zero) }
+    var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
+    var trashSize by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+    var trashOrigin by remember { mutableStateOf<Offset?>(null) }
+    var isDragging by remember { mutableStateOf(false) }
+    val draggedPlaced = dragged?.let { id -> findPlaced(layout.blocks, id) }
+    val dragOffset = if (isDragging && dragged != null) dragPoint - dragOrigin else Offset.Zero
     val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint, metrics) }
     val dropAccepted = dragged != null && dropTarget != null && acceptsDrop(tree, dropTarget, dragged!!)
+    val trashRect = trashOrigin?.let { origin ->
+        val pad = with(density) { 12.dp.toPx() }
+        androidx.compose.ui.geometry.Rect(
+            origin.x - pad,
+            origin.y - pad,
+            origin.x + trashSize.width + pad,
+            origin.y + trashSize.height + pad,
+        )
+    }
+    val overTrash = isDragging && dragged != null && trashRect?.contains(dragPoint + canvasOrigin) == true
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
     var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
+    val verticalScroll = rememberScrollState()
+    val horizontalScroll = rememberScrollState()
+    LaunchedEffect(layout, focus?.id) {
+        val placed = focus?.id?.let { id -> findPlaced(layout.blocks, id) } ?: return@LaunchedEffect
+        val padding = with(density) { 16.dp.toPx() }
+        ensureVisible(
+            verticalScroll,
+            placed.rect.top + padding,
+            placed.rect.bottom + padding,
+            layout.height + padding * 2,
+        )
+        ensureVisible(
+            horizontalScroll,
+            placed.rect.left + padding,
+            placed.rect.right + padding,
+            layout.width + padding * 2,
+        )
+    }
     var pendingCommit by remember(fieldFocus) { mutableStateOf(false) }
     val original = remember(fieldFocus) { fieldToken?.text.orEmpty() }
     var fieldWasOpen by remember { mutableStateOf(false) }
@@ -181,8 +267,9 @@ fun BlockCanvas(
             }
         }
     }
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .focusRequester(focusRequester)
             .focusable()
@@ -194,7 +281,63 @@ fun BlockCanvas(
                         onFocus(nextHole(layout, focus, forward = !event.isShiftPressed))
                         true
                     }
-                    Key.Enter -> when (val intent = enterIntent(focus)) {
+                    Key.M -> {
+                        if (event.isCtrlPressed || event.isMetaPressed) {
+                            false
+                        } else {
+                            when (val intent = liftIntent(focus)) {
+                                LiftIntent.None -> false
+                                is LiftIntent.LiftBlock -> {
+                                    if (fieldFocus != null) commit()
+                                    val targets = legalDropTargets(layout, tree, intent.block)
+                                    if (targets.isEmpty()) {
+                                        false
+                                    } else {
+                                        liftedBlock = intent.block
+                                        liftedTargets = targets
+                                        liftedTarget = stepDropTarget(targets, targetFor(tree, intent.block), forward = true)
+                                        onFocus(BlockFocus.Block(intent.block))
+                                        true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Key.F -> {
+                        if (event.isCtrlPressed || event.isMetaPressed) {
+                            menuBlock = null
+                            findOpen = true
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Enter -> when {
+                        findOpen && findQuery.isNotBlank() -> {
+                            val matches = onSearch(findQuery)
+                            if (matches.isEmpty()) {
+                                true
+                            } else {
+                                val forward = !event.isShiftPressed
+                                val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
+                                val next = stepMatch(matches, current, forward)
+                                findIndex = next?.let { matches.indexOf(it) } ?: 0
+                                if (next != null) onFocus(BlockFocus.Block(next))
+                                true
+                            }
+                        }
+                        liftedBlock != null -> {
+                            val blockId = liftedBlock!!
+                            val target = liftedTarget
+                            liftedBlock = null
+                            liftedTargets = emptyList()
+                            liftedTarget = null
+                            if (target != null && acceptsDrop(tree, target, blockId)) {
+                                onMove(moveFor(target, blockId))
+                            }
+                            true
+                        }
+                        else -> when (val intent = enterIntent(focus)) {
                         EnterIntent.None -> false
                         EnterIntent.Commit -> {
                             if (commit()) onSplit(value.selection.start)
@@ -213,12 +356,85 @@ fun BlockCanvas(
                             }
                             true
                         }
+                        }
                     }
-                    Key.DirectionDown -> arrow(ArrowDirection.Down)
-                    Key.DirectionUp -> arrow(ArrowDirection.Up)
-                    Key.DirectionLeft -> arrow(ArrowDirection.Left)
-                    Key.DirectionRight -> arrow(ArrowDirection.Right)
-                    Key.Backspace -> when (val intent = deleteIntent(focus)) {
+                    Key.F10 -> {
+                        if (event.isShiftPressed) {
+                            when (val intent = contextIntent(focus)) {
+                                ContextIntent.None -> false
+                                is ContextIntent.OpenBlock -> {
+                                    if (fieldFocus != null) commit()
+                                    menuBlock = intent.block
+                                    menuOffer = onWrapOffer(intent.block)
+                                    val placed = findPlaced(layout.blocks, intent.block)
+                                    menuAnchor = placed?.rect?.topLeft ?: Offset.Zero
+                                    true
+                                }
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Equals -> {
+                        if ((event.isCtrlPressed || event.isMetaPressed) && !event.isShiftPressed) {
+                            zoom = CanvasZoom.scaled(zoom, 1.1f)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Minus -> {
+                        if (event.isCtrlPressed || event.isMetaPressed) {
+                            zoom = CanvasZoom.scaled(zoom, 0.9f)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Zero -> {
+                        if (event.isCtrlPressed || event.isMetaPressed) {
+                            zoom = CanvasZoom.DEFAULT
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    Key.DirectionDown -> if (event.isShiftPressed && liftedBlock == null) {
+                        if (fieldFocus != null) commit()
+                        onExtendSelection(true)
+                        true
+                    } else if (liftedBlock != null) {
+                        liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = true)
+                        true
+                    } else {
+                        arrow(ArrowDirection.Down)
+                    }
+                    Key.DirectionUp -> if (event.isShiftPressed && liftedBlock == null) {
+                        if (fieldFocus != null) commit()
+                        onExtendSelection(false)
+                        true
+                    } else if (liftedBlock != null) {
+                        liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = false)
+                        true
+                    } else {
+                        arrow(ArrowDirection.Up)
+                    }
+                    Key.DirectionLeft -> if (liftedBlock != null) {
+                        liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = false)
+                        true
+                    } else {
+                        arrow(ArrowDirection.Left)
+                    }
+                    Key.DirectionRight -> if (liftedBlock != null) {
+                        liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = true)
+                        true
+                    } else {
+                        arrow(ArrowDirection.Right)
+                    }
+                    Key.Backspace, Key.Delete -> if (selectionRangeOffer() != null) {
+                        onDeleteRange()
+                        true
+                    } else when (val intent = deleteIntent(focus)) {
                         DeleteIntent.None -> when (val preceding = backspaceIntent(layout, focus, value.text)) {
                             BackspaceIntent.None -> false
                             is BackspaceIntent.DeletePreceding -> {
@@ -261,7 +477,84 @@ fun BlockCanvas(
                             }
                         }
                     }
-                    Key.Escape -> when (escapeIntent(focus, selection != null)) {
+                    Key.D -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (val intent = duplicateIntent(focus)) {
+                                DuplicateIntent.None -> false
+                                is DuplicateIntent.DuplicateBlock -> {
+                                    if (fieldFocus != null) commit()
+                                    onDuplicate(intent.block)
+                                    true
+                                }
+                            }
+                        }
+                    }
+                    Key.C -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (val intent = clipboardIntent(focus, ClipboardAction.Copy)) {
+                                ClipboardIntent.None -> false
+                                is ClipboardIntent.CopyBlock -> {
+                                    onCopy(intent.block)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                    }
+                    Key.X -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (val intent = clipboardIntent(focus, ClipboardAction.Cut)) {
+                                ClipboardIntent.None -> false
+                                is ClipboardIntent.CutBlock -> {
+                                    if (fieldFocus != null) commit()
+                                    onCut(intent.block)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                    }
+                    Key.V -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (val intent = clipboardIntent(focus, ClipboardAction.Paste)) {
+                                ClipboardIntent.None -> false
+                                is ClipboardIntent.Paste -> {
+                                    if (fieldFocus != null) commit()
+                                    val after = intent.block
+                                    val slot = intent.slot
+                                    when {
+                                        after != null && canPasteAfterBlock(after) -> {
+                                            onPasteAfter(after)
+                                            true
+                                        }
+                                        slot != null -> {
+                                            onPasteInto(slot.first, slot.second)
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                }
+                                else -> false
+                            }
+                        }
+                    }
+                    Key.Escape -> if (findOpen) {
+                        findOpen = false
+                        true
+                    } else if (liftedBlock != null) {
+                        liftedBlock = null
+                        liftedTargets = emptyList()
+                        liftedTarget = null
+                        true
+                    } else when (escapeIntent(focus, selection != null)) {
                         EscapeIntent.RevertField -> {
                             pendingCommit = false
                             emit(original)
@@ -283,8 +576,8 @@ fun BlockCanvas(
                     else -> false
                 }
             }
-            .verticalScroll(rememberScrollState())
-            .horizontalScroll(rememberScrollState())
+            .verticalScroll(verticalScroll)
+            .horizontalScroll(horizontalScroll)
             .padding(16.dp),
     ) {
         val width = with(density) { layout.width.toDp().coerceAtLeast(1.dp) }
@@ -293,51 +586,136 @@ fun BlockCanvas(
             Canvas(
                 modifier = Modifier
                     .size(width = width, height = height)
-                    .pointerInput(layout) {
-                        detectTapGestures { point ->
-                            focusRequester.requestFocus()
-                            onFocus(focusAt(layout, point))
+                    .onGloballyPositioned { coordinates ->
+                        canvasOrigin = coordinates.positionInRoot()
+                    }
+                    .pointerInput(layout, tree) {
+                        detectTapGestures(
+                            onTap = { point ->
+                                focusRequester.requestFocus()
+                                onFocus(focusAt(layout, point))
+                            },
+                            onLongPress = { point ->
+                                val target = focusAt(layout, point)
+                                val blockId = when (target) {
+                                    is BlockFocus.Block -> target.id
+                                    is BlockFocus.Field -> target.id
+                                    else -> null
+                                }
+                                if (blockId != null) {
+                                    focusRequester.requestFocus()
+                                    onFocus(BlockFocus.Block(blockId))
+                                    menuBlock = blockId
+                                    menuOffer = onWrapOffer(blockId)
+                                    menuAnchor = point
+                                }
+                            },
+                        )
+                    }
+                    .pointerInput(zoom) {
+                        detectTransformGestures { _, _, pinchZoom, _ ->
+                            if (pinchZoom != 1f) {
+                                zoom = CanvasZoom.scaled(zoom, pinchZoom)
+                            }
                         }
                     }
                     .pointerInput(layout) {
                         detectDragGestures(
                             onDragStart = { point ->
                                 dragged = focusAt(layout, point)?.id
+                                dragOrigin = point
                                 dragPoint = point
+                                isDragging = true
                             },
                             onDrag = { change, delta ->
+                                if (dragged == null) return@detectDragGestures
                                 change.consume()
                                 dragPoint += delta
                             },
                             onDragEnd = {
                                 val id = dragged
-                                val target = dropTargetAt(layout, tree, dragPoint, metrics)
-                                if (id != null && target != null && acceptsDrop(tree, target, id)) {
-                                    onMove(moveFor(target, id))
+                                val over = trashRect?.contains(dragPoint + canvasOrigin) == true
+                                isDragging = false
+                                dragged = null
+                                if (id != null && over) {
+                                    onDelete(id)
+                                } else {
+                                    val target = dropTargetAt(layout, tree, dragPoint, metrics)
+                                    if (id != null && target != null && acceptsDrop(tree, target, id)) {
+                                        onMove(moveFor(target, id))
+                                    } else if (id != null && !over) {
+                                        onPark(id)
+                                    }
                                 }
+                            },
+                            onDragCancel = {
+                                isDragging = false
                                 dragged = null
                             },
-                            onDragCancel = { dragged = null },
                         )
                     },
             ) {
                 val editing = fieldFocus
                 layout.blocks.forEach { block ->
-                    paintBlock(block, focus, editing, palette, measurer, textStyle, metrics)
+                    paintBlock(
+                        block,
+                        focus,
+                        editing,
+                        palette,
+                        measurer,
+                        textStyle,
+                        metrics,
+                        skipId = if (isDragging) dragged else null,
+                    )
+                }
+                val keyboardTarget = liftedTarget
+                if (isDragging && dragged != null && overTrash) {
+                } else if (keyboardTarget != null) {
+                    val marker = insertionRectFor(layout, tree, keyboardTarget, metrics)
+                    if (marker != null) {
+                        drawRoundRect(
+                            color = palette.focusRing,
+                            topLeft = marker.topLeft,
+                            size = marker.size,
+                            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+                        )
+                    }
+                } else if (isDragging && dragged != null && dropTarget != null && dropAccepted) {
+                    val marker = insertionRectFor(layout, tree, dropTarget!!, metrics)
+                    if (marker != null) {
+                        drawRoundRect(
+                            color = palette.focusRing,
+                            topLeft = marker.topLeft,
+                            size = marker.size,
+                            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+                        )
+                    }
+                }
+                if (isDragging && draggedPlaced != null) {
+                    translate(left = dragOffset.x, top = dragOffset.y) {
+                        paintDragged(draggedPlaced!!, palette, measurer, textStyle, metrics)
+                    }
                 }
                 val selected = selection?.let { blocksInSelection(layout, it).toSet() }.orEmpty()
                 if (selected.isNotEmpty()) {
                     layout.blocks.forEach { block -> tintSelection(block, selected, palette, metrics) }
                 }
-                if (dropTarget != null) {
-                    val tint = if (dropAccepted) palette.focusGhost else palette.error.copy(alpha = 0.25f)
-                    layout.blocks.forEach { block -> tintDrop(block, dropTarget.ownerId, tint, metrics) }
-                }
                 layout.ghost?.let { ghost ->
                     paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
                 }
             }
-            SemanticOverlay(layout = layout, onFocus = onFocus)
+            SemanticOverlay(
+                layout = layout,
+                onFocus = onFocus,
+                onContextMenu = { id ->
+                    onFocus(BlockFocus.Block(id))
+                    menuBlock = id
+                    menuOffer = onWrapOffer(id)
+                    val placed = findPlaced(layout.blocks, id)
+                    menuAnchor = placed?.rect?.topLeft ?: Offset.Zero
+                    true
+                },
+            )
             if (slotFocus != null && slotGhost != null) {
                 SlotInput(
                     ghost = slotGhost,
@@ -373,18 +751,176 @@ fun BlockCanvas(
             }
         }
     }
+    if (findOpen) {
+        val matches = onSearch(findQuery)
+        findBarContent(
+            FindBarState(
+                query = findQuery,
+                onQuery = { next ->
+                    findQuery = next
+                    findIndex = 0
+                },
+                matchCount = matches.size,
+                matchIndex = if (matches.isEmpty()) 0 else findIndex + 1,
+                onNext = {
+                    if (matches.isNotEmpty()) {
+                        val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
+                        val next = stepMatch(matches, current, forward = true)
+                        findIndex = next?.let { matches.indexOf(it) } ?: 0
+                        if (next != null) onFocus(BlockFocus.Block(next))
+                    }
+                },
+                onPrevious = {
+                    if (matches.isNotEmpty()) {
+                        val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
+                        val next = stepMatch(matches, current, forward = false)
+                        findIndex = next?.let { matches.indexOf(it) } ?: 0
+                        if (next != null) onFocus(BlockFocus.Block(next))
+                    }
+                },
+                onClose = { findOpen = false },
+            ),
+        )
+    }
+    val menuFor = menuBlock
+    if (menuFor != null) {
+        BlockContextMenu(
+            anchor = menuAnchor,
+            wrapTemplates = menuOffer,
+            canDuplicate = canDuplicateBlock(menuFor),
+            canDelete = canDeleteBlock(menuFor),
+            canCopy = true,
+            canCut = canDeleteBlock(menuFor),
+            canPaste = canPasteAfterBlock(menuFor),
+            rangeWrapTemplates = if (selectionRangeOffer() != null) onWrapOffer(menuFor) else emptyList(),
+            canDeleteRange = selectionRangeOffer() != null,
+            onDismiss = { menuBlock = null },
+            onDuplicate = {
+                menuBlock = null
+                onDuplicate(menuFor)
+            },
+            onDelete = {
+                menuBlock = null
+                onDelete(menuFor)
+            },
+            onWrap = { template ->
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onWrap(menuFor, template)
+            },
+            onCopy = {
+                menuBlock = null
+                onCopy(menuFor)
+            },
+            onCut = {
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onCut(menuFor)
+            },
+            onPaste = {
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onPasteAfter(menuFor)
+            },
+            onDeleteRange = {
+                menuBlock = null
+                onDeleteRange()
+            },
+            onWrapRange = { template ->
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onWrapRange(template)
+            },
+        )
+    }
+    if (isDragging && dragged != null) {
+        TrashZone(
+            highlighted = overTrash,
+            onMeasured = { origin, size ->
+                trashOrigin = origin
+                trashSize = size
+            },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+        )
+    }
+    }
 }
 
-private fun DrawScope.tintDrop(
-    block: PlacedBlock,
-    owner: BlockId,
-    tint: Color,
-    metrics: BlockMetrics,
+
+@Composable
+private fun BlockContextMenu(
+    anchor: Offset,
+    wrapTemplates: List<BlockTemplate>,
+    canDuplicate: Boolean,
+    canDelete: Boolean,
+    canCopy: Boolean,
+    canCut: Boolean,
+    canPaste: Boolean,
+    rangeWrapTemplates: List<BlockTemplate>,
+    canDeleteRange: Boolean,
+    onDismiss: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit,
+    onWrap: (BlockTemplate) -> Unit,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onPaste: () -> Unit,
+    onDeleteRange: () -> Unit,
+    onWrapRange: (BlockTemplate) -> Unit,
 ) {
-    if (block.block.id == owner) {
-        drawPath(silhouetteOf(block, metrics), tint)
-    } else {
-        block.children.forEach { child -> tintDrop(child, owner, tint, metrics) }
+    Popup(
+        alignment = Alignment.TopStart,
+        offset = IntOffset(
+            x = anchor.x.roundToInt(),
+            y = anchor.y.roundToInt(),
+        ),
+        properties = PopupProperties(focusable = true),
+        onDismissRequest = onDismiss,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            shadowElevation = 8.dp,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.width(208.dp).padding(vertical = 6.dp)) {
+                if (canCopy) {
+                    DropdownMenuItem(text = { Text("Copy") }, onClick = onCopy)
+                }
+                if (canCut) {
+                    DropdownMenuItem(text = { Text("Cut") }, onClick = onCut)
+                }
+                if (canPaste) {
+                    DropdownMenuItem(text = { Text("Paste") }, onClick = onPaste)
+                }
+                if (canDeleteRange) {
+                    DropdownMenuItem(text = { Text("Delete range") }, onClick = onDeleteRange)
+                }
+                for (template in rangeWrapTemplates) {
+                    DropdownMenuItem(
+                        text = { Text("Wrap range in ${template.kind.id.substringAfterLast('.')}") },
+                        onClick = { onWrapRange(template) },
+                    )
+                }
+                if (canDuplicate) {
+                    DropdownMenuItem(
+                        text = { Text("Duplicate") },
+                        onClick = onDuplicate,
+                    )
+                }
+                for (template in wrapTemplates) {
+                    DropdownMenuItem(
+                        text = { Text("Wrap in ${template.kind.id.substringAfterLast('.')}") },
+                        onClick = { onWrap(template) },
+                    )
+                }
+                if (canDelete) {
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        onClick = onDelete,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -409,7 +945,9 @@ private fun DrawScope.paintBlock(
     measurer: TextMeasurer,
     textStyle: TextStyle,
     metrics: BlockMetrics,
+    skipId: BlockId? = null,
 ) {
+    if (skipId != null && block.block.id == skipId) return
     val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
     if (focus == BlockFocus.Block(block.block.id)) {
@@ -428,7 +966,9 @@ private fun DrawScope.paintBlock(
         val focused = focus == BlockFocus.Slot(ghost.blockId, ghost.slotIndex)
         paintGhost(ghost, focused, palette, measurer, textStyle, metrics)
     }
-    block.children.forEach { child -> paintBlock(child, focus, editing, palette, measurer, textStyle, metrics) }
+    block.children.forEach { child ->
+        paintBlock(child, focus, editing, palette, measurer, textStyle, metrics, skipId = skipId)
+    }
 }
 
 private fun focusedField(focus: BlockFocus?, token: PlacedToken): Boolean =
@@ -577,7 +1117,7 @@ private fun DrawScope.paintGhost(
 }
 
 @Composable
-private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit) {
+private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit, onContextMenu: ((BlockId) -> Boolean)? = null) {
     val density = LocalDensity.current
     val nodes = remember(layout) { semanticNodes(layout) }
     nodes.forEach { node ->
@@ -592,9 +1132,9 @@ private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit)
                 )
                 .semantics {
                     contentDescription = node.label
-                    onClick(label = "focus") {
+                    onClick(label = "block actions") {
                         onFocus(node.focus)
-                        true
+                        onContextMenu?.invoke(node.focus.id) ?: true
                     }
                 },
         )
@@ -662,3 +1202,97 @@ private fun SlotInput(
     )
     LaunchedEffect(ghost) { requester.requestFocus() }
 }
+
+private fun findPlaced(blocks: List<PlacedBlock>, id: BlockId): PlacedBlock? {
+    for (block in blocks) {
+        if (block.block.id == id) return block
+        findPlaced(block.children, id)?.let { found -> return found }
+    }
+    return null
+}
+
+private suspend fun ensureVisible(state: ScrollState, start: Float, end: Float, contentLength: Float) {
+    if (state.maxValue <= 0) return
+    val viewport = contentLength - state.maxValue
+    if (viewport <= 0f) return
+    val target = when {
+        start < state.value -> start
+        end > state.value + viewport -> end - viewport
+        else -> return
+    }
+    state.scrollTo(target.toInt().coerceIn(0, state.maxValue))
+}
+
+private fun DrawScope.paintDragged(
+    block: PlacedBlock,
+    palette: BlockPalette,
+    measurer: TextMeasurer,
+    textStyle: TextStyle,
+    metrics: BlockMetrics,
+) {
+    val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
+    val silhouette = silhouetteOf(block, metrics)
+    drawPath(silhouette, fill.copy(alpha = 0.85f))
+    drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid * 1.5f))
+    val pointedChip = !block.boolean
+    block.tokens.forEach { token ->
+        paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyle, metrics)
+    }
+    block.closingTokens.forEach { token ->
+        paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyle, metrics)
+    }
+    block.children.forEach { child -> paintDragged(child, palette, measurer, textStyle, metrics) }
+}
+
+@Composable
+private fun TrashZone(
+    highlighted: Boolean,
+    onMeasured: (Offset, androidx.compose.ui.geometry.Size) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val background = if (highlighted) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+    }
+    val ink = if (highlighted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(background)
+            .border(1.dp, ink.copy(alpha = 0.4f), CircleShape)
+            .size(56.dp)
+            .onGloballyPositioned { coordinates ->
+                onMeasured(
+                    coordinates.positionInRoot(),
+                    androidx.compose.ui.geometry.Size(
+                        coordinates.size.width.toFloat(),
+                        coordinates.size.height.toFloat(),
+                    ),
+                )
+            },
+    ) {
+        Canvas(Modifier.size(24.dp)) {
+            val u = size.minDimension / 24f
+            val stroke = Stroke(width = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, Offset(4f * u, 7f * u), Offset(20f * u, 7f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, Offset(9f * u, 7f * u), Offset(10f * u, 20f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, Offset(15f * u, 7f * u), Offset(14f * u, 20f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, Offset(8f * u, 4f * u), Offset(16f * u, 4f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+/**
+ * What the host's find bar shows: the current query, how many blocks it matches, and the actions.
+ */
+class FindBarState(
+    val query: String,
+    val onQuery: (String) -> Unit,
+    val matchCount: Int,
+    val matchIndex: Int,
+    val onNext: () -> Unit,
+    val onPrevious: () -> Unit,
+    val onClose: () -> Unit,
+)

@@ -1,11 +1,21 @@
 package dev.rotalex.rotablock.ui.block
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
 import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class BlockPreviewCaptureTest {
@@ -32,4 +42,51 @@ class BlockPreviewCaptureTest {
             onRoot().captureRoboImage()
         }
     }
+
+    @Test
+    fun blockOutline() {
+        runDesktopComposeUiTest(width = 244, height = 300) {
+            setContent {
+                MaterialTheme(colorScheme = appScheme) {
+                    Surface(color = Color(0xFFEEF4F4)) {
+                        BlockOutline(
+                            rows = outlineRows(previewTree.root),
+                            selected = BlockId("pair"),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+            onRoot().captureRoboImage()
+        }
+    }
+
+    @Test
+    fun outlineRowClickReportsTheBlock() {
+        var picked: BlockId? = null
+        runDesktopComposeUiTest(width = 244, height = 300) {
+            setContent {
+                MaterialTheme(colorScheme = appScheme) {
+                    BlockOutline(
+                        rows = outlineRows(previewTree.root),
+                        onSelect = { picked = it },
+                    )
+                }
+            }
+            onNodeWithText("\"path\"").performClick()
+        }
+        assertEquals(BlockId("pair"), picked)
+    }
 }
+
+private val appScheme = lightColorScheme(
+    primary = Color(0xFF006A70),
+    secondary = Color(0xFF4A6365),
+    secondaryContainer = Color(0xFFCCE8EA),
+    tertiary = Color(0xFF4F6079),
+    error = Color(0xFFBA1A1A),
+    onSurface = Color(0xFF161D1E),
+    onSurfaceVariant = Color(0xFF46504F),
+    outline = Color(0xFF6F7978),
+    outlineVariant = Color(0xFFD2DEDE),
+)

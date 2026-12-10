@@ -91,6 +91,7 @@ class EditCompilerTest : EditCompilerConformance() {
             BlockEdit.Move(BlockRef(BlockId("one")), SlotRef(BlockRef(BlockId("array")), 0, 2)),
             BlockEdit.InsertTemplate(SlotRef(BlockRef(BlockId("array")), 0, 2), BlockTemplate("nine", element, "9", "")),
             BlockEdit.ReplaceWithText(SlotRef(BlockRef(BlockId("array")), 0, 2), "9"),
+            BlockEdit.Duplicate(BlockRef(BlockId("one"))),
         ),
     )
 
@@ -163,11 +164,43 @@ class EditCompilerTest : EditCompilerConformance() {
     }
 
     @Test
+    fun aSiblingInsertedBetweenTwoElementsIsSeparatedAfterIt() {
+        assertEquals(
+            listOf(DocumentEdit(4, 0, "9, ")),
+            compiler.compile(
+                BlockEdit.InsertTemplate(SlotRef(BlockRef(BlockId("array")), 0, 1), BlockTemplate("nine", element, "9", "")),
+                tree,
+            ),
+        )
+    }
+
+    @Test
     fun aTextReplacementInsideASlotAddressesTheChildItReplaces() {
         assertEquals(
             listOf(DocumentEdit(4, 1, "9")),
             compiler.compile(BlockEdit.ReplaceWithText(SlotRef(BlockRef(BlockId("array")), 0, 1), "9"), tree),
         )
+    }
+
+    @Test
+    fun duplicatingTheFirstElementInsertsItsCopyBeforeTheExistingSeparator() {
+        assertEquals(
+            listOf(DocumentEdit(4, 0, "1, ")),
+            compiler.compile(BlockEdit.Duplicate(BlockRef(BlockId("one"))), tree),
+        )
+    }
+
+    @Test
+    fun duplicatingTheLastElementAppendsItsCopyAfterASeparator() {
+        assertEquals(
+            listOf(DocumentEdit(5, 0, ", 2")),
+            compiler.compile(BlockEdit.Duplicate(BlockRef(BlockId("two"))), tree),
+        )
+    }
+
+    @Test
+    fun duplicatingAnUnknownBlockYieldsNoEdit() {
+        assertTrue(compiler.compile(BlockEdit.Duplicate(BlockRef(BlockId("missing"))), tree).isEmpty())
     }
 
     @Test
@@ -177,6 +210,48 @@ class EditCompilerTest : EditCompilerConformance() {
             compiler.compile(
                 BlockEdit.Wrap(BlockRef(BlockId("two")), BlockTemplate("group", NodeKind("group"), "(", ")")),
                 tree,
+            ),
+        )
+    }
+
+    @Test
+    fun deletingARangeTakesItsSpanAndItsSeparator() {
+        assertEquals(
+            listOf(DocumentEdit(1, 4, "")),
+            compiler.compile(BlockEdit.DeleteRange(BlockRef(BlockId("one")), 2), tree),
+        )
+    }
+
+    @Test
+    fun wrappingARangeReplacesItsSpan() {
+        assertEquals(
+            listOf(DocumentEdit(1, 4, "(1, 2)")),
+            compiler.compile(
+                BlockEdit.WrapRange(BlockRef(BlockId("one")), 2, BlockTemplate("group", NodeKind("group"), "(", ")")),
+                tree,
+                "[1, 2]",
+            ),
+        )
+    }
+
+    @Test
+    fun movingARangeBeforeItselfYieldsNoEdit() {
+        assertTrue(
+            compiler.compile(
+                BlockEdit.MoveRange(BlockRef(BlockId("one")), 2, SlotRef(BlockRef(BlockId("array")), 0, 0)),
+                tree,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun aRangePastTheEndIsClampedToTheSlot() {
+        assertEquals(
+            listOf(DocumentEdit(1, 4, "(1, 2)")),
+            compiler.compile(
+                BlockEdit.WrapRange(BlockRef(BlockId("one")), 9, BlockTemplate("group", NodeKind("group"), "(", ")")),
+                tree,
+                "[1, 2]",
             ),
         )
     }
@@ -288,8 +363,8 @@ class EditCompilerTest : EditCompilerConformance() {
         }
 
         override fun onInsert(offset: Int, elementText: String, context: LayoutContext): List<DocumentEdit> = when {
-            context.previous != null -> listOf(DocumentEdit(offset, 0, ", "))
             context.next != null -> listOf(DocumentEdit(offset + elementText.length, 0, ", "))
+            context.previous != null -> listOf(DocumentEdit(offset, 0, ", "))
             else -> emptyList()
         }
 
