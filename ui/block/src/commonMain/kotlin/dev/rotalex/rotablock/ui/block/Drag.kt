@@ -97,7 +97,10 @@ private fun nearestTarget(layout: BlockLayout, tree: BlockTree, point: Offset, m
         placed.children.forEach(::visit)
     }
     layout.blocks.forEach(::visit)
-    tree.root.slots.forEachIndexed { slotIndex, slot ->
+    val insideTopLevelLane = layout.blocks.any { block ->
+        point.x >= block.rect.left && point.x <= block.rect.right
+    }
+    if (!insideTopLevelLane) tree.root.slots.forEachIndexed { slotIndex, slot ->
         if (slot.multiple && layout.blocks.isNotEmpty()) {
             layout.blocks.forEachIndexed { index, child ->
                 consider(DropTarget(tree.root.id, slotIndex, index), Offset(child.rect.left, child.rect.center.y))
@@ -237,7 +240,7 @@ private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics
     val mouthTop = block.rect.top + block.openHeight
     val mouthBottom = block.rect.bottom - block.closeHeight
     if (point.y < mouthTop) return null
-    if (point.y > mouthBottom && point.x >= block.rect.left + metrics.mouthIndent) {
+    if (point.y > mouthBottom) {
         val slotIndex = block.block.slots.indexOfLast { slot -> slot.multiple }
         if (slotIndex < 0) return null
         return DropTarget(block.block.id, slotIndex, block.block.slots[slotIndex].children.size)
@@ -264,14 +267,7 @@ private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics
             .firstOrNull { it.multiple && it.children.isNotEmpty() }
         val isLastCandidate = nextSlot == null
         if (local < count || isLastCandidate) {
-            // A point exactly on a child's center belongs to that child's half-rule, not to
-            // the mouth count: at a center the count says "before" while positionAt says
-            // "its own place", and only one of them can win. The half-rule is the contract
-            // the existing tests pin, so a center defers to it.
-            val onCenter = local < count && children.getOrNull(cursor + local)?.rect?.center?.y == point.y
-            if (!onCenter) {
-                return DropTarget(block.block.id, slotIndex, local.coerceIn(0, count))
-            }
+            return DropTarget(block.block.id, slotIndex, local.coerceIn(0, count))
         }
         cursor += count
     }
