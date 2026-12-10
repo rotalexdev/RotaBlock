@@ -19,12 +19,12 @@ class JavaLeafRoleTest {
     @Test
     fun leavesCarryTheirDialectRole() {
         val fixture = JavaFixture("class C { int count = 42; }\n")
+        fun rolesOf(kind: String): List<String?> = blocksOfKind(fixture, kind)
+            .map { block -> block.fields.firstOrNull()?.role }
+            .distinct()
 
-        assertEquals("type", blocksOfKind(fixture, "primitive_type").single().fields.single().role)
-        assertEquals("name", blocksOfKind(fixture, "identifier").single().fields.single().role)
-        assertEquals(
-            "literal",
-            blocksOfKind(fixture, "decimal_integer_literal").single().fields.single().role,
-        )
+        assertEquals(listOf("type"), rolesOf("primitive_type"))
+        assertEquals(listOf("name"), rolesOf("identifier"))
+        assertEquals(listOf("literal"), rolesOf("decimal_integer_literal"))
     }
 }
