@@ -267,7 +267,7 @@ palette half:
 | Clipboard for blocks | Copy, cut and paste (Blockly shortcuts and menu) | Clipboard inside the document's store (§9.4) | `M-12` |
 | Find a block | Search (Blockly, JSON/YAML block editors) | `Ctrl+F` over block labels with next/previous navigation (§9.4) | `M-16` |
 | Navigate from an outline | Node explorer, go-to-definition (MPS) | Activating a row focuses its block (§9.11) | Covered by §9.11 |
-| Zoom the canvas | Zoom controls (Blockly) | Density only | `Q-7` |
+| Zoom the canvas | Zoom controls (Blockly) | Pinch and `Ctrl`+`+`/`-` re-measure the layout grid (§9.10) | Covered by §9.10 |
 | Recover a deleted block | Trashcan flyout (Blockly) | Undo (§7.5) | No action: undo is the recovery model |
 
 A third reference, studied in the same pass, is CodeAssist (`lang/block-api`, `lang/block-impl`): a
@@ -1192,6 +1192,11 @@ only when the block is deletable (§7.6). Picking an item is one undoable intera
 - A field that is not editable is chrome: it reads as its role name and focuses its block, never itself.
 - Keyboard-only operation is complete: every action in §9.4 has a key, and no action requires a gesture.
 
+The canvas zooms by re-measuring: pinch, `Ctrl`+`+`/`-` and `Ctrl`+`0` change the grid the layout
+is measured with, clamped to the range where block text stays readable. Because hit testing, drag
+offsets, text inputs and drop markers all read that same layout, zoom needs no separate transform
+state. Panning stays with the existing two-axis scroll.
+
 ### 9.10 Spacing decisions
 
 The lattice of `docs/block-visual-language.md` governs the surface. Two measurements of it were tightened
@@ -1539,7 +1544,8 @@ text behaviour is unverified.
 | `M-12` | Block clipboard | Copy holds a block's text and category in the store's clipboard; cut copies and deletes as one undoable interaction; paste inserts after the focus (or at the slot's end) only when the slot accepts the category and the pasted text reprojects without a new error, as one undoable interaction (§7.5) | Not started |
 | `M-13` | Keyboard move mode | `M` lifts the focused block; arrows step between the slot positions the block's category accepts (§9.8), showing the same insertion marker a pointer drag shows; `Enter` drops as one `Move`, `Escape` cancels without editing (§7.5) | Not started |
 | `M-14` | Sibling ranges | `MoveRange` / `DeleteRange` / `WrapRange` over consecutive siblings of one multiple slot, compiled through the language's layout policy (§6.5, §6.7); a range into itself or onto its own place compiles to nothing | Engine variants, sibling selection by `Shift+` arrows, and range actions from the block menu and `Delete` landed |
-| `M-16` | Block find | `Ctrl+F` searches block labels case-insensitively; matches are counted, `Enter`/`Shift+Enter` walk them wrapping around, and focusing a match scrolls it into view; an empty query matches nothing | Not started |
+| `M-16` | Block find | `Ctrl+F` searches block labels case-insensitively; matches are counted, `Enter`/`Shift+Enter` walk them wrapping around, and focusing a match scrolls it into view; an empty query matches nothing | Landed with the find bar in the host |
+| `M-17` | Canvas zoom | Pinch and `Ctrl`+`+`/`-`/`0` re-measure the layout grid within readable limits (§9.10); tap, drag, inputs and markers read the same layout | Not started |
 | `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Java and Kotlin both landed by data only, with container slots and carve decomposition |
 
 ---
@@ -1613,7 +1619,7 @@ text behaviour is unverified.
 | `Q-4` | Does the framework own formatting, or delegate to an external formatter? | `M-5` | Delegate: formatting is a separate intent, never automatic |
 | `Q-5` | How is a document's language detected when the host supports several? | `M-6` | Decided in the host: file name extension (`json`, `yaml`, `yml`), defaulting to JSON; never inside the engine |
 | `Q-6` | Should inline rename of a slot's kind be supported, with reparse? | `M-5` | Yes as `ReplaceWithText` plus reconciliation, but after `M-4` |
-| `Q-7` | Should the canvas zoom, as Blockly's workspace does? | `M-5` | Leaning no: density already scales every measurement (§6.7), and pinch would fight the scroll gestures; revisit only if deep documents prove unreadable at the layout policy's smallest sizes |
+| `Q-7` | Should the canvas zoom, as Blockly's workspace does? | `M-5` | Yes, by re-measuring the layout grid (not a graphics scale): pinch and `Ctrl`+`+`/`-`/`0`, clamped to readable sizes (§9.10, `M-17`) |
 
 ---
 
