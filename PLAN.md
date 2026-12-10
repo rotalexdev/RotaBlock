@@ -263,7 +263,7 @@ palette half:
 | Capability | Bar set by | RotaBlock today | Direction |
 | --- | --- | --- | --- |
 | Create from palette | Drag with insertion marker (Blockly, Scratch) | Tap a template in the tray or sheet (§9.11) | `M-10` |
-| Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Duplicate from the keyboard (§9.4); surround-with awaits mapping templates | `M-11` |
+| Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Block menu by long-press or `Shift+F10` (§9.4): duplicate, wrap, delete | `M-11` |
 | Navigate from an outline | Node explorer, go-to-definition (MPS) | Activating a row focuses its block (§9.11) | Covered by §9.11 |
 | Zoom the canvas | Zoom controls (Blockly) | Density only | `Q-7` |
 | Recover a deleted block | Trashcan flyout (Blockly) | Undo (§7.5) | No action: undo is the recovery model |
@@ -968,6 +968,7 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | `Ctrl+Z` / `Ctrl+Shift+Z` | The field's own undo, never the document's | Undo or redo the last interaction | Undo or redo the last interaction |
 | `Ctrl+A` | The field's own select all | Select the whole document | Select the whole document |
 | `Ctrl+D` | Commit, then duplicate the block the field belongs to after itself | Duplicate the block after itself | Nothing |
+| `Shift+F10` or long-press | Open the block menu for the block the field belongs to | Open the block menu | Nothing |
 
 The table is normative: the same key has the same meaning in every language, and a language cannot
 override it (that is a variation the plan refuses on purpose, `§4.1`).
@@ -1057,6 +1058,12 @@ would land, so a drag never loses its target while it crosses empty canvas. A dr
 marker shown, when the slot is singular, when the categories differ (`I-9`), when the block would land
 where it already is, or when the target sits inside the dragged block. The mouth is derived from the placed
 block, so the surface adds no geometry the layout did not already compute.
+
+The block menu opens from a long-press on the canvas, from `Shift+F10` at the focus, and from a screen
+reader's long-click on a block node (§9.9). Its items are exactly what the focused block can do right now:
+duplicate only when its slot holds several children and it is not the document block, wrap only with the
+templates its mapping declares and only when the wrapped text reprojects without a new error, and delete
+only when the block is deletable (§7.6). Picking an item is one undoable interaction (§7.5).
 
 ### 9.9 Accessibility
 
@@ -1411,7 +1418,7 @@ text behaviour is unverified.
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: previews render in CI as artifacts and projection timings record in CI logs; device budgets unmeasured |
 | `M-10` | Palette creation by drag | A template dragged from the tray or the sheet lands in the slot under the pointer, with the insertion marker of §9.8 shown during the drag, emitting the same insert a tap emits | Blocked on the substrate: Compose Multiplatform exposes `dragAndDropSource`/`dragAndDropTarget` on Android only, and desktop has no equivalent; a hand-rolled cross-pane gesture (state lifted to the workspace, coordinates translated between panes) was prototyped and rejected as fragile. Revisit when the desktop drag-and-drop APIs land |
-| `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Partial: duplicate by `Ctrl+D` landed; surround-with awaits templates from the mappings |
+| `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Duplicate by `Ctrl+D` and by the block menu; wrap templates come from the mapping and only parse-clean wraps are offered |
 
 ---
 

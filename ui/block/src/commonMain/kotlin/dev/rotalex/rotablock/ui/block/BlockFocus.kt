@@ -142,6 +142,26 @@ fun duplicateIntent(focus: BlockFocus?): DuplicateIntent = when (focus) {
     null, is BlockFocus.Slot -> DuplicateIntent.None
 }
 
+/**
+ * What a block menu asks for at a focus, as the interaction model defines it for every language.
+ *
+ * A block or a field names the block it belongs to; an empty slot has nothing of its own to act on, so it
+ * asks for nothing.
+ */
+sealed interface ContextIntent {
+    /** The gesture belongs to the host, or to nothing. */
+    data object None : ContextIntent
+
+    /** Open the block menu for the block named by [block]. */
+    data class OpenBlock(val block: BlockId) : ContextIntent
+}
+
+/** What a block menu does at [focus]. */
+fun contextIntent(focus: BlockFocus?): ContextIntent = when (focus) {
+    is BlockFocus.Block, is BlockFocus.Field -> ContextIntent.OpenBlock(focus.id)
+    null, is BlockFocus.Slot -> ContextIntent.None
+}
+
 /** The direction an arrow key names. */
 enum class ArrowDirection { Up, Down, Left, Right }
 
