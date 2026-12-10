@@ -1,6 +1,8 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.language.NodeKind
+import dev.rotalex.rotablock.ui.block.encodeTemplatePayload
+import dev.rotalex.rotablock.ui.block.templateTransferData
 
 @Composable
 internal fun InsertButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -146,7 +150,7 @@ private fun TemplateGrid(
             ) {
                 for (template in row) {
                     TemplateChip(
-                        text = template.insertionText,
+                        template = template,
                         onClick = { onPick(template) },
                         modifier = Modifier.weight(1f),
                     )
@@ -157,18 +161,21 @@ private fun TemplateGrid(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TemplateChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun TemplateChip(template: BlockTemplate, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = RoundedCornerShape(7.dp),
-        modifier = modifier.height(34.dp),
+        modifier = modifier
+            .dragAndDropSource { templateTransferData(encodeTemplatePayload(template)) }
+            .height(34.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
             Text(
-                text = text,
+                text = template.insertionText,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
