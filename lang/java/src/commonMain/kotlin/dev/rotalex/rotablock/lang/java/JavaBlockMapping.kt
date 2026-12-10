@@ -66,6 +66,7 @@ class JavaBlockMapping : BlockMapping {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
         JavaKinds.ARRAY_INITIALIZER -> container(node, context, SlotCategory.EXPRESSION, listOf(ELEMENT_TEMPLATE))
+        JavaKinds.IF_STATEMENT, JavaKinds.WHILE_STATEMENT -> conditional(node, context)
         in JavaKinds.literals -> context.block(
             node.kind,
             node.range,
@@ -81,6 +82,86 @@ class JavaBlockMapping : BlockMapping {
             node.kind,
             node.range,
             context.carve(node),
+            anchor = node,
+            label = headerLabel(node.kind),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun conditional(node: DomNode, context: ProjectionContext): BlockNode {
+        val first = node.children.firstOrNull()
+        val candidate = first?.takeUnless { child ->
+            child.kind == NodeKind.ERROR || child.text().startsWith("{")
+        }
+        val condition = candidate?.let { wrapper ->
+            if (wrapper.kind.id.endsWith("parenthesized_expression")) {
+                wrapper.children.firstOrNull { child -> child.kind != NodeKind.ERROR }
+            } else {
+                wrapper
+            }
+        }?.takeUnless { child -> child.text().startsWith("{") }
+        val closeParen = slice(context, node.range.start, node.range.end).indexOf(')')
+        val present = condition?.takeUnless { child ->
+            closeParen >= 0 && child.range.start >= node.range.start + closeParen
+        }
+        val conditionRange = present?.range ?: run {
+            val headEnd = when {
+                first == null -> node.range.end
+                present == null && !first.text().startsWith("{") -> first.range.end
+                else -> first.range.start
+            }
+            val head = slice(context, node.range.start, headEnd)
+            val paren = head.indexOf('(')
+            val at = if (paren >= 0) node.range.start + paren + 1 else node.range.start
+            TextRange(at, at)
+        }
+        val parts = mutableListOf<BlockPart>()
+        parts += BlockPart.Field(
+            context.field("open", slice(context, node.range.start, conditionRange.start), editable = false),
+        )
+        parts += BlockPart.Slot(
+            context.slot(
+                category = SlotCategory.EXPRESSION,
+                children = present?.let { listOfNotNull(context.child(it)) } ?: emptyList(),
+                multiple = false,
+                range = conditionRange,
+                valueKind = ValueKind.BOOLEAN,
+                expects = "condition",
+            ),
+        )
+        var cursor = conditionRange.end
+        val consumedFirst = first != null && (present != null || !first.text().startsWith("{"))
+        val rest = if (consumedFirst) node.children.drop(1) else node.children
+        rest.forEach { child ->
+            if (child.range.start > cursor) {
+                parts += BlockPart.Field(
+                    context.field(
+                        "separator",
+                        slice(context, cursor, child.range.start),
+                        editable = false,
+                        range = TextRange(cursor, child.range.start),
+                    ),
+                )
+            }
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.OPAQUE,
+                    children = listOfNotNull(context.child(child)),
+                    multiple = false,
+                    range = child.range,
+                ),
+            )
+            cursor = child.range.end
+        }
+        if (cursor < node.range.end) {
+            parts += BlockPart.Field(
+                context.field("close", slice(context, cursor, node.range.end), editable = false),
+            )
+        }
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
             anchor = node,
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
