@@ -27,6 +27,7 @@ internal object KotlinKinds {
     val WHEN_EXPRESSION: NodeKind = NodeKind("kotlin.when_expression")
     val WHEN_CONDITION: NodeKind = NodeKind("kotlin.when_condition")
     val CALL_EXPRESSION: NodeKind = NodeKind("kotlin.call_expression")
+    val ANNOTATED_LAMBDA: NodeKind = NodeKind("kotlin.annotated_lambda")
     val NAVIGATION_EXPRESSION: NodeKind = NodeKind("kotlin.navigation_expression")
     val ASSIGNMENT: NodeKind = NodeKind("kotlin.assignment")
     val ADDITIVE: NodeKind = NodeKind("kotlin.additive_expression")
