@@ -962,7 +962,7 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | --- | --- | --- | --- |
 | `Tab` / `Shift+Tab` | Commit and move to the next or previous hole | Focus the first hole | Focus the first field |
 | `Enter` | Commit, then ask `onSplit` at the caret | Insert a statement after, per `InsertTemplate` | Insert the default template |
-| `Backspace` at field start | Delete the preceding element if the field is empty | `Delete` | Nothing |
+| `Backspace` at field start, or `Delete` | Delete the preceding element if the field is empty | `Delete` | Nothing |
 | `Escape` | Revert the field to its committed text | Clear selection | Clear focus |
 | Arrow keys | Move within the field; leave it at a boundary | Move between blocks | Move between holes |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | The field's own undo, never the document's | Undo or redo the last interaction | Undo or redo the last interaction |
@@ -1039,21 +1039,24 @@ not listed again, because the ancestor covers the same text.
 
 ### 9.8 Drag and drop
 
-- A drag source is a block; the drop target is a slot position.
-- While dragging, the target slot shows whether it accepts the dragged block's category (`I-9`), and an
-  incompatible target is visibly refused rather than silently ignored.
-- A drop emits one `Move`. A drop that the layout policy cannot express as two disjoint edits is refused
-  in the UI, never approximated.
+- A drag source is a block, painted whole under the pointer for the duration of the drag, with its own
+  place left empty. The drop target is a slot position.
+- While dragging, a small insertion marker appears only at a position that accepts the dragged block's
+  category (`I-9`): acceptance is the marker, and an incompatible position shows no marker at all.
+- A drop emits one `Move`. A pointer released over the trash removes the block (`Delete`); undo (§7.5)
+  is its only recovery. A drop that the layout policy cannot express as two disjoint edits is refused in
+  the UI, never approximated.
 
-The drop target is read from the point in three ways, in this order. A point on a ghost names the empty slot
+The drop target is read from the point in four ways, in this order. A point on a ghost names the empty slot
 that ghost stands for, so the first member of an empty container is a drop away. A point inside the mouth of
-a block that opens one list slot names a position in that list, counted from the children above the point,
-so a list can be appended to and filled. Any other point names the block it falls in, and that block names
-its own position in its parent, so a drop takes the place of the block it lands on. A drop is refused, and
-tinted with the error colour rather than silently ignored, when the slot is singular, when the categories
-differ (`I-9`), when the block would land where it already is, or when the target sits inside the dragged
-block. The mouth is derived from the placed block, so the surface adds no geometry the layout did not
-already compute.
+a block names a position in that list, counted from the children above the point, so a list can be appended
+to and filled. Any other point over a block names that block's own position in its parent — its upper half
+before it, its lower half after it — so a drop takes the place of the block it lands on. A point over no
+block at all, carried across the paper, names the nearest slot position by the distance to where the drop
+would land, so a drag never loses its target while it crosses empty canvas. A drop is refused, with no
+marker shown, when the slot is singular, when the categories differ (`I-9`), when the block would land
+where it already is, or when the target sits inside the dragged block. The mouth is derived from the placed
+block, so the surface adds no geometry the layout did not already compute.
 
 ### 9.9 Accessibility
 
