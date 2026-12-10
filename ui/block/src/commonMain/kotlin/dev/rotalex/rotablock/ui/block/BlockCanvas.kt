@@ -823,11 +823,10 @@ private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit,
                 )
                 .semantics {
                     contentDescription = node.label
-                    onClick(label = "focus") {
+                    onClick(label = "block actions") {
                         onFocus(node.focus)
-                        true
+                        onContextMenu?.invoke(node.focus.id) ?: true
                     }
-                    onClickLabel = "block actions" 
                 },
         )
     }
