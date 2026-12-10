@@ -56,6 +56,8 @@ internal object JavaKinds {
     val LINE_COMMENT: NodeKind = NodeKind("java.line_comment")
     val BLOCK_COMMENT: NodeKind = NodeKind("java.block_comment")
     val VARIABLE_DECLARATOR: NodeKind = NodeKind("java.variable_declarator")
+    val IDENTIFIER: NodeKind = NodeKind("java.identifier")
+    val ARGUMENT_LIST: NodeKind = NodeKind("java.argument_list")
     val DECIMAL_INTEGER_LITERAL: NodeKind = NodeKind("java.decimal_integer_literal")
     val HEX_INTEGER_LITERAL: NodeKind = NodeKind("java.hex_integer_literal")
     val OCTAL_INTEGER_LITERAL: NodeKind = NodeKind("java.octal_integer_literal")
