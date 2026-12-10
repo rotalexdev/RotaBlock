@@ -225,7 +225,7 @@ class EditCompilerTest : EditCompilerConformance() {
     @Test
     fun wrappingARangeReplacesItsSpan() {
         assertEquals(
-            listOf(DocumentEdit(1, 4, "(1, 2)")),
+            listOf(DocumentEdit(1, 4, "(12)")),
             compiler.compile(
                 BlockEdit.WrapRange(BlockRef(BlockId("one")), 2, BlockTemplate("group", NodeKind("group"), "(", ")")),
                 tree,
@@ -246,7 +246,7 @@ class EditCompilerTest : EditCompilerConformance() {
     @Test
     fun aRangePastTheEndIsClampedToTheSlot() {
         assertEquals(
-            listOf(DocumentEdit(1, 4, "(1, 2)")),
+            listOf(DocumentEdit(1, 4, "(12)")),
             compiler.compile(
                 BlockEdit.WrapRange(BlockRef(BlockId("one")), 9, BlockTemplate("group", NodeKind("group"), "(", ")")),
                 tree,

@@ -218,11 +218,22 @@ class EditCompiler(
 
 
     private fun textOf(span: TextRange, tree: BlockTree): String {
-        val text = textOf(tree.root)
-        return text.substring(
-            (span.start - tree.root.range.start).coerceIn(0, text.length),
-            (span.end - tree.root.range.start).coerceIn(0, text.length),
-        )
+        val pieces = mutableListOf<Pair<Int, String>>()
+        fun visit(block: BlockNode) {
+            block.parts.forEach { part ->
+                when (part) {
+                    is BlockPart.Field -> {
+                        val range = part.field.range
+                        if (range != null && range.start >= span.start && range.end <= span.end) {
+                            pieces += range.start to part.field.text
+                        }
+                    }
+                    is BlockPart.Slot -> part.slot.children.forEach(::visit)
+                }
+            }
+        }
+        visit(tree.root)
+        return pieces.sortedBy { it.first }.joinToString("") { it.second }
     }
 
     private fun textOf(block: BlockNode): String = buildString {
