@@ -44,4 +44,9 @@ class EscapeIntentTest {
         assertEquals(SelectAllIntent.SelectDocument, selectAllIntent(BlockFocus.Block(BlockId("member"))))
         assertEquals(SelectAllIntent.SelectDocument, selectAllIntent(null))
     }
+
+    @Test
+    fun anEmptySlotSelectsTheDocument() {
+        assertEquals(SelectAllIntent.SelectDocument, selectAllIntent(BlockFocus.Slot(BlockId("member"), 0)))
+    }
 }
