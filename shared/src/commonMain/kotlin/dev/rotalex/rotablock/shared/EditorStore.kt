@@ -7,13 +7,11 @@ import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockRef
-import dev.rotalex.rotablock.core.block.BLOCK_MAPPING_EP
 import dev.rotalex.rotablock.core.block.BlockMapping
 import dev.rotalex.rotablock.core.block.BlockSlot
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.SlotRef
-import dev.rotalex.rotablock.core.language.ExtensionPoint
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
@@ -64,7 +62,7 @@ data class Snapshot(
  */
 class EditorStore(
     text: String,
-    private val mappings: ExtensionPoint<BlockMapping> = BLOCK_MAPPING_EP,
+    private val mapping: BlockMapping? = null,
     private val project: (text: String, version: Long, previous: BlockTree?, language: LanguageId) -> BlockTree =
         JsonWorkspace::project,
     private val apply: (edit: BlockEdit, tree: BlockTree, text: String) -> String = JsonWorkspace::apply,
@@ -248,10 +246,14 @@ class EditorStore(
      */
     fun wrapOffer(block: BlockId): List<BlockTemplate> {
         val target = snapshot.tree.block(block) ?: return emptyList()
-        val mapping = mappings.extensions().singleOrNull { snapshot.tree.language in it.languages }
-            ?: return emptyList()
+        if (positionOf(block)?.owner == snapshot.tree.root.id) return emptyList()
+        val activeMapping = mapping ?: when (snapshot.tree.language) {
+            TreeSitterYaml.id -> JsonWorkspace.yamlMapping
+            else -> JsonWorkspace.jsonMapping
+        }
+        if (snapshot.tree.language !in activeMapping.languages) return emptyList()
         val before = errorIds(snapshot.tree.root)
-        return mapping.wrapTemplates(target).filter { template ->
+        return activeMapping.wrapTemplates(target).filter { template ->
             val text = apply(BlockEdit.Wrap(BlockRef(block), template), snapshot.tree, snapshot.text)
             if (text == snapshot.text) {
                 false

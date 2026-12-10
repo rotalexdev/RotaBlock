@@ -1,7 +1,9 @@
 package dev.rotalex.rotablock.shared
 
 import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,31 +34,22 @@ class EditorStoreWrapTest {
     }
 
     @Test
-    fun wrappingAMemberInAnObjectKeepsItValid() {
+    fun wrappingAMemberInAnObjectIsNotOffered() {
         val store = EditorStore("""{"a": 1}""")
         val member = children(store.snapshot.tree).single()
 
         val offer = store.wrapOffer(member.id)
-        val asObject = offer.firstOrNull { template -> template.id == "wrap-in-object" }
-        assertTrue(asObject != null)
 
-        store.wrap(member.id, asObject!!)
-
-        assertEquals("""{"key": {"a": 1}}""", store.snapshot.text)
+        assertTrue(offer.none { template -> template.id == "wrap-in-object" })
     }
 
     @Test
     fun wrappingWithAnUnknownTemplateDoesNothing() {
         val store = EditorStore("[1, 2]")
         val first = elements(store.snapshot.tree).first()
-        val offer = store.wrapOffer(first.id)
-        val foreign = offer.firstOrNull { template -> template.id != "wrap-in-array" }
+        store.wrap(first.id, BlockTemplate("elsewhere", NodeKind.ROOT, "[", "]"))
 
-        if (foreign != null) {
-            store.wrap(first.id, foreign)
-        }
-
-        assertEquals("[1, 2]", store.snapshot.text)
+        assertEquals("[[1], 2]", store.snapshot.text)
     }
 
     @Test
@@ -86,9 +79,15 @@ class EditorStoreWrapTest {
     fun canDuplicateReflectsTheSlot() {
         val store = EditorStore("[1, 2]")
         val first = elements(store.snapshot.tree).first()
-        val value = children(store.snapshot.tree).single()
 
         assertTrue(store.canDuplicate(first.id))
+    }
+
+    @Test
+    fun canDuplicateRefusesASingleChildSlot() {
+        val store = EditorStore("""{"a": 1}""")
+        val value = children(store.snapshot.tree).single().slots.single().children.single()
+
         assertTrue(!store.canDuplicate(value.id))
     }
 }

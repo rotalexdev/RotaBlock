@@ -34,6 +34,12 @@ object JsonWorkspace {
     /** The projection service both halves of the engine share. */
     val service: BlockProjectionService = EngineProjectionService()
 
+    /** The JSON mapping the workspace ships. */
+    val jsonMapping: JsonBlockMapping = JsonBlockMapping()
+
+    /** The YAML mapping the workspace ships. */
+    val yamlMapping: YamlBlockMapping = YamlBlockMapping()
+
     /** Projects [text] at [version] into the blocks of [language], reusing [previous] where it can. */
     fun project(
         text: String,
@@ -75,7 +81,7 @@ object JsonWorkspace {
     init {
         LANGUAGE_ADAPTER_EP.register(adapter)
         LANGUAGE_ADAPTER_EP.register(yamlAdapter)
-        BLOCK_MAPPING_EP.register(JsonBlockMapping())
-        BLOCK_MAPPING_EP.register(YamlBlockMapping())
+        BLOCK_MAPPING_EP.register(jsonMapping)
+        BLOCK_MAPPING_EP.register(yamlMapping)
     }
 }
