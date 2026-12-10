@@ -80,7 +80,9 @@ class KotlinBlockMapping : BlockMapping {
     }
 
     private fun valueKindOf(node: DomNode, context: ProjectionContext): ValueKind = when (node.kind) {
-        KotlinKinds.INTEGER_LITERAL, KotlinKinds.REAL_LITERAL -> ValueKind.NUMBER
+        KotlinKinds.INTEGER_LITERAL, KotlinKinds.HEX_LITERAL, KotlinKinds.BIN_LITERAL,
+        KotlinKinds.LONG_LITERAL, KotlinKinds.UNSIGNED_LITERAL,
+        KotlinKinds.REAL_LITERAL -> ValueKind.NUMBER
         KotlinKinds.STRING_LITERAL, KotlinKinds.CHARACTER_LITERAL -> ValueKind.STRING
         KotlinKinds.BOOLEAN_LITERAL -> ValueKind.BOOLEAN
         KotlinKinds.NULL_LITERAL -> ValueKind.NULL
@@ -89,9 +91,22 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.ADDITIVE, KotlinKinds.MULTIPLICATIVE -> ValueKind.NUMBER
         KotlinKinds.PREFIX_EXPRESSION -> unaryValueKind(node, context)
         KotlinKinds.POSTFIX_EXPRESSION -> postfixValueKind(node, context)
+        KotlinKinds.AS_EXPRESSION -> castValueKind(node, context)
         KotlinKinds.PARENTHESIZED ->
             node.children.singleOrNull()?.let { child -> valueKindOf(child, context) } ?: ValueKind.UNKNOWN
         else -> ValueKind.UNKNOWN
+    }
+
+    private fun castValueKind(node: DomNode, context: ProjectionContext): ValueKind {
+        val type = node.children.getOrNull(1) ?: return ValueKind.UNKNOWN
+        val text = slice(context, type.range.start, type.range.end).trim().trimEnd('?')
+        return when {
+            text in NUMBER_TYPE_NAMES -> ValueKind.NUMBER
+            text == "Boolean" -> ValueKind.BOOLEAN
+            text in STRING_TYPE_NAMES -> ValueKind.STRING
+            text.startsWith("Array") -> ValueKind.ARRAY
+            else -> ValueKind.OBJECT
+        }
     }
 
     private fun unaryValueKind(node: DomNode, context: ProjectionContext): ValueKind {
@@ -160,3 +175,9 @@ class KotlinBlockMapping : BlockMapping {
 private val MEMBER_TEMPLATE = BlockTemplate("member", KotlinKinds.CLASS_DECLARATION, "class Member\n", "")
 
 private val STATEMENT_TEMPLATE = BlockTemplate("statement", KotlinKinds.RETURN_STATEMENT, "return\n", "")
+
+private val NUMBER_TYPE_NAMES = setOf(
+    "Byte", "Short", "Int", "Long", "Float", "Double", "UByte", "UShort", "UInt", "ULong",
+)
+
+private val STRING_TYPE_NAMES = setOf("String", "Char")

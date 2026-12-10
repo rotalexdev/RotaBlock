@@ -93,7 +93,20 @@ class JavaBlockMapping : BlockMapping {
         JavaKinds.UPDATE -> ValueKind.NUMBER
         JavaKinds.BINARY -> binaryValueKind(node, context)
         JavaKinds.UNARY -> unaryValueKind(node, context)
+        JavaKinds.CAST -> castValueKind(node, context)
         else -> ValueKind.UNKNOWN
+    }
+
+    private fun castValueKind(node: DomNode, context: ProjectionContext): ValueKind {
+        val type = node.children.firstOrNull() ?: return ValueKind.UNKNOWN
+        val text = slice(context, type.range.start, type.range.end).trim()
+        return when {
+            text in NUMBER_PRIMITIVE_TYPES -> ValueKind.NUMBER
+            text == "boolean" -> ValueKind.BOOLEAN
+            text == "char" || text == "String" || text == "Character" -> ValueKind.STRING
+            text.endsWith("[]") -> ValueKind.ARRAY
+            else -> ValueKind.OBJECT
+        }
     }
 
     private fun binaryValueKind(node: DomNode, context: ProjectionContext): ValueKind {
@@ -185,3 +198,5 @@ private val STRING_LITERAL_KINDS = setOf(JavaKinds.STRING_LITERAL, JavaKinds.CHA
 private val BOOLEAN_BINARY_OPERATORS = setOf("==", "!=", "<", ">", "<=", ">=", "&&", "||")
 
 private val NUMBER_BINARY_OPERATORS = setOf("+", "-", "*", "/", "%")
+
+private val NUMBER_PRIMITIVE_TYPES = setOf("byte", "short", "int", "long", "float", "double")
