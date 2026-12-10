@@ -124,9 +124,22 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.PREFIX_EXPRESSION -> unaryValueKind(node, context)
         KotlinKinds.POSTFIX_EXPRESSION -> postfixValueKind(node, context)
         KotlinKinds.AS_EXPRESSION -> castValueKind(node, context)
+        KotlinKinds.CALL_EXPRESSION -> trailingLambdaValueKind(node, context)
         KotlinKinds.PARENTHESIZED ->
             node.children.singleOrNull()?.let { child -> valueKindOf(child, context) } ?: ValueKind.UNKNOWN
         else -> ValueKind.UNKNOWN
+    }
+
+    private fun trailingLambdaValueKind(node: DomNode, context: ProjectionContext): ValueKind {
+        val suffix = node.children.lastOrNull() ?: return ValueKind.UNKNOWN
+        val lambda = suffix.children.lastOrNull { child -> child.kind == KotlinKinds.ANNOTATED_LAMBDA }
+            ?: return ValueKind.UNKNOWN
+        val literal = lambda.children.lastOrNull { child -> child.kind == KotlinKinds.LAMBDA_LITERAL }
+            ?: return ValueKind.UNKNOWN
+        val statements = literal.children.singleOrNull { child -> child.kind == KotlinKinds.STATEMENTS }
+            ?: return ValueKind.UNKNOWN
+        val last = statements.children.lastOrNull() ?: return ValueKind.UNKNOWN
+        return valueKindOf(last, context)
     }
 
     private fun castValueKind(node: DomNode, context: ProjectionContext): ValueKind {
