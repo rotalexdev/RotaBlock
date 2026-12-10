@@ -78,6 +78,8 @@ import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.ui.block.ClipboardAction
+import dev.rotalex.rotablock.ui.block.ClipboardIntent
 import dev.rotalex.rotablock.ui.block.ContextIntent
 import dev.rotalex.rotablock.ui.block.DeleteIntent
 import dev.rotalex.rotablock.ui.block.EnterIntent
@@ -132,6 +134,11 @@ fun BlockCanvas(
     onWrap: (BlockId, BlockTemplate) -> Unit = { _, _ -> },
     canDuplicateBlock: (BlockId) -> Boolean = { true },
     canDeleteBlock: (BlockId) -> Boolean = { true },
+    onCopy: (BlockId) -> Unit = {},
+    onPasteAfter: (BlockId) -> Unit = {},
+    onPasteInto: (BlockId, Int) -> Unit = { _, _ -> },
+    onCut: (BlockId) -> Unit = {},
+    canPasteAfterBlock: (BlockId) -> Boolean = { false },
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
     onSplit: (Int) -> Unit = {},
@@ -353,6 +360,61 @@ fun BlockCanvas(
                             }
                         }
                     }
+                    Key.C -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (val intent = clipboardIntent(focus, ClipboardAction.Copy)) {
+                                ClipboardIntent.None -> false
+                                is ClipboardIntent.CopyBlock -> {
+                                    onCopy(intent.block)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                    }
+                    Key.X -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (val intent = clipboardIntent(focus, ClipboardAction.Cut)) {
+                                ClipboardIntent.None -> false
+                                is ClipboardIntent.CutBlock -> {
+                                    if (fieldFocus != null) commit()
+                                    onCut(intent.block)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                    }
+                    Key.V -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (val intent = clipboardIntent(focus, ClipboardAction.Paste)) {
+                                ClipboardIntent.None -> false
+                                is ClipboardIntent.Paste -> {
+                                    if (fieldFocus != null) commit()
+                                    val after = intent.block
+                                    val slot = intent.slot
+                                    when {
+                                        after != null && canPasteAfterBlock(after) -> {
+                                            onPasteAfter(after)
+                                            true
+                                        }
+                                        slot != null -> {
+                                            onPasteInto(slot.first, slot.second)
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                }
+                                else -> false
+                            }
+                        }
+                    }
                     Key.Escape -> when (escapeIntent(focus, selection != null)) {
                         EscapeIntent.RevertField -> {
                             pendingCommit = false
@@ -537,6 +599,9 @@ fun BlockCanvas(
             wrapTemplates = menuOffer,
             canDuplicate = canDuplicateBlock(menuFor),
             canDelete = canDeleteBlock(menuFor),
+            canCopy = true,
+            canCut = canDeleteBlock(menuFor),
+            canPaste = canPasteAfterBlock(menuFor),
             onDismiss = { menuBlock = null },
             onDuplicate = {
                 menuBlock = null
@@ -550,6 +615,20 @@ fun BlockCanvas(
                 menuBlock = null
                 if (fieldFocus != null) commit()
                 onWrap(menuFor, template)
+            },
+            onCopy = {
+                menuBlock = null
+                onCopy(menuFor)
+            },
+            onCut = {
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onCut(menuFor)
+            },
+            onPaste = {
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onPasteAfter(menuFor)
             },
         )
     }
@@ -572,10 +651,16 @@ private fun BlockContextMenu(
     wrapTemplates: List<BlockTemplate>,
     canDuplicate: Boolean,
     canDelete: Boolean,
+    canCopy: Boolean,
+    canCut: Boolean,
+    canPaste: Boolean,
     onDismiss: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onWrap: (BlockTemplate) -> Unit,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onPaste: () -> Unit,
 ) {
     Popup(
         alignment = Alignment.TopStart,
@@ -592,6 +677,15 @@ private fun BlockContextMenu(
             color = MaterialTheme.colorScheme.surface,
         ) {
             Column(modifier = Modifier.width(208.dp).padding(vertical = 6.dp)) {
+                if (canCopy) {
+                    DropdownMenuItem(text = { Text("Copy") }, onClick = onCopy)
+                }
+                if (canCut) {
+                    DropdownMenuItem(text = { Text("Cut") }, onClick = onCut)
+                }
+                if (canPaste) {
+                    DropdownMenuItem(text = { Text("Paste") }, onClick = onPaste)
+                }
                 if (canDuplicate) {
                     DropdownMenuItem(
                         text = { Text("Duplicate") },

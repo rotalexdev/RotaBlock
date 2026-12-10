@@ -264,6 +264,7 @@ palette half:
 | --- | --- | --- | --- |
 | Create from palette | Drag with insertion marker (Blockly, Scratch) | Tap a template in the tray or sheet (§9.11) | `M-10` |
 | Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Block menu by long-press or `Shift+F10` (§9.4): duplicate, wrap, delete | `M-11` |
+| Clipboard for blocks | Copy, cut and paste (Blockly shortcuts and menu) | Clipboard inside the document's store (§9.4) | `M-12` |
 | Navigate from an outline | Node explorer, go-to-definition (MPS) | Activating a row focuses its block (§9.11) | Covered by §9.11 |
 | Zoom the canvas | Zoom controls (Blockly) | Density only | `Q-7` |
 | Recover a deleted block | Trashcan flyout (Blockly) | Undo (§7.5) | No action: undo is the recovery model |
@@ -969,6 +970,9 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | `Ctrl+A` | The field's own select all | Select the whole document | Select the whole document |
 | `Ctrl+D` | Commit, then duplicate the block the field belongs to after itself | Duplicate the block after itself | Nothing |
 | `Shift+F10` or long-press | Open the block menu for the block the field belongs to | Open the block menu | Nothing |
+| `Ctrl+C` | Copy the field's text selection | Copy the block | Copy the block the slot belongs to |
+| `Ctrl+X` | Cut the field's text selection | Cut the block | Cut the block the slot belongs to |
+| `Ctrl+V` | Paste text into the field | Paste the clipboard after the block | Paste at the end of the slot |
 
 The table is normative: the same key has the same meaning in every language, and a language cannot
 override it (that is a variation the plan refuses on purpose, `§4.1`).
@@ -1419,6 +1423,7 @@ text behaviour is unverified.
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: previews render in CI as artifacts and projection timings record in CI logs; device budgets unmeasured |
 | `M-10` | Palette creation by drag | A template dragged from the tray or the sheet lands in the slot under the pointer, with the insertion marker of §9.8 shown during the drag, emitting the same insert a tap emits | Blocked on the substrate: Compose Multiplatform exposes `dragAndDropSource`/`dragAndDropTarget` on Android only, and desktop has no equivalent; a hand-rolled cross-pane gesture (state lifted to the workspace, coordinates translated between panes) was prototyped and rejected as fragile. Revisit when the desktop drag-and-drop APIs land |
 | `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Duplicate by `Ctrl+D` and by the block menu; wrap templates come from the mapping and only parse-clean wraps are offered |
+| `M-12` | Block clipboard | Copy holds a block's text and category in the store's clipboard; cut copies and deletes as one undoable interaction; paste inserts after the focus (or at the slot's end) only when the slot accepts the category and the pasted text reprojects without a new error, as one undoable interaction (§7.5) | Not started |
 
 ---
 
