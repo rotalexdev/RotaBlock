@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.ui.block
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
@@ -35,12 +36,153 @@ fun dropTargetAt(
     point: Offset,
     metrics: BlockMetrics = BlockMetrics(),
 ): DropTarget? {
-    val block = deepestAt(layout.blocks, point) ?: return null
-    block.ghost?.takeIf { ghost -> ghost.rect.contains(point) }?.let { ghost ->
-        return DropTarget(ghost.blockId, ghost.slotIndex, 0)
+    val block = deepestAt(layout.blocks, point)
+    if (block != null) {
+        block.ghost?.takeIf { ghost -> ghost.rect.contains(point) }?.let { ghost ->
+            return DropTarget(ghost.blockId, ghost.slotIndex, 0)
+        }
+        insertionAt(block, point, metrics)?.let { return it }
+        return positionAt(block, tree, point)
     }
-    insertionAt(block, point, metrics)?.let { return it }
-    return positionAt(block, tree, point)
+    return nearestTarget(layout, tree, point, metrics)
+}
+
+/**
+ * The drop target a point outside every block names: the nearest sensible slot position.
+ *
+ * A drag that leaves the blocks behind — the pointer carried over the paper, or down to the trashcan —
+ * must never lose its target, or the drag dies the moment it crosses empty canvas. Every slot position of
+ * every block not inside the dragged subtree is a candidate, scored by the distance from the point to the
+ * place the drop would land: the child's own rect, or the owner's mouth when the slot is empty. The
+ * nearest candidate wins, so carrying a block across the canvas retargets it continuously.
+ */
+private fun nearestTarget(layout: BlockLayout, tree: BlockTree, point: Offset, metrics: BlockMetrics): DropTarget? {
+    var best: DropTarget? = null
+    var bestDistance = Float.MAX_VALUE
+    fun consider(target: DropTarget, anchor: Offset) {
+        val dx = point.x - anchor.x
+        val dy = point.y - anchor.y
+        val distance = dx * dx + dy * dy
+        if (distance < bestDistance) {
+            bestDistance = distance
+            best = target
+        }
+    }
+    fun visit(placed: PlacedBlock) {
+        val block = tree.block(placed.block.id) ?: return
+        var cursor = 0
+        block.slots.forEachIndexed { slotIndex, slot ->
+            if (slot.multiple) {
+                val placedChildren = (0 until slot.children.size).mapNotNull { placed.children.getOrNull(cursor + it) }
+                if (placedChildren.isEmpty()) {
+                    val anchor = placed.ghost?.rect?.center ?: Offset(
+                        placed.rect.left + metrics.mouthIndent,
+                        placed.rect.top + placed.openHeight + metrics.chipHeight / 2f,
+                    )
+                    consider(DropTarget(block.id, slotIndex, 0), anchor)
+                } else {
+                    placedChildren.forEachIndexed { index, child ->
+                        consider(DropTarget(block.id, slotIndex, index), Offset(child.rect.left, child.rect.center.y))
+                        if (index == placedChildren.lastIndex) {
+                            consider(
+                                DropTarget(block.id, slotIndex, slot.children.size),
+                                Offset(child.rect.left, child.rect.bottom),
+                            )
+                        }
+                    }
+                }
+                cursor += slot.children.size
+            }
+        }
+        placed.children.forEach(::visit)
+    }
+    layout.blocks.forEach(::visit)
+    // The root holds the top-level stack: dragging over the paper near the stack names a
+    // position in it, exactly as inside a container mouth does.
+    tree.root.slots.forEachIndexed { slotIndex, slot ->
+        if (slot.multiple && layout.blocks.isNotEmpty()) {
+            layout.blocks.forEachIndexed { index, child ->
+                consider(DropTarget(tree.root.id, slotIndex, index), Offset(child.rect.left, child.rect.center.y))
+                if (index == layout.blocks.lastIndex) {
+                    consider(
+                        DropTarget(tree.root.id, slotIndex, layout.blocks.size),
+                        Offset(child.rect.left, child.rect.bottom),
+                    )
+                }
+            }
+        }
+    }
+    return best
+}
+
+/**
+ * Where the insertion marker for [target] sits: the horizontal bar the drop would land on.
+ *
+ * The marker names the exact position inside the slot — before the child at [DropTarget.index], or after
+ * the last one when the index is the child count — spanning the slot's mouth when there is one. An empty
+ * slot names its ghost, so the first drop into a container is visible there too.
+ */
+fun insertionRectFor(layout: BlockLayout, tree: BlockTree, target: DropTarget, metrics: BlockMetrics): Rect? {
+    fun slotRange(placed: PlacedBlock, slotIndex: Int): Pair<Int, Int> {
+        var start = 0
+        placed.block.slots.forEachIndexed { index, slot ->
+            val count = if (slot.multiple) slot.children.size else 0
+            if (index == slotIndex) return start to (start + count)
+            start += count
+        }
+        return 0 to 0
+    }
+
+    fun search(placed: PlacedBlock): Rect? {
+        if (placed.block.id == target.ownerId) {
+            val slot = placed.block.slots.getOrNull(target.slotIndex) ?: return null
+            if (!slot.multiple) return null
+            placed.ghost?.let { ghost ->
+                if (ghost.slotIndex == target.slotIndex && slot.children.isEmpty()) return ghost.rect
+            }
+            val (rangeStart, rangeEnd) = slotRange(placed, target.slotIndex)
+            val children = placed.children
+            val slotChildren = (rangeStart until rangeEnd).mapNotNull { children.getOrNull(it) }
+            if (slotChildren.isEmpty()) {
+                val y = placed.rect.top + placed.openHeight + metrics.chipHeight / 2f
+                val left = (placed.rect.left + metrics.mouthIndent).coerceAtMost(placed.rect.right - metrics.barPadding)
+                return Rect(
+                    left,
+                    y - metrics.grid,
+                    placed.rect.right - metrics.barPadding,
+                    y + metrics.grid,
+                )
+            }
+            val index = target.index.coerceIn(0, slotChildren.size)
+            val left = slotChildren.first().rect.left
+            val right = slotChildren.maxOf { it.rect.right }
+            val y = when {
+                index < slotChildren.size -> slotChildren[index].rect.top
+                else -> slotChildren.last().rect.bottom
+            }
+            return Rect(left, y - metrics.grid, right, y + metrics.grid)
+        }
+        placed.children.forEach { child -> search(child)?.let { return it } }
+        return null
+    }
+
+    layout.blocks.forEach { block -> search(block)?.let { return it } }
+    layout.ghost?.let { ghost ->
+        if (ghost.blockId == target.ownerId && ghost.slotIndex == target.slotIndex) return ghost.rect
+    }
+    // The root has no placed block of its own: its marker spans the top-level stack, but only
+    // when the target really names the root, verified against the tree.
+    if (target.ownerId == tree.root.id && layout.blocks.isNotEmpty()) {
+        val slot = tree.root.slots.getOrNull(target.slotIndex) ?: return null
+        if (!slot.multiple || target.index !in 0..layout.blocks.size) return null
+        val children = layout.blocks
+        val index = target.index.coerceIn(0, children.size)
+        val left = children.first().rect.left
+        val right = children.maxOf { it.rect.right }
+        val y = if (index < children.size) children[index].rect.top else children.last().rect.bottom
+        return Rect(left, y - metrics.grid, right, y + metrics.grid)
+    }
+    return null
 }
 
 /**
@@ -52,7 +194,9 @@ fun dropTargetAt(
 private fun positionAt(block: PlacedBlock, tree: BlockTree, point: Offset): DropTarget? {
     val target = targetFor(tree, block.block.id) ?: return null
     if (point.y <= block.rect.center.y) return target
-    return DropTarget(target.ownerId, target.slotIndex, target.index + 1)
+    val owner = tree.block(target.ownerId) ?: return target
+    val size = owner.slots.getOrNull(target.slotIndex)?.children?.size ?: return target
+    return DropTarget(target.ownerId, target.slotIndex, minOf(target.index + 1, size))
 }
 
 /** The position [id] occupies inside [tree], or `null` for the root, which no slot holds. */
@@ -94,14 +238,38 @@ fun moveFor(target: DropTarget, dragged: BlockId): BlockEdit.Move =
     BlockEdit.Move(BlockRef(dragged), SlotRef(BlockRef(target.ownerId), target.slotIndex, target.index))
 
 private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics): DropTarget? {
-    val slot = block.block.slots.singleOrNull() ?: return null
-    if (!slot.multiple) return null
-    val top = block.rect.top + block.openHeight
-    if (block.rect.bottom <= top) return null
-    if (point.y < top) return null
     if (point.x < block.rect.left + metrics.mouthIndent) return null
-    val index = block.children.count { child -> child.rect.center.y <= point.y }
-    return DropTarget(block.block.id, 0, index)
+    val mouthTop = block.rect.top + block.openHeight
+    val mouthBottom = block.rect.bottom - block.closeHeight
+    if (point.y < mouthTop || point.y > mouthBottom) return null
+
+    val children = block.children
+    if (children.isEmpty()) {
+        val slotIndex = block.block.slots.indexOfFirst { slot -> slot.multiple }
+        if (slotIndex < 0) return null
+        return DropTarget(block.block.id, slotIndex, 0)
+    }
+
+    // The layout places every slot's children into one mouth stack, in slot order, so scanning
+    // the placed children in order names both the slot and the index inside that slot.
+    var cursor = 0
+    for ((slotIndex, slot) in block.block.slots.withIndex()) {
+        if (!slot.multiple || slot.children.isEmpty()) continue
+        val count = slot.children.size
+        val local = (0 until count).count { offset ->
+            val child = children.getOrNull(cursor + offset) ?: return@count false
+            point.y > child.rect.center.y
+        }
+        val nextSlot = block.block.slots
+            .drop(slotIndex + 1)
+            .firstOrNull { it.multiple && it.children.isNotEmpty() }
+        val isLastCandidate = nextSlot == null
+        if (local < count || isLastCandidate) {
+            return DropTarget(block.block.id, slotIndex, local.coerceIn(0, count))
+        }
+        cursor += count
+    }
+    return null
 }
 
 private fun contains(block: BlockNode, id: BlockId): Boolean =

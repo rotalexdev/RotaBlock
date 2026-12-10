@@ -125,6 +125,71 @@ class DragTest {
     }
 
     @Test
+    fun aPointOutsideEveryBlockStillNamesTheNearestPosition() {
+        val layout = layoutBlocks(tree, charSizer, testMetrics)
+        val placed = layout.blocks.single()
+        val point = Offset(placed.rect.right + 240f, placed.rect.top + testMetrics.grid)
+
+        assertEquals(DropTarget(BlockId("outer"), 0, 0), dropTargetAt(layout, tree, point, testMetrics))
+    }
+
+    @Test
+    fun aPointFarBelowTheStackNamesTheAppendPosition() {
+        val layout = layoutBlocks(tree, charSizer, testMetrics)
+        val placed = layout.blocks.single()
+        val point = Offset(placed.rect.center.x, placed.rect.bottom + 400f)
+
+        assertEquals(DropTarget(BlockId("outer"), 0, 2), dropTargetAt(layout, tree, point, testMetrics))
+    }
+
+    @Test
+    fun theMarkerSitsBeforeTheNamedChild() {
+        val layout = layoutBlocks(tree, charSizer, testMetrics)
+        val child = layout.blocks.single().children[1]
+
+        val marker = insertionRectFor(layout, tree, DropTarget(BlockId("outer"), 0, 1), testMetrics)
+
+        assertEquals(child.rect.top - testMetrics.grid, marker!!.top)
+        assertEquals(child.rect.left, marker.left)
+    }
+
+    @Test
+    fun theAppendMarkerSitsAfterTheLastChild() {
+        val layout = layoutBlocks(tree, charSizer, testMetrics)
+        val last = layout.blocks.single().children.last()
+
+        val marker = insertionRectFor(layout, tree, DropTarget(BlockId("outer"), 0, 2), testMetrics)
+
+        assertEquals(last.rect.bottom - testMetrics.grid, marker!!.top)
+    }
+
+    @Test
+    fun aSingularSlotHasNoMarker() {
+        val holder = withParts("holder", listOf(BlockPart.Slot(slotOf(SlotCategory.STATEMENT, listOf(first)))))
+        val holderTree = treeOf(listOf(holder))
+        val layout = layoutBlocks(holderTree, charSizer, testMetrics)
+
+        assertNull(insertionRectFor(layout, holderTree, DropTarget(BlockId("holder"), 0, 0), testMetrics))
+    }
+
+    @Test
+    fun theRootMarkerSpansTheTopLevelStack() {
+        val layout = layoutBlocks(tree, charSizer, testMetrics)
+
+        val marker = insertionRectFor(layout, tree, DropTarget(tree.root.id, 0, 1), testMetrics)
+
+        assertEquals(layout.blocks[1].rect.top - testMetrics.grid, marker!!.top)
+        assertEquals(layout.blocks.first().rect.left, marker.left)
+    }
+
+    @Test
+    fun anUnknownOwnerHasNoMarker() {
+        val layout = layoutBlocks(tree, charSizer, testMetrics)
+
+        assertNull(insertionRectFor(layout, tree, DropTarget(BlockId("missing"), 0, 0), testMetrics))
+    }
+
+    @Test
     fun aDropEmitsOneMove() {
         val move = moveFor(DropTarget(BlockId("outer"), 0, 1), BlockId("a"))
 
