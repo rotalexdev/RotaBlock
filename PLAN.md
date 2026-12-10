@@ -342,6 +342,7 @@ text.
                            ├─► :lang:json ─────────────► :parser:tree-sitter ─► :core:language
                             ├─► :lang:yaml ─────────────► :parser:tree-sitter ─► :core:language
                            │                        └─► :core:block
+                           ├─► :lang:java ─────────────► :parser:tree-sitter ─► :core:language
                            └─► :core:language
 
 test only:   every module ─► :core:testkit
@@ -896,6 +897,27 @@ design change instead (`§8.3`):
 The second language is the real test of the abstraction: a language whose layout differs structurally
 from JSON (Kotlin with line-separated statements, or YAML with significant indentation) must be added
 without touching `:core:*` (`M-7`).
+
+#### Java decomposition
+
+Java projects through its own dialect reading (§8.8): containers are one multiple slot, statements
+and key expressions carve generically, and everything else collapses to one editable field.
+
+| Grammar kind | Block | Category | Parts |
+| --- | --- | --- | --- |
+| `program` | Root container | `DECLARATION` | Chrome, one multiple slot of top-level declarations, chrome |
+| `class_body`, `interface_body`, `enum_body` | Member container | `DECLARATION` | Chrome braces, one multiple slot of members, chrome |
+| `block`, `constructor_body` | Statement container | `STATEMENT` | Chrome braces, one multiple slot of statements, chrome |
+| `array_initializer` | Element container | `EXPRESSION` | Chrome brackets, one multiple slot of elements, chrome |
+| `if_statement`, `while_statement`, `for_statement`, control flow | Carved | `STATEMENT` | Generic interleave of chrome and single slots |
+| `method_invocation`, `object_creation_expression`, operators, literals | Carved | `EXPRESSION` | Generic interleave; argument lists stay chrome-separated slots |
+| Anything unhandled | Opaque editable field | `OPAQUE` | One editable field over its whole text |
+
+Layout policy for Java: separator `LineBreak`, `trailingSeparator = false`, indent `Spaces(4)`.
+Removal takes the span to the following element or from the preceding one, so no line break survives
+the element. Insertion places one line break before the new element when it joins behind a previous
+one, and after it when it joins at the head. The host opens Java documents by file name extension
+(`java`) and projects them through this mapping.
 
 ### 8.6 Conformance suite
 
@@ -1497,7 +1519,7 @@ text behaviour is unverified.
 | `M-13` | Keyboard move mode | `M` lifts the focused block; arrows step between the slot positions the block's category accepts (§9.8), showing the same insertion marker a pointer drag shows; `Enter` drops as one `Move`, `Escape` cancels without editing (§7.5) | Not started |
 | `M-14` | Sibling ranges | `MoveRange` / `DeleteRange` / `WrapRange` over consecutive siblings of one multiple slot, compiled through the language's layout policy (§6.5, §6.7); a range into itself or onto its own place compiles to nothing | Engine variants, sibling selection by `Shift+` arrows, and range actions from the block menu and `Delete` landed |
 | `M-16` | Block find | `Ctrl+F` searches block labels case-insensitively; matches are counted, `Enter`/`Shift+Enter` walk them wrapping around, and focusing a match scrolls it into view; an empty query matches nothing | Not started |
-| `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Not started |
+| `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Java landed as `:lang:java` with container slots and carve decomposition; Kotlin follows |
 
 ---
 
