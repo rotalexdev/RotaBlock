@@ -6,6 +6,7 @@ import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockMapping
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockPart
+import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockSlot
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.LayoutContext
