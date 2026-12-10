@@ -22,10 +22,7 @@ internal object KotlinKinds {
     val WHILE_STATEMENT: NodeKind = NodeKind("kotlin.while_statement")
     val DO_WHILE_STATEMENT: NodeKind = NodeKind("kotlin.do_while_statement")
     val FOR_STATEMENT: NodeKind = NodeKind("kotlin.for_statement")
-    val RETURN_STATEMENT: NodeKind = NodeKind("kotlin.return")
-    val THROW_STATEMENT: NodeKind = NodeKind("kotlin.throw")
-    val BREAK_STATEMENT: NodeKind = NodeKind("kotlin.break")
-    val CONTINUE_STATEMENT: NodeKind = NodeKind("kotlin.continue")
+    val JUMP_EXPRESSION: NodeKind = NodeKind("kotlin.jump_expression")
     val TRY_EXPRESSION: NodeKind = NodeKind("kotlin.try_expression")
     val WHEN_EXPRESSION: NodeKind = NodeKind("kotlin.when_expression")
     val WHEN_CONDITION: NodeKind = NodeKind("kotlin.when_condition")
@@ -73,8 +70,8 @@ internal object KotlinKinds {
     )
 
     val statements: Set<NodeKind> = setOf(
-        IF_EXPRESSION, WHILE_STATEMENT, DO_WHILE_STATEMENT, FOR_STATEMENT, RETURN_STATEMENT,
-        THROW_STATEMENT, BREAK_STATEMENT, CONTINUE_STATEMENT, TRY_EXPRESSION, WHEN_EXPRESSION,
+        IF_EXPRESSION, WHILE_STATEMENT, DO_WHILE_STATEMENT, FOR_STATEMENT, JUMP_EXPRESSION,
+        TRY_EXPRESSION, WHEN_EXPRESSION,
         PROPERTY_DECLARATION,
     )
 

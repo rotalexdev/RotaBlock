@@ -78,9 +78,21 @@ class KotlinBlockMapping : BlockMapping {
             node.range,
             context.carve(node),
             anchor = node,
-            label = headerLabel(node.kind),
+            label = headerLabel(node.kind) ?: jumpLabel(node, context),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun jumpLabel(node: DomNode, context: ProjectionContext): String? {
+        if (node.kind != KotlinKinds.JUMP_EXPRESSION) return null
+        val head = slice(context, node.range.start, minOf(node.range.end, node.range.start + 9)).trimStart()
+        return when {
+            head.startsWith("return") -> "return"
+            head.startsWith("throw") -> "throw"
+            head.startsWith("break") -> "break"
+            head.startsWith("continue") -> "continue"
+            else -> null
+        }
     }
 
     private fun headerLabel(kind: NodeKind): String? = when (kind) {
@@ -210,7 +222,7 @@ class KotlinBlockMapping : BlockMapping {
 
 private val MEMBER_TEMPLATE = BlockTemplate("member", KotlinKinds.CLASS_DECLARATION, "class Member\n", "")
 
-private val STATEMENT_TEMPLATE = BlockTemplate("statement", KotlinKinds.RETURN_STATEMENT, "return\n", "")
+private val STATEMENT_TEMPLATE = BlockTemplate("statement", KotlinKinds.JUMP_EXPRESSION, "return\n", "")
 
 private val NUMBER_TYPE_NAMES = setOf(
     "Byte", "Short", "Int", "Long", "Float", "Double", "UByte", "UShort", "UInt", "ULong",
