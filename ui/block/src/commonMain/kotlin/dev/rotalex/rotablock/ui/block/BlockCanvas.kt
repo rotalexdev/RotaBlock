@@ -161,8 +161,8 @@ fun BlockCanvas(
     onMove: (BlockEdit.Move) -> Unit = {},
     onClearSelection: () -> Unit = {},
     onSelectAll: () -> Unit = {},
-    onPaletteDrop: (BlockTemplate, SlotRef) -> Unit = { _, _ -> },
-    paletteAccepts: (BlockTemplate, SlotRef) -> Boolean = { _, _ -> false },
+    onPaletteDrop: (PalettePayload, SlotRef) -> Unit = { _, _ -> },
+    paletteAccepts: (PalettePayload, SlotRef) -> Boolean = { _, _ -> false },
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -207,20 +207,20 @@ fun BlockCanvas(
     val dragOffset = if (isDragging && dragged != null) dragPoint - dragOrigin else Offset.Zero
     val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint, metrics) }
     val dropAccepted = dragged != null && dropTarget != null && acceptsDrop(tree, dropTarget, dragged!!)
-    var paletteTemplate by remember { mutableStateOf<BlockTemplate?>(null) }
+    var palettePayload by remember { mutableStateOf<PalettePayload?>(null) }
     var paletteReference by remember { mutableStateOf<SlotRef?>(null) }
     val paletteDragTarget = remember(layout, tree, metrics) {
         object : DragAndDropTarget {
             override fun onStarted(event: DragAndDropEvent) {
-                paletteTemplate = event.templatePayload()?.let(::decodeTemplatePayload)
+                palettePayload = event.templatePayload()?.let(::decodePalettePayload)
             }
 
             override fun onEntered(event: DragAndDropEvent) = onMoved(event)
 
             override fun onMoved(event: DragAndDropEvent) {
-                val template = paletteTemplate
-                    ?: event.templatePayload()?.let(::decodeTemplatePayload)
-                paletteTemplate = template
+                val template = palettePayload
+                    ?: event.templatePayload()?.let(::decodePalettePayload)
+                palettePayload = template
                 paletteReference = template?.let { candidate ->
                     targetAt(event)?.takeIf { reference -> paletteAccepts(candidate, reference) }
                 }
@@ -231,18 +231,18 @@ fun BlockCanvas(
             }
 
             override fun onEnded(event: DragAndDropEvent) {
-                paletteTemplate = null
+                palettePayload = null
                 paletteReference = null
             }
 
             override fun onDrop(event: DragAndDropEvent): Boolean {
-                val template = paletteTemplate
-                    ?: event.templatePayload()?.let(::decodeTemplatePayload)
+                val template = palettePayload
+                    ?: event.templatePayload()?.let(::decodePalettePayload)
                     ?: return false
                 val reference = paletteReference ?: targetAt(event) ?: return false
                 if (!paletteAccepts(template, reference)) return false
                 onPaletteDrop(template, reference)
-                paletteTemplate = null
+                palettePayload = null
                 paletteReference = null
                 return true
             }

@@ -1,7 +1,9 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +42,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.ui.block.BlockCanvas
+import dev.rotalex.rotablock.ui.block.PalettePayload
+import dev.rotalex.rotablock.ui.block.encodePalettePayload
+import dev.rotalex.rotablock.ui.block.templateTransferData
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.BlockOutline
 import dev.rotalex.rotablock.ui.block.OutlineRow
@@ -347,6 +352,7 @@ private fun HorizontalHairline() {
 }
 
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ScratchLane(store: EditorStore) {
     if (store.scratchBlocks.isEmpty()) return
@@ -361,9 +367,20 @@ private fun ScratchLane(store: EditorStore) {
             )
             Spacer(Modifier.height(6.dp))
             store.scratchBlocks.forEachIndexed { index, text ->
+                val category = store.parkedCategory(index)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).then(
+                        if (category != null) {
+                            Modifier.dragAndDropSource(transferData = {
+                                templateTransferData(
+                                    encodePalettePayload(PalettePayload.Parked(text, category)),
+                                )
+                            })
+                        } else {
+                            Modifier
+                        },
+                    ),
                 ) {
                     Text(
                         text = text,
@@ -404,8 +421,18 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         onEdit = { edit -> store.edit(edit) },
         onCommit = { store.commit() },
         onInsertAfter = { block -> store.insertAfter(block) },
-        onPaletteDrop = { template, reference -> store.insertTemplateAt(reference, template) },
-        paletteAccepts = { template, reference -> store.acceptsTemplateAt(reference, template) },
+        onPaletteDrop = { payload, reference ->
+            when (payload) {
+                is PalettePayload.Template -> store.insertTemplateAt(reference, payload.template)
+                is PalettePayload.Parked -> store.insertParkedAt(reference, payload.text, payload.category)
+            }
+        },
+        paletteAccepts = { payload, reference ->
+            when (payload) {
+                is PalettePayload.Template -> store.acceptsTemplateAt(reference, payload.template)
+                is PalettePayload.Parked -> store.acceptsParkedAt(reference, payload.text, payload.category)
+            }
+        },
         onInsertInto = { owner, slot -> store.insertInto(owner, slot) },
         onReplaceWithText = { owner, slot, text -> store.replaceWithText(owner, slot, text) },
         onDelete = { block -> store.delete(block) },

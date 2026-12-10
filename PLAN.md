@@ -1548,7 +1548,7 @@ text behaviour is unverified.
 | `M-16` | Block find | `Ctrl+F` searches block labels case-insensitively; matches are counted, `Enter`/`Shift+Enter` walk them wrapping around, and focusing a match scrolls it into view; an empty query matches nothing | Landed with the find bar in the host |
 | `M-17` | Canvas zoom | Pinch and `Ctrl`+`+`/`-`/`0` re-measure the layout grid within readable limits (§9.10); tap, drag, inputs and markers read the same layout | Landed: zoom re-measures the grid, pan stays on the two-axis scroll |
 | `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Java and Kotlin both landed by data only, with container slots and carve decomposition |
-| `M-18` | Scratch lane | Dropping a block outside an accepted position parks its text in the store's lane (outside the snapshot, never compiled or saved); parking is one undoable interaction, and a parked block can be taken back out by hand | Lane landed; a parked block goes back in at the focus with the paste validation, or is discarded by hand; drag-back-in from the lane follows the palette drag substrate (M-10) |
+| `M-18` | Scratch lane | Dropping a block outside an accepted position parks its text in the store's lane (outside the snapshot, never compiled or saved); parking is one undoable interaction, and a parked block can be taken back out by hand | Lane landed; a parked block goes back in at the focus with the paste validation, is discarded by hand, or is dragged back onto the canvas through the same palette drag substrate (M-10) |
 
 ---
 
