@@ -103,7 +103,7 @@ class JavaBlockMapping : BlockMapping {
         return when {
             text in NUMBER_PRIMITIVE_TYPES -> ValueKind.NUMBER
             text == "boolean" -> ValueKind.BOOLEAN
-            text == "char" -> ValueKind.STRING
+            text == "char" || text == "String" || text == "Character" -> ValueKind.STRING
             text.endsWith("[]") -> ValueKind.ARRAY
             else -> ValueKind.OBJECT
         }
