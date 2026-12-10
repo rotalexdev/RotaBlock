@@ -61,6 +61,7 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY -> bodyContainer(node, context)
         KotlinKinds.IF_EXPRESSION, KotlinKinds.WHILE_STATEMENT -> conditional(node, context)
         KotlinKinds.PROPERTY_DECLARATION -> property(node, context)
+        KotlinKinds.CALL_EXPRESSION, KotlinKinds.NAVIGATION_EXPRESSION -> collapsedCall(node, context)
         KotlinKinds.JUMP_EXPRESSION -> jump(node, context)
         KotlinKinds.LAMBDA_LITERAL, KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
@@ -82,6 +83,116 @@ class KotlinBlockMapping : BlockMapping {
             context.carve(node),
             anchor = node,
             label = headerLabel(node.kind) ?: jumpLabel(node, context),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun collapsedCall(node: DomNode, context: ProjectionContext): BlockNode {
+        fun carved(): BlockNode = context.block(
+            node.kind,
+            node.range,
+            context.carve(node),
+            anchor = node,
+            label = headerLabel(node.kind) ?: jumpLabel(node, context),
+            valueKind = valueKindOf(node, context),
+        )
+        val chain = mutableListOf<DomNode>()
+        var receiver: DomNode? = null
+        var current: DomNode? = node
+        while (current != null && (current.kind == KotlinKinds.CALL_EXPRESSION ||
+                current.kind == KotlinKinds.NAVIGATION_EXPRESSION)) {
+            chain += current
+            val next = current.children.firstOrNull() ?: return carved()
+            if (next.kind == KotlinKinds.CALL_EXPRESSION || next.kind == KotlinKinds.NAVIGATION_EXPRESSION) {
+                current = next
+            } else {
+                receiver = next
+                current = null
+            }
+        }
+        if (chain.isEmpty()) return carved()
+        val parts = mutableListOf<BlockPart>()
+        var cursor = node.range.start
+        fun gap(role: String, to: Int) {
+            if (to > cursor) {
+                parts += BlockPart.Field(
+                    context.field(
+                        role,
+                        slice(context, cursor, to),
+                        editable = false,
+                        range = TextRange(cursor, to),
+                    ),
+                )
+                cursor = to
+            }
+        }
+        fun slotOf(child: DomNode) {
+            gap("separator", child.range.start)
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.OPAQUE,
+                    children = listOfNotNull(context.child(child)),
+                    multiple = false,
+                    range = child.range,
+                ),
+            )
+            cursor = child.range.end
+        }
+        if (receiver != null && receiver.kind == KotlinKinds.SIMPLE_IDENTIFIER) {
+            gap("open", receiver.range.start)
+            parts += BlockPart.Field(
+                context.field(
+                    "qualifier",
+                    slice(context, receiver.range.start, receiver.range.end),
+                    editable = true,
+                    range = receiver.range,
+                ),
+            )
+            cursor = receiver.range.end
+        } else if (receiver != null) {
+            slotOf(receiver)
+        }
+        chain.asReversed().forEach { link ->
+            val suffix = link.children.getOrNull(1) ?: return@forEach
+            if (link.kind == KotlinKinds.NAVIGATION_EXPRESSION) {
+                suffix.children.forEach { part ->
+                    if (part.kind == KotlinKinds.SIMPLE_IDENTIFIER) {
+                        gap("separator", part.range.start)
+                        parts += BlockPart.Field(
+                            context.field(
+                                "name",
+                                slice(context, part.range.start, part.range.end),
+                                editable = true,
+                                range = part.range,
+                            ),
+                        )
+                        cursor = part.range.end
+                    } else {
+                        slotOf(part)
+                    }
+                }
+            } else {
+                suffix.children.forEach { part ->
+                    if (part.kind.id.endsWith("value_arguments")) {
+                        part.children.forEach { wrapped ->
+                            val arg = wrapped.children.lastOrNull { child ->
+                                child.kind.id != "kotlin.annotation"
+                            } ?: wrapped
+                            slotOf(arg)
+                        }
+                    } else {
+                        slotOf(part)
+                    }
+                }
+            }
+        }
+        gap("close", node.range.end)
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
+            anchor = node,
+            label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
     }
