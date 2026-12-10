@@ -81,6 +81,8 @@ import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.ui.block.ClipboardAction
 import dev.rotalex.rotablock.ui.block.ClipboardIntent
 import dev.rotalex.rotablock.ui.block.ContextIntent
+import dev.rotalex.rotablock.ui.block.LiftIntent
+import dev.rotalex.rotablock.ui.block.liftIntent
 import dev.rotalex.rotablock.ui.block.DeleteIntent
 import dev.rotalex.rotablock.ui.block.EnterIntent
 import kotlin.math.roundToInt
@@ -167,6 +169,9 @@ fun BlockCanvas(
     val fieldToken = fieldFocus?.let { focusedToken(layout, it) }
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
     var menuBlock by remember { mutableStateOf<BlockId?>(null) }
+    var liftedBlock by remember { mutableStateOf<BlockId?>(null) }
+    var liftedTargets by remember { mutableStateOf<List<DropTarget>>(emptyList()) }
+    var liftedTarget by remember { mutableStateOf<DropTarget?>(null) }
     var menuOffer by remember { mutableStateOf<List<BlockTemplate>>(emptyList()) }
     var menuAnchor by remember { mutableStateOf(Offset.Zero) }
     var dragged by remember { mutableStateOf<BlockId?>(null) }
@@ -262,7 +267,41 @@ fun BlockCanvas(
                         onFocus(nextHole(layout, focus, forward = !event.isShiftPressed))
                         true
                     }
-                    Key.Enter -> when (val intent = enterIntent(focus)) {
+                    Key.M -> {
+                        if (event.isCtrlPressed || event.isMetaPressed) {
+                            false
+                        } else {
+                            when (val intent = liftIntent(focus)) {
+                                LiftIntent.None -> false
+                                is LiftIntent.LiftBlock -> {
+                                    if (fieldFocus != null) commit()
+                                    val targets = legalDropTargets(layout, tree, intent.block)
+                                    if (targets.isEmpty()) {
+                                        false
+                                    } else {
+                                        liftedBlock = intent.block
+                                        liftedTargets = targets
+                                        liftedTarget = stepDropTarget(targets, targetFor(tree, intent.block), forward = true)
+                                        onFocus(BlockFocus.Block(intent.block))
+                                        true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Key.Enter -> when {
+                        liftedBlock != null -> {
+                            val blockId = liftedBlock!!
+                            val target = liftedTarget
+                            liftedBlock = null
+                            liftedTargets = emptyList()
+                            liftedTarget = null
+                            if (target != null && acceptsDrop(tree, target, blockId)) {
+                                onMove(moveFor(target, blockId))
+                            }
+                            true
+                        }
+                        else -> when (val intent = enterIntent(focus)) {
                         EnterIntent.None -> false
                         EnterIntent.Commit -> {
                             if (commit()) onSplit(value.selection.start)
@@ -280,6 +319,7 @@ fun BlockCanvas(
                                 else -> onInsertInto(intent.owner, intent.slot)
                             }
                             true
+                        }
                         }
                     }
                     Key.F10 -> {
@@ -299,10 +339,30 @@ fun BlockCanvas(
                             false
                         }
                     }
-                    Key.DirectionDown -> arrow(ArrowDirection.Down)
-                    Key.DirectionUp -> arrow(ArrowDirection.Up)
-                    Key.DirectionLeft -> arrow(ArrowDirection.Left)
-                    Key.DirectionRight -> arrow(ArrowDirection.Right)
+                    Key.DirectionDown -> if (liftedBlock != null) {
+                        liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = true)
+                        true
+                    } else {
+                        arrow(ArrowDirection.Down)
+                    }
+                    Key.DirectionUp -> if (liftedBlock != null) {
+                        liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = false)
+                        true
+                    } else {
+                        arrow(ArrowDirection.Up)
+                    }
+                    Key.DirectionLeft -> if (liftedBlock != null) {
+                        liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = false)
+                        true
+                    } else {
+                        arrow(ArrowDirection.Left)
+                    }
+                    Key.DirectionRight -> if (liftedBlock != null) {
+                        liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = true)
+                        true
+                    } else {
+                        arrow(ArrowDirection.Right)
+                    }
                     Key.Backspace, Key.Delete -> when (val intent = deleteIntent(focus)) {
                         DeleteIntent.None -> when (val preceding = backspaceIntent(layout, focus, value.text)) {
                             BackspaceIntent.None -> false
@@ -415,7 +475,12 @@ fun BlockCanvas(
                             }
                         }
                     }
-                    Key.Escape -> when (escapeIntent(focus, selection != null)) {
+                    Key.Escape -> if (liftedBlock != null) {
+                        liftedBlock = null
+                        liftedTargets = emptyList()
+                        liftedTarget = null
+                        true
+                    } else when (escapeIntent(focus, selection != null)) {
                         EscapeIntent.RevertField -> {
                             pendingCommit = false
                             emit(original)
@@ -520,7 +585,18 @@ fun BlockCanvas(
                         skipId = if (isDragging) dragged else null,
                     )
                 }
+                val keyboardTarget = liftedTarget
                 if (isDragging && dragged != null && overTrash) {
+                } else if (keyboardTarget != null) {
+                    val marker = insertionRectFor(layout, tree, keyboardTarget, metrics)
+                    if (marker != null) {
+                        drawRoundRect(
+                            color = palette.focusRing,
+                            topLeft = marker.topLeft,
+                            size = marker.size,
+                            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+                        )
+                    }
                 } else if (isDragging && dragged != null && dropTarget != null && dropAccepted) {
                     val marker = insertionRectFor(layout, tree, dropTarget!!, metrics)
                     if (marker != null) {
