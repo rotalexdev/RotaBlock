@@ -119,10 +119,15 @@ class EditorStore(
      *
      * The lane is not part of the snapshot: parking a block deletes it from the document as one
      * undoable interaction, and undoing that interaction brings the document back without touching
-     * the lane. A parked block is never compiled and never saved.
+     * the lane. A parked block is never compiled as part of the document and never saved with it;
+     * putting one back is [insertFromScratch], which validates it like a paste.
      */
-    var scratchBlocks by mutableStateOf<List<String>>(emptyList())
-        private set
+    val scratchBlocks: List<String>
+        get() = parkedBlocks.map { parked -> parked.text }
+
+    private var parkedBlocks by mutableStateOf<List<ParkedBlock>>(emptyList())
+
+    private data class ParkedBlock(val text: String, val category: SlotCategory)
 
     private val past = ArrayDeque<String>()
 
@@ -388,12 +393,13 @@ class EditorStore(
         pasteAt(reference, text)
     }
 
-    private fun pasteAt(reference: SlotRef, text: String) {
+    private fun pasteAt(reference: SlotRef, text: String): Boolean {
         val template = BlockTemplate("clipboard", NodeKind("clipboard"), text, "")
-        val tree = advance(BlockEdit.InsertTemplate(reference, template)) ?: return
+        val tree = advance(BlockEdit.InsertTemplate(reference, template)) ?: return false
         val created = tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
             ?.children?.getOrNull(reference.index)
         focusOn(created?.let(::focusInside))
+        return true
     }
 
     private fun pasteParses(owner: BlockId, slotIndex: Int, index: Int, text: String, category: SlotCategory): Boolean {
@@ -557,16 +563,76 @@ class EditorStore(
         val target = snapshot.tree.block(block) ?: return
         if (deletable(block) == null) return
         val text = textOf(target)
+        val category = target.category
         delete(block)
-        scratchBlocks = scratchBlocks + text
+        parkedBlocks = parkedBlocks + ParkedBlock(text, category)
     }
 
     /**
-     * Removes the parked block at [index] from the lane. Nothing happens outside its bounds.
+     * Removes the parked block at [index] from the lane without putting it back. Nothing happens
+     * outside its bounds.
      */
     fun takeFromScratch(index: Int) {
-        if (index !in scratchBlocks.indices) return
-        scratchBlocks = scratchBlocks.toMutableList().also { it.removeAt(index) }
+        if (index !in parkedBlocks.indices) return
+        parkedBlocks = parkedBlocks.toMutableList().also { it.removeAt(index) }
+    }
+
+    /**
+     * Whether the parked block at [index] can go back into the document where the focus is.
+     *
+     * A focused block or field takes it as the next sibling, a focused slot takes it at the end of
+     * that slot, and with no focus the document's own container takes it at the end: the same places
+     * an insert goes. Nothing is offered when the place holds a single child, when its category
+     * differs, or when the text would reproject with a new error.
+     */
+    fun canInsertFromScratch(index: Int): Boolean {
+        val entry = parkedBlocks.getOrNull(index) ?: return false
+        val reference = scratchReference(entry) ?: return false
+        return pasteParses(reference.owner.id, reference.slotIndex, reference.index, entry.text, entry.category)
+    }
+
+    /**
+     * Puts the parked block at [index] back into the document where the focus is, as one undoable
+     * interaction, and removes it from the lane.
+     *
+     * Nothing happens, and the lane keeps the block, when the place cannot take it: see
+     * [canInsertFromScratch].
+     */
+    fun insertFromScratch(index: Int) {
+        val entry = parkedBlocks.getOrNull(index) ?: return
+        if (!canInsertFromScratch(index)) return
+        commit()
+        val reference = scratchReference(entry) ?: return
+        if (!pasteAt(reference, entry.text)) return
+        parkedBlocks = parkedBlocks.toMutableList().also { it.removeAt(index) }
+    }
+
+    private fun scratchReference(entry: ParkedBlock): SlotRef? {
+        fun placed(slot: BlockSlot, reference: SlotRef): SlotRef? =
+            if (slot.multiple && slot.category.accepts(entry.category)) reference else null
+        return when (val current = focus) {
+            null -> {
+                val document = snapshot.tree.root.slots.firstOrNull()?.children?.singleOrNull() ?: return null
+                val slot = document.slots.firstOrNull() ?: return null
+                placed(slot, SlotRef(BlockRef(document.id), 0, slot.children.size))
+            }
+            is BlockFocus.Slot -> {
+                val slot = snapshot.tree.block(current.id)?.slots?.getOrNull(current.index) ?: return null
+                placed(slot, SlotRef(BlockRef(current.id), current.index, slot.children.size))
+            }
+            is BlockFocus.Block, is BlockFocus.Field -> {
+                val position = positionOf(current.id) ?: return null
+                if (position.owner != snapshot.tree.root.id) {
+                    placed(
+                        position.slot,
+                        SlotRef(BlockRef(position.owner), position.slotIndex, position.index + 1),
+                    )
+                } else {
+                    val slot = snapshot.tree.block(current.id)?.slots?.firstOrNull() ?: return null
+                    placed(slot, SlotRef(BlockRef(current.id), 0, slot.children.size))
+                }
+            }
+        }
     }
 
     /**

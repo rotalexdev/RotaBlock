@@ -374,8 +374,16 @@ private fun ScratchLane(store: EditorStore) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    if (store.canInsertFromScratch(index)) {
+                        Text(
+                            text = "Add",
+                            color = RotaBlockColors.mutedInk,
+                            fontSize = 11.sp,
+                            modifier = Modifier.clickable { store.insertFromScratch(index) }.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                     Text(
-                        text = "Take",
+                        text = "Discard",
                         color = RotaBlockColors.mutedInk,
                         fontSize = 11.sp,
                         modifier = Modifier.clickable { store.takeFromScratch(index) }.padding(horizontal = 8.dp, vertical = 4.dp),
