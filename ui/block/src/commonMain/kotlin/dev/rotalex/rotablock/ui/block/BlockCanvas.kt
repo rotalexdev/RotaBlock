@@ -151,13 +151,23 @@ fun BlockCanvas(
     var dragPoint by remember { mutableStateOf(Offset.Zero) }
     var dragOrigin by remember { mutableStateOf(Offset.Zero) }
     var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
-    var trashBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var trashSize by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+    var trashOrigin by remember { mutableStateOf<Offset?>(null) }
     var isDragging by remember { mutableStateOf(false) }
     val draggedPlaced = dragged?.let { id -> findPlaced(layout.blocks, id) }
     val dragOffset = if (isDragging && dragged != null) dragPoint - dragOrigin else Offset.Zero
     val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint, metrics) }
     val dropAccepted = dragged != null && dropTarget != null && acceptsDrop(tree, dropTarget, dragged!!)
-    val overTrash = isDragging && dragged != null && trashBounds?.contains(dragPoint + canvasOrigin) == true
+    val trashRect = trashOrigin?.let { origin ->
+        val pad = with(density) { 12.dp.toPx() }
+        androidx.compose.ui.geometry.Rect(
+            origin.x - pad,
+            origin.y - pad,
+            origin.x + trashSize.width + pad,
+            origin.y + trashSize.height + pad,
+        )
+    }
+    val overTrash = isDragging && dragged != null && trashRect?.contains(dragPoint + canvasOrigin) == true
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
     var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
@@ -367,7 +377,7 @@ fun BlockCanvas(
                             },
                             onDragEnd = {
                                 val id = dragged
-                                val over = trashBounds?.contains(dragPoint + canvasOrigin) == true
+                                val over = trashRect?.contains(dragPoint + canvasOrigin) == true
                                 isDragging = false
                                 dragged = null
                                 if (id != null && over) {
@@ -388,13 +398,16 @@ fun BlockCanvas(
             ) {
                 val editing = fieldFocus
                 layout.blocks.forEach { block ->
-                    if (isDragging && dragged != null && containsId(block, dragged!!)) {
-                        if (block.block.id != dragged) {
-                            paintBlock(block, focus, editing, palette, measurer, textStyle, metrics, skipId = dragged)
-                        }
-                    } else {
-                        paintBlock(block, focus, editing, palette, measurer, textStyle, metrics)
-                    }
+                    paintBlock(
+                        block,
+                        focus,
+                        editing,
+                        palette,
+                        measurer,
+                        textStyle,
+                        metrics,
+                        skipId = if (isDragging) dragged else null,
+                    )
                 }
                 if (isDragging && dragged != null && overTrash) {
                 } else if (isDragging && dragged != null && dropTarget != null && dropAccepted) {
@@ -460,11 +473,12 @@ fun BlockCanvas(
     if (isDragging && dragged != null) {
         TrashZone(
             highlighted = overTrash,
-            onBounds = { trashBounds = it },
+            onMeasured = { origin, size ->
+                trashOrigin = origin
+                trashSize = size
+            },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
         )
-    } else {
-        LaunchedEffect(Unit) { trashBounds = null }
     }
     }
 }
@@ -768,9 +782,6 @@ private suspend fun ensureVisible(state: ScrollState, start: Float, end: Float, 
     state.scrollTo(target.toInt().coerceIn(0, state.maxValue))
 }
 
-private fun containsId(block: PlacedBlock, id: BlockId): Boolean =
-    block.block.id == id || block.children.any { child -> containsId(child, id) }
-
 private fun DrawScope.paintDragged(
     block: PlacedBlock,
     palette: BlockPalette,
@@ -795,10 +806,9 @@ private fun DrawScope.paintDragged(
 @Composable
 private fun TrashZone(
     highlighted: Boolean,
-    onBounds: (androidx.compose.ui.geometry.Rect?) -> Unit,
+    onMeasured: (Offset, androidx.compose.ui.geometry.Size) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val density = LocalDensity.current
     val background = if (highlighted) {
         MaterialTheme.colorScheme.errorContainer
     } else {
@@ -813,14 +823,11 @@ private fun TrashZone(
             .border(1.dp, ink.copy(alpha = 0.4f), CircleShape)
             .size(56.dp)
             .onGloballyPositioned { coordinates ->
-                val origin = coordinates.positionInRoot()
-                val pad = with(density) { 12.dp.toPx() }
-                onBounds(
-                    androidx.compose.ui.geometry.Rect(
-                        origin.x - pad,
-                        origin.y - pad,
-                        origin.x + coordinates.size.width + pad,
-                        origin.y + coordinates.size.height + pad,
+                onMeasured(
+                    coordinates.positionInRoot(),
+                    androidx.compose.ui.geometry.Size(
+                        coordinates.size.width.toFloat(),
+                        coordinates.size.height.toFloat(),
                     ),
                 )
             },

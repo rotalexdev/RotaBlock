@@ -267,7 +267,14 @@ private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics
             .firstOrNull { it.multiple && it.children.isNotEmpty() }
         val isLastCandidate = nextSlot == null
         if (local < count || isLastCandidate) {
-            return DropTarget(block.block.id, slotIndex, local.coerceIn(0, count))
+            val centeredChild = children.getOrNull(cursor + local)
+            val insideCenteredChild = centeredChild != null &&
+                centeredChild.rect.center.y == point.y &&
+                point.x >= centeredChild.rect.left &&
+                point.x <= centeredChild.rect.right
+            if (!insideCenteredChild) {
+                return DropTarget(block.block.id, slotIndex, local.coerceIn(0, count))
+            }
         }
         cursor += count
     }
