@@ -539,13 +539,49 @@ class EditorStore(
      * text must reproject without a new error: the same checks a paste makes.
      */
     fun acceptsTemplateAt(reference: SlotRef, template: BlockTemplate): Boolean {
+        val category = activeMapping().categories[template.kind] ?: return false
+        return slotAccepts(reference, template.insertionText, category)
+    }
+
+    /**
+     * The category of the parked block at [index], or `null` outside the lane's bounds.
+     */
+    fun parkedCategory(index: Int): SlotCategory? = parkedBlocks.getOrNull(index)?.category
+
+    /**
+     * Whether a block with [text] and [category] may go back into the document at [reference].
+     *
+     * The slot must be able to take another child and accept the category, and the text must reproject
+     * without a new error: the same checks a paste makes.
+     */
+    fun acceptsParkedAt(reference: SlotRef, text: String, category: SlotCategory): Boolean =
+        slotAccepts(reference, text, category)
+
+    /**
+     * Puts the parked block matching [text] and [category] back at [reference] as one undoable
+     * interaction, removing it from the lane.
+     *
+     * Nothing happens, and the block stays parked, when [acceptsParkedAt] refuses the drop or no parked
+     * block matches.
+     */
+    fun insertParkedAt(reference: SlotRef, text: String, category: SlotCategory): Boolean {
+        val index = parkedBlocks.indexOfFirst { parked ->
+            parked.text == text && parked.category == category
+        }
+        if (index < 0 || !acceptsParkedAt(reference, text, category)) return false
+        commit()
+        if (!pasteAt(reference, text)) return false
+        parkedBlocks = parkedBlocks.toMutableList().also { it.removeAt(index) }
+        return true
+    }
+
+    private fun slotAccepts(reference: SlotRef, text: String, category: SlotCategory): Boolean {
         val slot = snapshot.tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
             ?: return false
         if (reference.index > slot.children.size) return false
         if (!slot.multiple && slot.children.isNotEmpty()) return false
-        val category = activeMapping().categories[template.kind] ?: return false
         if (!slot.category.accepts(category)) return false
-        return pasteParses(reference.owner.id, reference.slotIndex, reference.index, template.insertionText, category)
+        return pasteParses(reference.owner.id, reference.slotIndex, reference.index, text, category)
     }
 
     /**

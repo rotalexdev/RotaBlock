@@ -32,7 +32,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.language.NodeKind
-import dev.rotalex.rotablock.ui.block.encodeTemplatePayload
+import dev.rotalex.rotablock.ui.block.PalettePayload
+import dev.rotalex.rotablock.ui.block.encodePalettePayload
 import dev.rotalex.rotablock.ui.block.templateTransferData
 
 @Composable
@@ -170,7 +171,9 @@ private fun TemplateChip(template: BlockTemplate, onClick: () -> Unit, modifier:
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = RoundedCornerShape(7.dp),
         modifier = modifier
-            .dragAndDropSource(transferData = { templateTransferData(encodeTemplatePayload(template)) })
+            .dragAndDropSource(transferData = {
+                templateTransferData(encodePalettePayload(PalettePayload.Template(template)))
+            })
             .height(34.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)) {

@@ -29,6 +29,38 @@ class EditorStorePaletteDropTest {
     }
 
     @Test
+    fun aParkedBlockDropsBackIntoTheDocument() {
+        val store = EditorStore("[1, 2, 3]")
+        val array = document(store.snapshot.tree)
+        val first = array.slots.single().children.first()
+        store.parkBlock(first.id)
+        val category = store.parkedCategory(0)!!
+        val afterParking = document(store.snapshot.tree)
+        val reference = SlotRef(BlockRef(afterParking.id), 0, 2)
+
+        assertTrue(store.acceptsParkedAt(reference, "1", category))
+        assertTrue(store.insertParkedAt(reference, "1", category))
+
+        assertEquals("[2, 3, 1]", store.snapshot.text)
+        assertTrue(store.scratchBlocks.isEmpty())
+    }
+
+    @Test
+    fun aParkedBlockRefusedByTheSlotStaysParked() {
+        val store = EditorStore("""{"a": [1, 2]}""")
+        val document = document(store.snapshot.tree)
+        val array = document.slots.single().children.single().slots.single().children.single()
+        store.parkBlock(array.slots.single().children.first().id)
+        val category = store.parkedCategory(0)!!
+        val reference = SlotRef(BlockRef(document.id), 0, 1)
+
+        assertFalse(store.acceptsParkedAt(reference, "1", category))
+        assertFalse(store.insertParkedAt(reference, "1", category))
+
+        assertEquals(listOf("1"), store.scratchBlocks)
+    }
+
+    @Test
     fun aTemplateDropOnAnOccupiedSingleSlotIsRefused() {
         val store = EditorStore("""{"a": 1}""")
         val document = document(store.snapshot.tree)
