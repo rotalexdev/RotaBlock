@@ -59,6 +59,7 @@ class KotlinBlockMapping : BlockMapping {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         }
         KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY -> bodyContainer(node, context)
+        KotlinKinds.IF_EXPRESSION, KotlinKinds.WHILE_STATEMENT -> conditional(node, context)
         KotlinKinds.LAMBDA_LITERAL, KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
@@ -79,6 +80,67 @@ class KotlinBlockMapping : BlockMapping {
             context.carve(node),
             anchor = node,
             label = headerLabel(node.kind) ?: jumpLabel(node, context),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun conditional(node: DomNode, context: ProjectionContext): BlockNode {
+        val condition = node.children.firstOrNull()
+            ?: return context.block(
+                node.kind,
+                node.range,
+                context.carve(node),
+                anchor = node,
+                label = headerLabel(node.kind),
+                valueKind = valueKindOf(node, context),
+            )
+        val parts = mutableListOf<BlockPart>()
+        parts += BlockPart.Field(
+            context.field("open", slice(context, node.range.start, condition.range.start), editable = false),
+        )
+        parts += BlockPart.Slot(
+            context.slot(
+                category = SlotCategory.EXPRESSION,
+                children = listOfNotNull(context.child(condition)),
+                multiple = false,
+                range = condition.range,
+                valueKind = ValueKind.BOOLEAN,
+                expects = "condition",
+            ),
+        )
+        var cursor = condition.range.end
+        node.children.drop(1).forEach { child ->
+            if (child.range.start > cursor) {
+                parts += BlockPart.Field(
+                    context.field(
+                        "separator",
+                        slice(context, cursor, child.range.start),
+                        editable = false,
+                        range = TextRange(cursor, child.range.start),
+                    ),
+                )
+            }
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.OPAQUE,
+                    children = listOfNotNull(context.child(child)),
+                    multiple = false,
+                    range = child.range,
+                ),
+            )
+            cursor = child.range.end
+        }
+        if (cursor < node.range.end) {
+            parts += BlockPart.Field(
+                context.field("close", slice(context, cursor, node.range.end), editable = false),
+            )
+        }
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
+            anchor = node,
+            label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
     }
