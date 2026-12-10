@@ -45,6 +45,21 @@ internal object KotlinKinds {
     val THIS: NodeKind = NodeKind("kotlin.this_expression")
     val SUPER: NodeKind = NodeKind("kotlin.super_expression")
     val ARRAY_LITERAL: NodeKind = NodeKind("kotlin.collection_literal")
+    val INTEGER_LITERAL: NodeKind = NodeKind("kotlin.integer_literal")
+    val REAL_LITERAL: NodeKind = NodeKind("kotlin.real_literal")
+    val STRING_LITERAL: NodeKind = NodeKind("kotlin.string_literal")
+    val CHARACTER_LITERAL: NodeKind = NodeKind("kotlin.character_literal")
+    val BOOLEAN_LITERAL: NodeKind = NodeKind("kotlin.boolean_literal")
+    val NULL_LITERAL: NodeKind = NodeKind("kotlin.null_literal")
+
+    val literals: Set<NodeKind> = setOf(
+        INTEGER_LITERAL,
+        REAL_LITERAL,
+        STRING_LITERAL,
+        CHARACTER_LITERAL,
+        BOOLEAN_LITERAL,
+        NULL_LITERAL,
+    )
 
     val statements: Set<NodeKind> = setOf(
         IF_EXPRESSION, WHILE_STATEMENT, DO_WHILE_STATEMENT, FOR_STATEMENT, RETURN_STATEMENT,
@@ -68,5 +83,5 @@ internal object KotlinKinds {
     )
 
     val handled: Set<NodeKind> =
-        setOf(NodeKind.ROOT, SOURCE_FILE) + declarations + containers + statements + expressions
+        setOf(NodeKind.ROOT, SOURCE_FILE) + declarations + containers + statements + expressions + literals
 }

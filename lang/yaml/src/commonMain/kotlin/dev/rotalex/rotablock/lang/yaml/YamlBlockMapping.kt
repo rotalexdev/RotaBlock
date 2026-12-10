@@ -221,7 +221,7 @@ class YamlBlockMapping : BlockMapping {
         node.range,
         listOf(BlockPart.Field(context.field("literal", context.textOf(node), editable = true, range = node.range))),
         anchor = node,
-        valueKind = valueKindOf(node.kind),
+        valueKind = scalarValueKind(node),
     )
 
     private fun slice(context: ProjectionContext, start: Int, end: Int): String =
@@ -232,18 +232,29 @@ class YamlBlockMapping : BlockMapping {
         YamlKinds.BLOCK_SEQUENCE, YamlKinds.FLOW_SEQUENCE -> ValueKind.ARRAY
         YamlKinds.BLOCK_NODE, YamlKinds.FLOW_NODE, YamlKinds.DOCUMENT ->
             node.children.singleOrNull()?.let(::blockKindOf) ?: ValueKind.UNKNOWN
-        else -> valueKindOf(node.kind)
+        else -> scalarValueKind(node)
     }
 
-    private fun valueKindOf(kind: NodeKind): ValueKind = when (kind.id) {
-        "yaml.string_scalar", "yaml.double_quote_scalar", "yaml.single_quote_scalar", "yaml.block_scalar" ->
-            ValueKind.STRING
-        "yaml.integer_scalar", "yaml.float_scalar" -> ValueKind.NUMBER
-        "yaml.boolean_scalar" -> ValueKind.BOOLEAN
-        "yaml.null_scalar" -> ValueKind.NULL
+    private fun scalarValueKind(node: DomNode): ValueKind = when (node.kind) {
+        YamlKinds.PLAIN_SCALAR ->
+            node.children.singleOrNull()?.let(::scalarValueKind) ?: ValueKind.UNKNOWN
+        in STRING_SCALAR_KINDS -> ValueKind.STRING
+        in NUMBER_SCALAR_KINDS -> ValueKind.NUMBER
+        YamlKinds.BOOLEAN_SCALAR -> ValueKind.BOOLEAN
+        YamlKinds.NULL_SCALAR -> ValueKind.NULL
         else -> ValueKind.UNKNOWN
     }
 }
+
+private val STRING_SCALAR_KINDS = setOf(
+    YamlKinds.STRING_SCALAR,
+    YamlKinds.SINGLE_QUOTE_SCALAR,
+    YamlKinds.DOUBLE_QUOTE_SCALAR,
+    YamlKinds.BLOCK_SCALAR,
+    YamlKinds.TIMESTAMP_SCALAR,
+)
+
+private val NUMBER_SCALAR_KINDS = setOf(YamlKinds.INTEGER_SCALAR, YamlKinds.FLOAT_SCALAR)
 
 private val PAIR_TEMPLATE = BlockTemplate("pair", YamlKinds.BLOCK_PAIR, "key: value", "")
 
