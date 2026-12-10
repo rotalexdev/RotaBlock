@@ -9,6 +9,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
@@ -156,8 +157,11 @@ fun BlockCanvas(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    var zoom by remember { mutableStateOf(CanvasZoom.DEFAULT) }
     val typography = MaterialTheme.typography.bodyMedium
-    val metrics = remember(density) { BlockMetrics(grid = with(density) { 4.dp.toPx() }) }
+    val metrics = remember(density, zoom) {
+        BlockMetrics(grid = CanvasZoom.gridFor(zoom, with(density) { 4.dp.toPx() }))
+    }
     val textStyle = remember(metrics, typography, density) {
         typography.copy(
             fontFamily = FontFamily.Monospace,
@@ -366,6 +370,30 @@ fun BlockCanvas(
                                     true
                                 }
                             }
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Equals -> {
+                        if ((event.isCtrlPressed || event.isMetaPressed) && !event.isShiftPressed) {
+                            zoom = CanvasZoom.scaled(zoom, 1.1f)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Minus -> {
+                        if (event.isCtrlPressed || event.isMetaPressed) {
+                            zoom = CanvasZoom.scaled(zoom, 0.9f)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Zero -> {
+                        if (event.isCtrlPressed || event.isMetaPressed) {
+                            zoom = CanvasZoom.DEFAULT
+                            true
                         } else {
                             false
                         }
@@ -582,6 +610,13 @@ fun BlockCanvas(
                                 }
                             },
                         )
+                    }
+                    .pointerInput(zoom) {
+                        detectTransformGestures { _, _, pinchZoom, _ ->
+                            if (pinchZoom != 1f) {
+                                zoom = CanvasZoom.scaled(zoom, pinchZoom)
+                            }
+                        }
                     }
                     .pointerInput(layout) {
                         detectDragGestures(
