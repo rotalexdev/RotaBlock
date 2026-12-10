@@ -53,6 +53,7 @@ internal object JavaKinds {
     val THIS: NodeKind = NodeKind("java.this")
     val SUPER: NodeKind = NodeKind("java.super")
     val CLASS_LITERAL: NodeKind = NodeKind("java.class_literal")
+    val VARIABLE_DECLARATOR: NodeKind = NodeKind("java.variable_declarator")
     val DECIMAL_INTEGER_LITERAL: NodeKind = NodeKind("java.decimal_integer_literal")
     val HEX_INTEGER_LITERAL: NodeKind = NodeKind("java.hex_integer_literal")
     val OCTAL_INTEGER_LITERAL: NodeKind = NodeKind("java.octal_integer_literal")
@@ -101,5 +102,5 @@ internal object JavaKinds {
         INSTANCEOF, LAMBDA, ARRAY_ACCESS, FIELD_ACCESS, THIS, SUPER, CLASS_LITERAL, SWITCH_EXPRESSION,
     )
 
-    val handled: Set<NodeKind> = setOf(NodeKind.ROOT, PROGRAM) + declarations + containers + statements + expressions + literals
+    val handled: Set<NodeKind> = setOf(NodeKind.ROOT, PROGRAM, VARIABLE_DECLARATOR) + declarations + containers + statements + expressions + literals
 }
