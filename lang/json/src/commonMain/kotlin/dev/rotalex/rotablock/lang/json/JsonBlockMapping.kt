@@ -59,7 +59,7 @@ class JsonBlockMapping : BlockMapping {
         valueKind: ValueKind,
         templates: List<BlockTemplate>,
     ): BlockNode {
-        val children = node.children
+        val children = node.children.filterNot(::isStraySeparator)
         val start = node.range.start
         val end = node.range.end
         if (children.isEmpty()) {
@@ -198,6 +198,9 @@ class JsonBlockMapping : BlockMapping {
         else -> ValueKind.UNKNOWN
     }
 }
+
+private fun isStraySeparator(node: DomNode): Boolean =
+    node.kind == NodeKind.ERROR && node.range.length == 1 && node.text() == ","
 
 private val MEMBER_TEMPLATE = BlockTemplate("member", JsonKinds.PAIR, "\"key\": null", "")
 
