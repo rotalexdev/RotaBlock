@@ -45,6 +45,10 @@ internal object KotlinKinds {
     val SUPER: NodeKind = NodeKind("kotlin.super_expression")
     val ARRAY_LITERAL: NodeKind = NodeKind("kotlin.collection_literal")
     val INTEGER_LITERAL: NodeKind = NodeKind("kotlin.integer_literal")
+    val HEX_LITERAL: NodeKind = NodeKind("kotlin.hex_literal")
+    val BIN_LITERAL: NodeKind = NodeKind("kotlin.bin_literal")
+    val LONG_LITERAL: NodeKind = NodeKind("kotlin.long_literal")
+    val UNSIGNED_LITERAL: NodeKind = NodeKind("kotlin.unsigned_literal")
     val REAL_LITERAL: NodeKind = NodeKind("kotlin.real_literal")
     val STRING_LITERAL: NodeKind = NodeKind("kotlin.string_literal")
     val CHARACTER_LITERAL: NodeKind = NodeKind("kotlin.character_literal")
@@ -53,6 +57,10 @@ internal object KotlinKinds {
 
     val literals: Set<NodeKind> = setOf(
         INTEGER_LITERAL,
+        HEX_LITERAL,
+        BIN_LITERAL,
+        LONG_LITERAL,
+        UNSIGNED_LITERAL,
         REAL_LITERAL,
         STRING_LITERAL,
         CHARACTER_LITERAL,
