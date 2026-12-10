@@ -125,6 +125,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check the plan references
-        run: python3 tools/plan_policy.py .
+        run: bash scripts/plan-policy.sh .
       - name: Test the plan check
-        run: python3 -m unittest discover -s tools -p 'test_*.py'
+        run: bash scripts/run-script-tests.sh

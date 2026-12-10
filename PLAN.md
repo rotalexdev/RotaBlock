@@ -1257,7 +1257,7 @@ exit-observable output.
 
 ### 10.5 Documentation checks
 
-`PLAN.md` is checked by `tools/plan_policy.py` in CI, because a reference that does not resolve is a
+`PLAN.md` is checked by `scripts/plan-policy.sh` in CI, because a reference that does not resolve is a
 defect and not a style issue (`§1`):
 
 - every `P-`, `DEP-`, `I-`, `R-`, `D-`, `Q-`, `M-` reference resolves to a definition row of this file,
