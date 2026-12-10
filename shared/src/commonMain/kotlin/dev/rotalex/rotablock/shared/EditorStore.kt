@@ -114,6 +114,16 @@ class EditorStore(
     var clipboardCategory: SlotCategory? = null
         private set
 
+    /**
+     * Blocks parked outside the document: their own texts, in the order they were parked.
+     *
+     * The lane is not part of the snapshot: parking a block deletes it from the document as one
+     * undoable interaction, and undoing that interaction brings the document back without touching
+     * the lane. A parked block is never compiled and never saved.
+     */
+    var scratchBlocks by mutableStateOf<List<String>>(emptyList())
+        private set
+
     private val past = ArrayDeque<String>()
 
     private val future = ArrayDeque<String>()
@@ -535,6 +545,28 @@ class EditorStore(
         val tree = advance(BlockEdit.ReplaceWithText(reference, text)) ?: return
         val created = tree.block(owner)?.slots?.getOrNull(slotIndex)?.children?.getOrNull(reference.index)
         focusOn(created?.let(::focusInside))
+    }
+
+    /**
+     * Parks [block] in the scratch lane: copies its text there and deletes it from the document as
+     * one undoable interaction.
+     *
+     * Nothing happens when the block is not in the tree or cannot be deleted.
+     */
+    fun parkBlock(block: BlockId) {
+        val target = snapshot.tree.block(block) ?: return
+        if (deletable(block) == null) return
+        val text = textOf(target)
+        delete(block)
+        scratchBlocks = scratchBlocks + text
+    }
+
+    /**
+     * Removes the parked block at [index] from the lane. Nothing happens outside its bounds.
+     */
+    fun takeFromScratch(index: Int) {
+        if (index !in scratchBlocks.indices) return
+        scratchBlocks = scratchBlocks.toMutableList().also { it.removeAt(index) }
     }
 
     /**
