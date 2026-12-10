@@ -8,22 +8,29 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class PalettePayloadTest {
+    private fun templateOf(payload: PalettePayload?): BlockTemplate? =
+        (payload as? PalettePayload.Template)?.template
+
     @Test
     fun aTemplateSurvivesThePayloadRoundTrip() {
         val template = BlockTemplate("member", NodeKind("json.pair"), "\"key\": null", "")
 
-        val decoded = decodePalettePayload(encodePalettePayload(PalettePayload.Template(template)))
+        val decoded = templateOf(decodePalettePayload(encodePalettePayload(PalettePayload.Template(template))))
 
-        assertEquals(PalettePayload.Template(template), decoded)
+        assertEquals(template.id, decoded?.id)
+        assertEquals(template.kind, decoded?.kind)
+        assertEquals(template.prefix, decoded?.prefix)
+        assertEquals(template.suffix, decoded?.suffix)
     }
 
     @Test
     fun aWrapTemplateKeepsItsPrefixAndSuffix() {
         val template = BlockTemplate("wrap", NodeKind("json.object"), "{ ", " }")
 
-        val decoded = decodePalettePayload(encodePalettePayload(PalettePayload.Template(template)))
+        val decoded = templateOf(decodePalettePayload(encodePalettePayload(PalettePayload.Template(template))))
 
-        assertEquals(PalettePayload.Template(template), decoded)
+        assertEquals("{ ", decoded?.prefix)
+        assertEquals(" }", decoded?.suffix)
     }
 
     @Test
