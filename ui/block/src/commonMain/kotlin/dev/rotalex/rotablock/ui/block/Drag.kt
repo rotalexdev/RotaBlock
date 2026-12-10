@@ -97,8 +97,6 @@ private fun nearestTarget(layout: BlockLayout, tree: BlockTree, point: Offset, m
         placed.children.forEach(::visit)
     }
     layout.blocks.forEach(::visit)
-    // The root holds the top-level stack: dragging over the paper near the stack names a
-    // position in it, exactly as inside a container mouth does.
     tree.root.slots.forEachIndexed { slotIndex, slot ->
         if (slot.multiple && layout.blocks.isNotEmpty()) {
             layout.blocks.forEachIndexed { index, child ->
@@ -170,8 +168,6 @@ fun insertionRectFor(layout: BlockLayout, tree: BlockTree, target: DropTarget, m
     layout.ghost?.let { ghost ->
         if (ghost.blockId == target.ownerId && ghost.slotIndex == target.slotIndex) return ghost.rect
     }
-    // The root has no placed block of its own: its marker spans the top-level stack, but only
-    // when the target really names the root, verified against the tree.
     if (target.ownerId == tree.root.id && layout.blocks.isNotEmpty()) {
         val slot = tree.root.slots.getOrNull(target.slotIndex) ?: return null
         if (!slot.multiple || target.index !in 0..layout.blocks.size) return null
@@ -250,8 +246,6 @@ private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics
         return DropTarget(block.block.id, slotIndex, 0)
     }
 
-    // The layout places every slot's children into one mouth stack, in slot order, so scanning
-    // the placed children in order names both the slot and the index inside that slot.
     var cursor = 0
     for ((slotIndex, slot) in block.block.slots.withIndex()) {
         if (!slot.multiple || slot.children.isEmpty()) continue

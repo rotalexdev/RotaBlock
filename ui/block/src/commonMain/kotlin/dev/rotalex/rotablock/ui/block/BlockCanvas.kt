@@ -397,7 +397,6 @@ fun BlockCanvas(
                     }
                 }
                 if (isDragging && dragged != null && overTrash) {
-                    // No insertion marker anywhere while the pointer is over the trash.
                 } else if (isDragging && dragged != null && dropTarget != null && dropAccepted) {
                     val marker = insertionRectFor(layout, tree, dropTarget!!, metrics)
                     if (marker != null) {
