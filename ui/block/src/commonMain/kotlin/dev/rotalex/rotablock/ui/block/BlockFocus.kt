@@ -113,7 +113,7 @@ enum class SelectAllIntent { None, SelectDocument }
 
 /** What `Ctrl+A` does at [focus]: a field owns the key, everything else selects the document. */
 fun selectAllIntent(focus: BlockFocus?): SelectAllIntent = when (focus) {
-    is BlockFocus.Field, is BlockFocus.Slot -> SelectAllIntent.None
+    is BlockFocus.Field -> SelectAllIntent.None
     else -> SelectAllIntent.SelectDocument
 }
 
