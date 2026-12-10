@@ -58,7 +58,8 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.CLASS_BODY, KotlinKinds.ENUM_CLASS_BODY -> {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         }
-        KotlinKinds.FUNCTION_BODY, KotlinKinds.LAMBDA_LITERAL -> {
+        KotlinKinds.FUNCTION_BODY -> bodyContainer(node, context)
+        KotlinKinds.LAMBDA_LITERAL, KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
         in KotlinKinds.literals -> context.block(
@@ -145,13 +146,29 @@ class KotlinBlockMapping : BlockMapping {
         }
     }
 
+    private fun bodyContainer(node: DomNode, context: ProjectionContext): BlockNode {
+        val statements = node.children.singleOrNull { child -> child.kind == KotlinKinds.STATEMENTS }
+        return if (statements == null) {
+            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
+        } else {
+            container(
+                node,
+                context,
+                SlotCategory.STATEMENT,
+                listOf(STATEMENT_TEMPLATE),
+                members = statements.children,
+            )
+        }
+    }
+
     private fun container(
         node: DomNode,
         context: ProjectionContext,
         category: SlotCategory,
         templates: List<BlockTemplate>,
+        members: List<DomNode> = node.children,
     ): BlockNode {
-        val children = node.children
+        val children = members
         val start = node.range.start
         val end = node.range.end
         if (children.isEmpty()) {

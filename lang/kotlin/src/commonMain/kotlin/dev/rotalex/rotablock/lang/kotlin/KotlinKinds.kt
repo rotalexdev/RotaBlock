@@ -15,6 +15,7 @@ internal object KotlinKinds {
     val CLASS_BODY: NodeKind = NodeKind("kotlin.class_body")
     val ENUM_CLASS_BODY: NodeKind = NodeKind("kotlin.enum_class_body")
     val FUNCTION_BODY: NodeKind = NodeKind("kotlin.function_body")
+    val STATEMENTS: NodeKind = NodeKind("kotlin.statements")
     val LAMBDA_LITERAL: NodeKind = NodeKind("kotlin.lambda_literal")
     val IF_EXPRESSION: NodeKind = NodeKind("kotlin.if_expression")
     val WHILE_STATEMENT: NodeKind = NodeKind("kotlin.while_statement")
@@ -82,7 +83,7 @@ internal object KotlinKinds {
     )
 
     val containers: Set<NodeKind> = setOf(
-        CLASS_BODY, ENUM_CLASS_BODY, FUNCTION_BODY, LAMBDA_LITERAL,
+        CLASS_BODY, ENUM_CLASS_BODY, FUNCTION_BODY, LAMBDA_LITERAL, STATEMENTS,
     )
 
     val expressions: Set<NodeKind> = setOf(
