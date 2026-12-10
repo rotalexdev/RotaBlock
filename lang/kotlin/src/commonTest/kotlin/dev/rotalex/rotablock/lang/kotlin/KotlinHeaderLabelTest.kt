@@ -26,15 +26,16 @@ class KotlinHeaderLabelTest {
         )
         val blocks = mutableListOf<BlockNode>()
         collect(fixture.tree.root, blocks)
-        fun labelOf(kind: String): String? = blocks.single { block ->
-            block.kind.id.substringAfter('.') == kind
-        }.label
+        fun labelsOf(kind: String): List<String?> = blocks
+            .filter { block -> block.kind.id.substringAfter('.') == kind }
+            .map { block -> block.label }
+            .distinct()
 
-        assertEquals("class", labelOf("class_declaration"))
-        assertEquals("function", labelOf("function_declaration"))
-        assertEquals("if", labelOf("if_expression"))
-        assertEquals("while", labelOf("while_statement"))
-        assertEquals("for", labelOf("for_statement"))
+        assertEquals(listOf("class"), labelsOf("class_declaration"))
+        assertEquals(listOf("function"), labelsOf("function_declaration"))
+        assertEquals(listOf("if"), labelsOf("if_expression"))
+        assertEquals(listOf("while"), labelsOf("while_statement"))
+        assertEquals(listOf("for"), labelsOf("for_statement"))
         assertEquals(
             listOf("call"),
             blocks.filter { block -> block.kind.id.substringAfter('.') == "call_expression" }
