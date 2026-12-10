@@ -170,7 +170,7 @@ private fun TemplateChip(template: BlockTemplate, onClick: () -> Unit, modifier:
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = RoundedCornerShape(7.dp),
         modifier = modifier
-            .dragAndDropSource { templateTransferData(encodeTemplatePayload(template)) }
+            .dragAndDropSource(transferData = { templateTransferData(encodeTemplatePayload(template)) })
             .height(34.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
