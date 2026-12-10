@@ -1,20 +1,7 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '0 4 * * *'
   workflow_dispatch:
-    inputs:
-      mode:
-        description: Channel to publish
-        required: false
-        default: nightly
-        type: choice
-        options:
-          - nightly
-          - stable
 
 permissions:
   contents: read
@@ -44,14 +31,14 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          MODE: ${{ inputs.mode }}
         run: |
           set -euo pipefail
           git fetch origin dev --force --tags
-          channel=nightly
-          if [ "$EVENT" = "workflow_dispatch" ] && [ "$REF" = "refs/heads/main" ] && [ "$MODE" = "stable" ]; then
-            channel=stable
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Stable releases are dispatched from main only."
+            exit 1
           fi
+          channel=stable
           last_tag=$(git tag --list 'v*' --sort=-v:refname | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | awk 'NR == 1' || true)
           base=0.0.0
           start=""
@@ -60,25 +47,19 @@ jobs:
             tag_tree=$(git rev-parse "$last_tag^{tree}")
             start=$(git log --format='%H %T' origin/dev | awk -v t="$tag_tree" '$2 == t && !found { print $1; found = 1 }')
           fi
-          if [ "$channel" = "stable" ]; then
-            end_tree=$(git rev-parse 'HEAD^{tree}')
-            end=$(git log --format='%H %T' origin/dev | awk -v t="$end_tree" '$2 == t && !found { print $1; found = 1 }')
-            if [ -z "$end" ]; then
-              echo "::error::The release tree does not match any dev commit."
-              exit 1
-            fi
-            if [ -n "$start" ] && [ "$start" = "$end" ]; then
-              echo "::error::The release tree was already released as $last_tag."
-              exit 1
-            fi
-            target=$(git rev-parse HEAD)
-            range=${start:+$start..}$end
-            channel_args=(--channel stable)
-          else
-            target=$(git rev-parse origin/dev)
-            range=${start:+$start..}origin/dev
-            channel_args=(--channel nightly --date "$(date -u +%Y%m%d)")
+          end_tree=$(git rev-parse 'HEAD^{tree}')
+          end=$(git log --format='%H %T' origin/dev | awk -v t="$end_tree" '$2 == t && !found { print $1; found = 1 }')
+          if [ -z "$end" ]; then
+            echo "::error::The release tree does not match any dev commit."
+            exit 1
           fi
+          if [ -n "$start" ] && [ "$start" = "$end" ]; then
+            echo "::error::The release tree was already released as $last_tag."
+            exit 1
+          fi
+          target=$(git rev-parse HEAD)
+          range=${start:+$start..}$end
+          channel_args=(--channel stable)
           git log --format=%s "$range" | bash scripts/release-version.sh --base "$base" "${channel_args[@]}" --format actions >> "$GITHUB_OUTPUT"
           version=$(grep '^version=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
@@ -275,36 +256,11 @@ jobs:
         run: |
           set -euo pipefail
           ls -l dist
-          if [ "$CHANNEL" = "nightly" ]; then
-            gh release list --limit 100 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName | select(endswith("-nightly"))' | while IFS= read -r old_tag; do
-              if [ "$old_tag" != "$TAG" ]; then
-                gh release delete "$old_tag" --yes --cleanup-tag
-              fi
-            done
-            if gh release view nightly >/dev/null 2>&1; then
-              gh release delete nightly --yes --cleanup-tag
-            fi
-            if gh release view "$TAG" >/dev/null 2>&1; then
-              gh release delete "$TAG" --yes --cleanup-tag
-            fi
-          fi
-          release_args=()
-          if [ "$CHANNEL" = "nightly" ]; then
-            release_args+=(--prerelease)
-          else
-            release_args+=(--latest)
-          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            if [ "$CHANNEL" = "stable" ]; then
-              gh release edit "$TAG" --notes-file /tmp/changelog-section/changelog-section.md "${release_args[@]}"
-            fi
+            gh release edit "$TAG" --notes-file /tmp/changelog-section/changelog-section.md --latest
             gh release upload "$TAG" dist/* --clobber
           else
-            if [ "$CHANNEL" = "stable" ]; then
-              gh release create "$TAG" dist/* --target "$TARGET" --title "$VERSION" --notes-file /tmp/changelog-section/changelog-section.md "${release_args[@]}"
-            else
-              gh release create "$TAG" dist/* --target "$TARGET" --title "$VERSION" --generate-notes "${release_args[@]}"
-            fi
+            gh release create "$TAG" dist/* --target "$TARGET" --title "$VERSION" --notes-file /tmp/changelog-section/changelog-section.md --latest
           fi
 
   changelog-commit:
