@@ -269,6 +269,22 @@ palette half:
 | Zoom the canvas | Zoom controls (Blockly) | Density only | `Q-7` |
 | Recover a deleted block | Trashcan flyout (Blockly) | Undo (§7.5) | No action: undo is the recovery model |
 
+A third reference, studied in the same pass, is CodeAssist (`lang/block-api`, `lang/block-impl`): a
+projectional block editor over Java and Kotlin built on the same ideas — shared DOM, gap carving,
+typed slots, surgical `DocumentEdit` round-trips. Its API is a more mature product around the same
+contracts, so it is used as a transfer list, never as a port. What is taken, adapted or rejected:
+
+| From CodeAssist | Verdict here |
+| --- | --- |
+| Runs of siblings: `MoveRange` / `DeleteRange` / `WrapRange` over one list slot | **Taken as `M-14`**: a range is one span from the first block's start to the last block's end, removed and re-inserted through this plan's layout policy (§6.7), never re-indented by the engine. A range inside the dragged span, or onto its own place, compiles to nothing. |
+| `BlockTemplate` with a placeholder (`BlockTemplate.PLACEHOLDER`), a declared category and the hole categories it opens | **Adapted**: our template is prefix/suffix (§6.6); placeholders stay a mapping concern for languages whose templates open holes (Java/Kotlin, §8.8), and a template's expected kind must be declared so tap-insert and drag targets can filter before compiling. |
+| Expected `ValueKind` per slot position (`expectedValueKind`: a condition expects BOOLEAN) | **Taken**: the slot's expected kind is part of the mapping's reading of a position (§8.8), driving socket shapes and drop acceptance alongside `SlotCategory`, never replacing it. |
+| `BlockDialect`: per-language label, category, leaf role and syntactic value-kind guesses beside the decomposition | **Taken as the shape of §8.8**: a language module declares its dialect reading next to its mapping; the engine stays language-blind and never learns Java or Kotlin strings. |
+| Call-chain collapse (fluent chains as one block with `name`/`name1` fields and an argument slot per argument) | **Deferred to the languages that need it** (§8.8): it is a mapping decomposition choice, not an engine feature. |
+| Re-indentation of moved statements to their new depth (`reindent`, `indentAt`, `indentUnit`) | **Rejected for the engine**: whitespace is a per-language layout policy here (§6.7, D-21). A language whose layout needs re-indentation declares it in its policy; the compiler never guesses indentation. |
+| Counter-based block ids (`b0`, `b1`, …) | **Rejected**: ids are stable parse paths here (§6.4, D-19), because a counter invalidates focus, selection and drag state on every edit that precedes a block. |
+| Scratch stacks beside the file (`.platform/blocks/`), palette seeded from real projected blocks and symbols, outline pages per function, pan/zoom canvas | **Product surface, not contracts**: recorded as directions for the host (§9.11) only where they fit a document-per-file editor; nothing here enters `:core:*`. |
+
 ---
 
 ## 5. Architecture
@@ -917,6 +933,49 @@ project as elements of its slot; the ownership rules of §6.8 are not yet enforc
 opens YAML documents by file name extension (`yaml`, `yml`) and projects them through this mapping;
 JSON remains the default for every other name.
 
+### 8.8 Java and Kotlin (future languages)
+
+Java and Kotlin are the next languages after YAML, and they are materially harder than JSON or YAML:
+statements are line-separated, blocks carry braces, expressions nest operators, and a call's arguments
+are positional holes. They are added only by data (§8.5) — a grammar binding, a mapping and a dialect
+reading per language — with no change to `:core:*`. CodeAssist's Java/Kotlin mappings are the
+reference for the decomposition choices below; none of its engine code is adopted.
+
+Each language module declares, next to its mapping, its dialect reading:
+
+| Reading | Java | Kotlin |
+| --- | --- | --- |
+| Header label per kind | `if`, `for`, `while`, `call`, `method`, `class`, … | Same vocabulary, plus `when` clauses |
+| Slot category per kind | Statements, declarations, types, parameters, arguments, expressions | Same, plus lambda bodies as statement lists |
+| Leaf role | `name`, `literal`, `type`, `code` | Same |
+| Produced `ValueKind` | Syntactic: literals, infix operators read from the gap between operands, casts, conditions | Same, plus trailing-lambda calls read as their lambda's kind |
+| Expected `ValueKind` per position | A condition expects BOOLEAN; an initializer expects its declared type; `return` expects the enclosing method's return | Same, plus a lambda's receiver parameter type at its trailing position |
+
+Decomposition decisions carried over, restated in this plan's terms:
+
+- **Containers are one multiple slot.** A compilation unit, a class body and a block body project as
+  chrome around one multiple slot (declarations, or statements), so members and statements insert,
+  move and delete as a list (§6.5) instead of as chrome-separated single slots. An empty body still
+  offers its list slot, anchored inside the braces, so the first statement can be dropped in.
+- **Call collapse is a mapping choice.** A pure-name receiver becomes one editable qualifier field; a
+  fluent chain flattens into one call block with a `name` field per segment and one argument slot per
+  argument, every gap (dots, parens, commas) kept as chrome over its real range. Anything the shape
+  cannot represent falls back to the generic carve.
+- **Kotlin unwraps its wrappers.** Condition and control-body wrapper nodes stay transparent, `when`
+  projects as one clause per entry, and a trailing lambda becomes a body slot of its call, which makes
+  the call a C-block.
+- **Arguments are holes with names.** A missing required parameter is a labelled hole; inserting an
+  argument fills the next hole positionally or by name, and removing one takes its comma with it. This
+  is two layout-policy rules (insertion separator, deletion span) in the language module, not engine
+  argument machinery.
+- **Layout stays with the language.** Moving a run re-indents only if the language's layout policy
+  says so (§6.7); the compiler never synthesizes indentation, and a statement list's separator is the
+  policy's line-break rule, so a moved statement keeps its own text verbatim.
+
+Acceptance for each of Java and Kotlin is the same bar as §8.4: the three conformance suites (§8.6),
+golden tests for every edit intent the language supports, and byte-for-byte round-trip of untouched
+source including comments.
+
 ---
 
 ## 9. Interaction model
@@ -1428,6 +1487,8 @@ text behaviour is unverified.
 | `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Duplicate by `Ctrl+D` and by the block menu; wrap templates come from the mapping and only parse-clean wraps are offered |
 | `M-12` | Block clipboard | Copy holds a block's text and category in the store's clipboard; cut copies and deletes as one undoable interaction; paste inserts after the focus (or at the slot's end) only when the slot accepts the category and the pasted text reprojects without a new error, as one undoable interaction (§7.5) | Not started |
 | `M-13` | Keyboard move mode | `M` lifts the focused block; arrows step between the slot positions the block's category accepts (§9.8), showing the same insertion marker a pointer drag shows; `Enter` drops as one `Move`, `Escape` cancels without editing (§7.5) | Not started |
+| `M-14` | Sibling ranges | `MoveRange` / `DeleteRange` / `WrapRange` over consecutive siblings of one multiple slot, compiled through the language's layout policy (§6.5, §6.7); a range into itself or onto its own place compiles to nothing | Not started |
+| `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Not started |
 
 ---
 
