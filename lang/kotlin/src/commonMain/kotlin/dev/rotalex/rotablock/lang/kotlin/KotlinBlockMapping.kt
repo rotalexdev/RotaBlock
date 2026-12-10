@@ -58,7 +58,8 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.CLASS_BODY, KotlinKinds.ENUM_CLASS_BODY -> {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         }
-        KotlinKinds.FUNCTION_BODY, KotlinKinds.LAMBDA_LITERAL -> {
+        KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY -> bodyContainer(node, context)
+        KotlinKinds.LAMBDA_LITERAL, KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
         in KotlinKinds.literals -> context.block(
@@ -77,8 +78,37 @@ class KotlinBlockMapping : BlockMapping {
             node.range,
             context.carve(node),
             anchor = node,
+            label = headerLabel(node.kind) ?: jumpLabel(node, context),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun jumpLabel(node: DomNode, context: ProjectionContext): String? {
+        if (node.kind != KotlinKinds.JUMP_EXPRESSION) return null
+        val head = slice(context, node.range.start, minOf(node.range.end, node.range.start + 9)).trimStart()
+        return when {
+            head.startsWith("return") -> "return"
+            head.startsWith("throw") -> "throw"
+            head.startsWith("break") -> "break"
+            head.startsWith("continue") -> "continue"
+            else -> null
+        }
+    }
+
+    private fun headerLabel(kind: NodeKind): String? = when (kind) {
+        KotlinKinds.CLASS_DECLARATION -> "class"
+        KotlinKinds.OBJECT_DECLARATION, KotlinKinds.COMPANION_OBJECT -> "object"
+        KotlinKinds.FUNCTION_DECLARATION -> "function"
+        KotlinKinds.SECONDARY_CONSTRUCTOR -> "constructor"
+        KotlinKinds.TYPE_ALIAS -> "typealias"
+        KotlinKinds.IF_EXPRESSION -> "if"
+        KotlinKinds.WHILE_STATEMENT -> "while"
+        KotlinKinds.DO_WHILE_STATEMENT -> "do"
+        KotlinKinds.FOR_STATEMENT -> "for"
+        KotlinKinds.TRY_EXPRESSION -> "try"
+        KotlinKinds.WHEN_EXPRESSION -> "when"
+        KotlinKinds.CALL_EXPRESSION -> "call"
+        else -> null
     }
 
     private fun valueKindOf(node: DomNode, context: ProjectionContext): ValueKind = when (node.kind) {
@@ -128,13 +158,29 @@ class KotlinBlockMapping : BlockMapping {
         }
     }
 
+    private fun bodyContainer(node: DomNode, context: ProjectionContext): BlockNode {
+        val statements = node.children.singleOrNull { child -> child.kind == KotlinKinds.STATEMENTS }
+        return if (statements == null) {
+            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
+        } else {
+            container(
+                node,
+                context,
+                SlotCategory.STATEMENT,
+                listOf(STATEMENT_TEMPLATE),
+                members = statements.children,
+            )
+        }
+    }
+
     private fun container(
         node: DomNode,
         context: ProjectionContext,
         category: SlotCategory,
         templates: List<BlockTemplate>,
+        members: List<DomNode> = node.children,
     ): BlockNode {
-        val children = node.children
+        val children = members
         val start = node.range.start
         val end = node.range.end
         if (children.isEmpty()) {
@@ -176,7 +222,7 @@ class KotlinBlockMapping : BlockMapping {
 
 private val MEMBER_TEMPLATE = BlockTemplate("member", KotlinKinds.CLASS_DECLARATION, "class Member\n", "")
 
-private val STATEMENT_TEMPLATE = BlockTemplate("statement", KotlinKinds.RETURN_STATEMENT, "return\n", "")
+private val STATEMENT_TEMPLATE = BlockTemplate("statement", KotlinKinds.JUMP_EXPRESSION, "return\n", "")
 
 private val NUMBER_TYPE_NAMES = setOf(
     "Byte", "Short", "Int", "Long", "Float", "Double", "UByte", "UShort", "UInt", "ULong",
