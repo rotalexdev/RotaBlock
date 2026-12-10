@@ -260,7 +260,9 @@ private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics
         val count = slot.children.size
         val local = (0 until count).count { offset ->
             val child = children.getOrNull(cursor + offset) ?: return@count false
-            point.y > child.rect.center.y
+            point.y > child.rect.center.y ||
+                (point.y == child.rect.center.y &&
+                    (point.x < child.rect.left || point.x > child.rect.right))
         }
         val nextSlot = block.block.slots
             .drop(slotIndex + 1)
