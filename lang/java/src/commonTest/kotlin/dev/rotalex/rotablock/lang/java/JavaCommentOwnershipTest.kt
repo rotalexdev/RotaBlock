@@ -20,7 +20,7 @@ class JavaCommentOwnershipTest {
 
     @Test
     fun deletingAFieldRemovesItsLeadingComment() {
-        val fixture = JavaFixture("class C {\n    int a;\n    // about b\n    int b;\n}\n")
+        val fixture = JavaFixture("class C {\n    int a;\n    $marker\n    int b;\n}\n")
 
         val result = fixture.apply(BlockEdit.Delete(BlockRef(fieldNamed(fixture, "int b").id)))
 
@@ -29,7 +29,7 @@ class JavaCommentOwnershipTest {
 
     @Test
     fun movingAFieldMovesItsLeadingComment() {
-        val fixture = JavaFixture("class C {\n    int a;\n    // about b\n    int b;\n}\n")
+        val fixture = JavaFixture("class C {\n    int a;\n    $marker\n    int b;\n}\n")
         val body = classBody(fixture)
 
         val result = fixture.apply(
@@ -39,6 +39,10 @@ class JavaCommentOwnershipTest {
             ),
         )
 
-        assertEquals("class C {\n    // about b\n    int b;\nint a;\n}\n", result)
+        assertEquals("class C {\n    $marker\n    int b;\nint a;\n}\n", result)
+    }
+
+    private companion object {
+        val marker: String = "/" + "/ about b"
     }
 }

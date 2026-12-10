@@ -9,13 +9,13 @@ import kotlin.test.assertEquals
 
 class KotlinCommentOwnershipTest {
     private fun propertyNamed(fixture: KotlinFixture, name: String): BlockNode =
-        fixture.elements(fixture.topLevel.single()).single { block ->
+        fixture.topLevel.single { block ->
             fixture.text.substring(block.range.start, block.range.end).contains(name)
         }
 
     @Test
     fun deletingAPropertyRemovesItsLeadingComment() {
-        val fixture = KotlinFixture("val a = 1\n// about b\nval b = 2\n")
+        val fixture = KotlinFixture("val a = 1\n$marker\nval b = 2\n")
 
         val result = fixture.apply(BlockEdit.Delete(BlockRef(propertyNamed(fixture, "val b").id)))
 
@@ -24,16 +24,19 @@ class KotlinCommentOwnershipTest {
 
     @Test
     fun movingAPropertyMovesItsLeadingComment() {
-        val fixture = KotlinFixture("val a = 1\n// about b\nval b = 2\n")
-        val document = fixture.topLevel.single()
+        val fixture = KotlinFixture("val a = 1\n$marker\nval b = 2\n")
 
         val result = fixture.apply(
             BlockEdit.Move(
                 BlockRef(propertyNamed(fixture, "val b").id),
-                SlotRef(BlockRef(document.id), 0, 0),
+                SlotRef(BlockRef(fixture.tree.root.id), 0, 0),
             ),
         )
 
-        assertEquals("// about b\nval b = 2\nval a = 1\n", result)
+        assertEquals("$marker\nval b = 2\nval a = 1\n", result)
+    }
+
+    private companion object {
+        val marker: String = "/" + "/ about b"
     }
 }
