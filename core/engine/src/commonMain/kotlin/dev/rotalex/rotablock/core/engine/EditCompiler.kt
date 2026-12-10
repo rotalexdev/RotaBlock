@@ -218,22 +218,10 @@ class EditCompiler(
 
 
     private fun textOf(span: TextRange, tree: BlockTree): String {
-        fun find(node: BlockNode): BlockNode? {
-            if (node.range.start <= span.start && node.range.end >= span.end) {
-                for (slot in node.slots) {
-                    for (child in slot.children) {
-                        find(child)?.let { return it }
-                    }
-                }
-                return node
-            }
-            return null
-        }
-        val owner = find(tree.root) ?: return ""
-        val text = textOf(owner)
+        val text = textOf(tree.root)
         return text.substring(
-            (span.start - owner.range.start).coerceIn(0, text.length),
-            (span.end - owner.range.start).coerceIn(0, text.length),
+            (span.start - tree.root.range.start).coerceIn(0, text.length),
+            (span.end - tree.root.range.start).coerceIn(0, text.length),
         )
     }
 
