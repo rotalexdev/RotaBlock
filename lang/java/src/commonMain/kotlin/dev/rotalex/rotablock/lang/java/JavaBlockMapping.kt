@@ -90,9 +90,16 @@ class JavaBlockMapping : BlockMapping {
 
     private fun conditional(node: DomNode, context: ProjectionContext): BlockNode {
         val first = node.children.firstOrNull()
-        val condition = first?.takeUnless { child -> child.text().startsWith("{") }
+        val condition = first?.takeUnless { child ->
+            child.kind == NodeKind.ERROR || child.text().startsWith("{")
+        }
         val conditionRange = condition?.range ?: run {
-            val head = slice(context, node.range.start, first?.range?.start ?: node.range.end)
+            val headEnd = when {
+                first == null -> node.range.end
+                first.kind == NodeKind.ERROR -> first.range.end
+                else -> first.range.start
+            }
+            val head = slice(context, node.range.start, headEnd)
             val paren = head.indexOf('(')
             val at = if (paren >= 0) node.range.start + paren + 1 else node.range.start
             TextRange(at, at)
@@ -112,7 +119,7 @@ class JavaBlockMapping : BlockMapping {
             ),
         )
         var cursor = conditionRange.end
-        val rest = if (condition == null) node.children else node.children.drop(1)
+        val rest = if (condition == null && first?.kind != NodeKind.ERROR) node.children else node.children.drop(1)
         rest.forEach { child ->
             if (child.range.start > cursor) {
                 parts += BlockPart.Field(
