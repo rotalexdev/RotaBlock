@@ -68,17 +68,47 @@ class KotlinBlockMapping : BlockMapping {
                 ),
             ),
             anchor = node,
-            valueKind = valueKindOf(node.kind),
+            valueKind = valueKindOf(node, context),
         )
-        else -> context.block(node.kind, node.range, context.carve(node), anchor = node)
+        else -> context.block(
+            node.kind,
+            node.range,
+            context.carve(node),
+            anchor = node,
+            valueKind = valueKindOf(node, context),
+        )
     }
 
-    private fun valueKindOf(kind: NodeKind): ValueKind = when (kind) {
+    private fun valueKindOf(node: DomNode, context: ProjectionContext): ValueKind = when (node.kind) {
         KotlinKinds.INTEGER_LITERAL, KotlinKinds.REAL_LITERAL -> ValueKind.NUMBER
         KotlinKinds.STRING_LITERAL, KotlinKinds.CHARACTER_LITERAL -> ValueKind.STRING
         KotlinKinds.BOOLEAN_LITERAL -> ValueKind.BOOLEAN
         KotlinKinds.NULL_LITERAL -> ValueKind.NULL
+        KotlinKinds.COMPARISON, KotlinKinds.EQUALITY, KotlinKinds.CONJUNCTION,
+        KotlinKinds.DISJUNCTION, KotlinKinds.IN_EXPRESSION, KotlinKinds.INSTANCEOF -> ValueKind.BOOLEAN
+        KotlinKinds.ADDITIVE, KotlinKinds.MULTIPLICATIVE -> ValueKind.NUMBER
+        KotlinKinds.UNARY -> unaryValueKind(node, context)
+        KotlinKinds.POSTFIX_UNARY -> postfixValueKind(node, context)
+        KotlinKinds.PARENTHESIZED ->
+            node.children.singleOrNull()?.let { child -> valueKindOf(child, context) } ?: ValueKind.UNKNOWN
         else -> ValueKind.UNKNOWN
+    }
+
+    private fun unaryValueKind(node: DomNode, context: ProjectionContext): ValueKind {
+        val operand = node.children.firstOrNull() ?: return ValueKind.UNKNOWN
+        return when (slice(context, node.range.start, operand.range.start).trim()) {
+            "!" -> ValueKind.BOOLEAN
+            "-", "+" -> ValueKind.NUMBER
+            else -> ValueKind.UNKNOWN
+        }
+    }
+
+    private fun postfixValueKind(node: DomNode, context: ProjectionContext): ValueKind {
+        val operand = node.children.firstOrNull() ?: return ValueKind.UNKNOWN
+        return when (slice(context, operand.range.end, node.range.end).trim()) {
+            "++", "--" -> ValueKind.NUMBER
+            else -> ValueKind.UNKNOWN
+        }
     }
 
     private fun container(
