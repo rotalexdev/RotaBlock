@@ -68,6 +68,7 @@ class JavaBlockMapping : BlockMapping {
         JavaKinds.ARRAY_INITIALIZER -> container(node, context, SlotCategory.EXPRESSION, listOf(ELEMENT_TEMPLATE))
         JavaKinds.IF_STATEMENT, JavaKinds.WHILE_STATEMENT -> conditional(node, context)
         JavaKinds.VARIABLE_DECLARATOR -> declarator(node, context)
+        JavaKinds.RETURN_STATEMENT -> returnStatement(node, context)
         in JavaKinds.literals -> context.block(
             node.kind,
             node.range,
@@ -87,6 +88,96 @@ class JavaBlockMapping : BlockMapping {
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun returnStatement(node: DomNode, context: ProjectionContext): BlockNode {
+        val value = node.children.firstOrNull()
+        val parts = mutableListOf<BlockPart>()
+        if (value != null) {
+            if (value.range.start > node.range.start) {
+                parts += BlockPart.Field(
+                    context.field("open", slice(context, node.range.start, value.range.start), editable = false),
+                )
+            }
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.EXPRESSION,
+                    children = listOfNotNull(context.child(value)),
+                    multiple = false,
+                    range = value.range,
+                    valueKind = enclosingReturnKind(node, context),
+                ),
+            )
+            if (value.range.end < node.range.end) {
+                parts += BlockPart.Field(
+                    context.field("close", slice(context, value.range.end, node.range.end), editable = false),
+                )
+            }
+        } else {
+            val semi = slice(context, node.range.start, node.range.end).lastIndexOf(';')
+            if (semi < 0) {
+                return context.block(
+                    node.kind,
+                    node.range,
+                    context.carve(node),
+                    anchor = node,
+                    label = headerLabel(node.kind),
+                    valueKind = valueKindOf(node, context),
+                )
+            }
+            val at = node.range.start + semi
+            parts += BlockPart.Field(
+                context.field("open", slice(context, node.range.start, at), editable = false),
+            )
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.EXPRESSION,
+                    children = emptyList(),
+                    multiple = false,
+                    range = TextRange(at, at),
+                    valueKind = enclosingReturnKind(node, context),
+                ),
+            )
+            parts += BlockPart.Field(
+                context.field("close", slice(context, at, node.range.end), editable = false),
+            )
+        }
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
+            anchor = node,
+            label = headerLabel(node.kind),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun enclosingReturnKind(node: DomNode, context: ProjectionContext): ValueKind {
+        var cursor = node.parent
+        while (cursor != null && cursor.kind != JavaKinds.METHOD_DECLARATION &&
+            cursor.kind != JavaKinds.LAMBDA
+        ) {
+            cursor = cursor.parent
+        }
+        if (cursor == null || cursor.kind != JavaKinds.METHOD_DECLARATION) return ValueKind.UNKNOWN
+        val params = cursor.children.firstOrNull { child ->
+            child.kind.id.endsWith("formal_parameters")
+        }
+        val headEnd = params?.range?.start ?: cursor.children.firstOrNull()?.range?.start
+            ?: return ValueKind.UNKNOWN
+        val head = slice(context, cursor.range.start, headEnd).trim()
+        val typeWord = head.substringAfterLast(' ').substringAfterLast('\n').trim()
+        if (typeWord == "void") return ValueKind.UNKNOWN
+        return kindOfTypeWord(typeWord)
+    }
+
+    private fun kindOfTypeWord(typeWord: String): ValueKind = when {
+        typeWord in NUMBER_PRIMITIVE_TYPES -> ValueKind.NUMBER
+        typeWord == "boolean" -> ValueKind.BOOLEAN
+        typeWord == "char" || typeWord == "String" || typeWord == "Character" -> ValueKind.STRING
+        typeWord.endsWith("[]") -> ValueKind.ARRAY
+        typeWord.isEmpty() -> ValueKind.UNKNOWN
+        else -> ValueKind.OBJECT
     }
 
     private fun declarator(node: DomNode, context: ProjectionContext): BlockNode {
@@ -162,14 +253,7 @@ class JavaBlockMapping : BlockMapping {
         val parent = node.parent ?: return ValueKind.UNKNOWN
         val head = slice(context, parent.range.start, node.range.start).trim()
         val typeWord = head.substringAfterLast(' ').substringAfterLast('\n').trim()
-        return when {
-            typeWord in NUMBER_PRIMITIVE_TYPES -> ValueKind.NUMBER
-            typeWord == "boolean" -> ValueKind.BOOLEAN
-            typeWord == "char" || typeWord == "String" || typeWord == "Character" -> ValueKind.STRING
-            typeWord.endsWith("[]") -> ValueKind.ARRAY
-            typeWord.isEmpty() -> ValueKind.UNKNOWN
-            else -> ValueKind.OBJECT
-        }
+        return kindOfTypeWord(typeWord)
     }
 
     private fun conditional(node: DomNode, context: ProjectionContext): BlockNode {
