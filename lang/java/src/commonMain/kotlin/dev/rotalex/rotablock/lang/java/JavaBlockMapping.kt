@@ -100,10 +100,14 @@ class JavaBlockMapping : BlockMapping {
                 wrapper
             }
         }?.takeUnless { child -> child.text().startsWith("{") }
-        val conditionRange = condition?.range ?: run {
+        val closeParen = slice(context, node.range.start, node.range.end).indexOf(')')
+        val present = condition?.takeUnless { child ->
+            closeParen >= 0 && child.range.start >= node.range.start + closeParen
+        }
+        val conditionRange = present?.range ?: run {
             val headEnd = when {
                 first == null -> node.range.end
-                condition == null && !first.text().startsWith("{") -> first.range.end
+                present == null && !first.text().startsWith("{") -> first.range.end
                 else -> first.range.start
             }
             val head = slice(context, node.range.start, headEnd)
@@ -118,7 +122,7 @@ class JavaBlockMapping : BlockMapping {
         parts += BlockPart.Slot(
             context.slot(
                 category = SlotCategory.EXPRESSION,
-                children = condition?.let { listOfNotNull(context.child(it)) } ?: emptyList(),
+                children = present?.let { listOfNotNull(context.child(it)) } ?: emptyList(),
                 multiple = false,
                 range = conditionRange,
                 valueKind = ValueKind.BOOLEAN,
@@ -126,7 +130,7 @@ class JavaBlockMapping : BlockMapping {
             ),
         )
         var cursor = conditionRange.end
-        val consumedFirst = first != null && (condition != null || !first.text().startsWith("{"))
+        val consumedFirst = first != null && (present != null || !first.text().startsWith("{"))
         val rest = if (consumedFirst) node.children.drop(1) else node.children
         rest.forEach { child ->
             if (child.range.start > cursor) {

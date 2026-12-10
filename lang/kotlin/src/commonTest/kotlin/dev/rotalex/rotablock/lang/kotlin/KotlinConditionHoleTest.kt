@@ -35,31 +35,6 @@ class KotlinConditionHoleTest {
     }
 
     @Test
-    fun probeMissingConditionShape() {
-        val fixture = KotlinFixture("fun m() { if () { go() } }\n")
-        val slot = blocksOfKind(fixture, "if_expression").single().slots.first()
-        assertTrue(slot.children.size == 1)
-        val kind = slot.children[0].kind.id
-        if (kind == "kotlin.control_structure_body") error(kind)
-        if (kind == "kotlin.parenthesized_expression") error(kind)
-        if (kind == "kotlin.statements") error(kind)
-        if (kind == "kotlin.lambda_literal") error(kind)
-        if (kind == "kotlin.annotated_lambda") error(kind)
-        if (kind == "kotlin.call_expression") error(kind)
-        if (kind == "kotlin.navigation_expression") error(kind)
-        if (kind == "kotlin.function_body") error(kind)
-        if (kind == "kotlin.simple_identifier") error(kind)
-        if (kind == "kotlin.collection_literal") error(kind)
-        if (kind == "kotlin.object_literal") error(kind)
-        if (kind == "kotlin.when_expression") error(kind)
-        if (kind == "kotlin.if_expression") error(kind)
-        if (kind == "kotlin.jump_expression") error(kind)
-        if (kind == "kotlin.infix_expression") error(kind)
-        if (kind == "kotlin.value_arguments") error(kind)
-        error("unlisted")
-    }
-
-    @Test
     fun aMissingConditionLeavesAnEmptyBooleanHole() {
         val fixture = KotlinFixture("fun m() { if () { go() } }\n")
 
