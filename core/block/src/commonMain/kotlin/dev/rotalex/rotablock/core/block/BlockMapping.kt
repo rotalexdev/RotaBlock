@@ -32,6 +32,12 @@ interface BlockMapping {
     /** The notation of [kind], or `null` when the mapping has nothing language-specific to say about it. */
     fun notation(kind: NodeKind): KindNotation? = null
 
+    /**
+     * The templates a host may offer to wrap [block] in, or an empty list when wrapping would not
+     * produce valid text for this language.
+     */
+    fun wrapTemplates(block: BlockNode): List<BlockTemplate> = emptyList()
+
     /** Projects one node, carving it by default. */
     fun project(node: DomNode, context: ProjectionContext): BlockNode =
         context.block(kind = node.kind, range = node.range, parts = context.carve(node), anchor = node)

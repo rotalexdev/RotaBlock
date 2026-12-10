@@ -59,4 +59,58 @@ sealed interface BlockEdit {
      * @property target the position it moves to, where the append position is legal.
      */
     data class Move(val block: BlockRef, val target: SlotRef) : BlockEdit
+
+    /**
+     * Insert a copy of a block after it, in the same slot.
+     *
+     * The copy carries the block's own text, so only a slot that holds several children can receive one.
+     *
+     * @property block the block that is duplicated.
+     */
+    data class Duplicate(val block: BlockRef) : BlockEdit
+
+    /**
+     * Move a run of [count] consecutive siblings, starting at [first], to [target].
+     *
+     * The run's text is re-inserted through the target slot's layout policy, so separators are the
+     * language's, never synthesized here. A move into the run itself, or onto the place it already
+     * occupies, compiles to nothing.
+     *
+     * @property first the first block of the run.
+     * @property count how many consecutive siblings the run holds; at least one.
+     * @property target the position the run lands at, where the append position is legal.
+     */
+    data class MoveRange(val first: BlockRef, val count: Int, val target: SlotRef) : BlockEdit {
+        init {
+            require(count >= 1) { "A range holds at least one block, but count was $count." }
+        }
+    }
+
+    /**
+     * Delete a run of [count] consecutive siblings, starting at [first], with the syntax and
+     * separators that only held them.
+     *
+     * @property first the first block of the run.
+     * @property count how many consecutive siblings the run holds; at least one.
+     */
+    data class DeleteRange(val first: BlockRef, val count: Int) : BlockEdit {
+        init {
+            require(count >= 1) { "A range holds at least one block, but count was $count." }
+        }
+    }
+
+    /**
+     * Wrap a run of [count] consecutive siblings, starting at [first], in [template].
+     *
+     * The run's own text is spliced between the template's sides as one replace over the run's span.
+     *
+     * @property first the first block of the run.
+     * @property count how many consecutive siblings the run holds; at least one.
+     * @property template the template wrapped around the run.
+     */
+    data class WrapRange(val first: BlockRef, val count: Int, val template: BlockTemplate) : BlockEdit {
+        init {
+            require(count >= 1) { "A range holds at least one block, but count was $count." }
+        }
+    }
 }

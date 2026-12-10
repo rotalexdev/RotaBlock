@@ -35,8 +35,8 @@ object YamlLayoutPolicy : LayoutPolicy {
 
     override fun onInsert(offset: Int, elementText: String, context: LayoutContext): List<DocumentEdit> =
         when {
-            context.previous != null -> listOf(DocumentEdit(offset, 0, "\n"))
             context.next != null -> listOf(DocumentEdit(offset + elementText.length, 0, "\n"))
+            context.previous != null -> listOf(DocumentEdit(offset, 0, "\n"))
             else -> emptyList()
         }
 }

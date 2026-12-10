@@ -7,15 +7,24 @@ import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockRef
+import dev.rotalex.rotablock.core.block.BlockMapping
+import dev.rotalex.rotablock.core.block.BlockPart
 import dev.rotalex.rotablock.core.block.BlockSlot
+import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.core.language.LanguageId
+import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
+import dev.rotalex.rotablock.lang.java.TreeSitterJava
+import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
+import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockFocus
+import dev.rotalex.rotablock.ui.block.extendedSelection
 import dev.rotalex.rotablock.ui.block.reanchor
+import dev.rotalex.rotablock.ui.block.siblingRange
 
 /**
  * One consistent view of the document: the text, the version it was parsed at, and the projection of that
@@ -61,6 +70,7 @@ data class Snapshot(
  */
 class EditorStore(
     text: String,
+    private val mapping: BlockMapping? = null,
     private val project: (text: String, version: Long, previous: BlockTree?, language: LanguageId) -> BlockTree =
         JsonWorkspace::project,
     private val apply: (edit: BlockEdit, tree: BlockTree, text: String) -> String = JsonWorkspace::apply,
@@ -93,6 +103,25 @@ class EditorStore(
      * the document clamps it instead of dropping it.
      */
     var selection: TextRange? by mutableStateOf(null)
+        private set
+
+    /**
+     * The block the clipboard holds: its own text and the category a slot must accept to take it.
+     */
+    var clipboardText: String? = null
+        private set
+
+    var clipboardCategory: SlotCategory? = null
+        private set
+
+    /**
+     * Blocks parked outside the document: their own texts, in the order they were parked.
+     *
+     * The lane is not part of the snapshot: parking a block deletes it from the document as one
+     * undoable interaction, and undoing that interaction brings the document back without touching
+     * the lane. A parked block is never compiled and never saved.
+     */
+    var scratchBlocks by mutableStateOf<List<String>>(emptyList())
         private set
 
     private val past = ArrayDeque<String>()
@@ -227,6 +256,282 @@ class EditorStore(
     }
 
     /**
+     * Whether [block] can be duplicated after itself.
+     */
+    fun canDuplicate(block: BlockId): Boolean {
+        val position = positionOf(block) ?: return false
+        return position.slot.multiple && position.owner != snapshot.tree.root.id
+    }
+
+    /**
+     * Whether [block] can be deleted.
+     */
+    fun canDelete(block: BlockId): Boolean = deletable(block) != null
+
+    /**
+     * The styles [block] can be wrapped in right now, or an empty list when none parse.
+     */
+    fun wrapOffer(block: BlockId): List<BlockTemplate> {
+        val target = snapshot.tree.block(block) ?: return emptyList()
+        if (positionOf(block)?.owner == snapshot.tree.root.id) return emptyList()
+        val activeMapping = mapping ?: when (snapshot.tree.language) {
+            TreeSitterYaml.id -> JsonWorkspace.yamlMapping
+            TreeSitterJava.id -> JsonWorkspace.javaMapping
+            TreeSitterKotlin.id -> JsonWorkspace.kotlinMapping
+            else -> JsonWorkspace.jsonMapping
+        }
+        if (snapshot.tree.language !in activeMapping.languages) return emptyList()
+        val before = errorIds(snapshot.tree.root)
+        return activeMapping.wrapTemplates(target).filter { template ->
+            val text = apply(BlockEdit.Wrap(BlockRef(block), template), snapshot.tree, snapshot.text)
+            if (text == snapshot.text) {
+                false
+            } else {
+                val reparsed = project(text, snapshot.version + 1, snapshot.tree, language)
+                errorIds(reparsed.root).all { it in before }
+            }
+        }
+    }
+
+    /**
+     * Wraps [block] in [template] and focuses what it created inside.
+     */
+    fun wrap(block: BlockId, template: BlockTemplate) {
+        commit()
+        val position = positionOf(block) ?: return
+        val tree = advance(BlockEdit.Wrap(BlockRef(block), template)) ?: return
+        val wrapper = tree.block(position.owner)?.slots?.getOrNull(position.slotIndex)
+            ?.children?.getOrNull(position.index) ?: return
+        val inside = wrapper.slots.firstOrNull { slot -> slot.children.isNotEmpty() }
+            ?.children?.firstOrNull()
+        focus = inside?.let(::focusInside) ?: BlockFocus.Block(wrapper.id)
+    }
+
+    private fun errorIds(node: BlockNode): Set<BlockId> {
+        val ids = mutableSetOf<BlockId>()
+        fun visit(block: BlockNode) {
+            if (block.isError) ids += block.id
+            block.slots.forEach { slot -> slot.children.forEach(::visit) }
+        }
+        visit(node)
+        return ids
+    }
+
+    /**
+     * Copies [block]'s own text into the clipboard.
+     *
+     * Nothing happens when the block is not in the tree.
+     */
+    fun copyBlock(block: BlockId) {
+        val target = snapshot.tree.block(block) ?: return
+        clipboardCategory = target.category
+        clipboardText = textOf(target)
+    }
+
+    /**
+     * Cuts [block]: copies it and deletes it as one undoable interaction.
+     */
+    fun cutBlock(block: BlockId) {
+        copyBlock(block)
+        delete(block)
+    }
+
+    /**
+     * Whether the clipboard can be pasted after [block].
+     */
+    fun canPasteAfter(block: BlockId): Boolean {
+        val text = clipboardText ?: return false
+        val category = clipboardCategory ?: return false
+        val position = positionOf(block) ?: return false
+        if (!position.slot.multiple) return false
+        if (position.owner == snapshot.tree.root.id) return false
+        if (!position.slot.category.accepts(category)) return false
+        return pasteParses(position.owner, position.slotIndex, position.index + 1, text, category)
+    }
+
+    /**
+     * Whether the clipboard can be pasted at the end of the slot at [slotIndex] of [owner].
+     */
+    fun canPasteInto(owner: BlockId, slotIndex: Int): Boolean {
+        val text = clipboardText ?: return false
+        val category = clipboardCategory ?: return false
+        val slot = snapshot.tree.block(owner)?.slots?.getOrNull(slotIndex) ?: return false
+        if (!slot.multiple) return false
+        if (!slot.category.accepts(category)) return false
+        return pasteParses(owner, slotIndex, slot.children.size, text, category)
+    }
+
+    /**
+     * Pastes the clipboard after [block], focusing what it created.
+     *
+     * Nothing happens when the clipboard is empty, the slot cannot hold another child, the categories
+     * differ, or the pasted text would reproject with a new error.
+     */
+    fun pasteAfter(block: BlockId) {
+        val text = clipboardText ?: return
+        val position = positionOf(block) ?: return
+        if (!canPasteAfter(block)) return
+        commit()
+        val reference = SlotRef(BlockRef(position.owner), position.slotIndex, position.index + 1)
+        pasteAt(reference, text)
+    }
+
+    /**
+     * Pastes the clipboard at the end of the slot at [slotIndex] of [owner], focusing what it created.
+     */
+    fun pasteInto(owner: BlockId, slotIndex: Int) {
+        val text = clipboardText ?: return
+        if (!canPasteInto(owner, slotIndex)) return
+        commit()
+        val slot = snapshot.tree.block(owner)?.slots?.getOrNull(slotIndex) ?: return
+        val reference = SlotRef(BlockRef(owner), slotIndex, slot.children.size)
+        pasteAt(reference, text)
+    }
+
+    private fun pasteAt(reference: SlotRef, text: String) {
+        val template = BlockTemplate("clipboard", NodeKind("clipboard"), text, "")
+        val tree = advance(BlockEdit.InsertTemplate(reference, template)) ?: return
+        val created = tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
+            ?.children?.getOrNull(reference.index)
+        focusOn(created?.let(::focusInside))
+    }
+
+    private fun pasteParses(owner: BlockId, slotIndex: Int, index: Int, text: String, category: SlotCategory): Boolean {
+        val reference = SlotRef(BlockRef(owner), slotIndex, index)
+        val template = BlockTemplate("clipboard", NodeKind("clipboard"), text, "")
+        val pasted = apply(BlockEdit.InsertTemplate(reference, template), snapshot.tree, snapshot.text)
+        if (pasted == snapshot.text) return false
+        val before = errorIds(snapshot.tree.root)
+        val reparsed = project(pasted, snapshot.version + 1, snapshot.tree, language)
+        return errorIds(reparsed.root).all { it in before }
+    }
+
+    private fun textOf(block: BlockNode): String = buildString {
+        block.parts.forEach { part ->
+            when (part) {
+                is BlockPart.Field -> append(part.field.text)
+                is BlockPart.Slot -> part.slot.children.forEach { append(textOf(it)) }
+            }
+        }
+    }
+
+    /**
+     * The sibling range the current selection covers, as the first block and how many follow it, or
+     * `null` when the selection is not whole consecutive siblings of one list slot.
+     */
+    fun selectionRange(): Pair<BlockId, Int>? =
+        selection?.let { current -> siblingRange(snapshot.tree, current) }
+
+    /**
+     * Extends the selection by one sibling of the focused block in [forward] direction.
+     *
+     * Nothing happens outside a multiple slot, or past its first or last child.
+     */
+    fun extendSelection(forward: Boolean) {
+        val anchor = when (val current = focus) {
+            is BlockFocus.Block -> current.id
+            is BlockFocus.Field -> current.id
+            else -> selectionRange()?.first ?: return
+        }
+        val next = extendedSelection(snapshot.tree, selection, anchor, forward) ?: return
+        selection = next
+    }
+
+    /**
+     * Deletes the selected sibling range as one undoable interaction.
+     */
+    fun deleteSelectionRange() {
+        val range = selectionRange() ?: return
+        commit()
+        val tree = advance(BlockEdit.DeleteRange(BlockRef(range.first), range.second)) ?: return
+        selection = null
+        focus = reanchor(BlockFocus.Block(range.first), tree)
+    }
+
+    /**
+     * Wraps the selected sibling range in [template] as one undoable interaction.
+     */
+    fun wrapSelectionRange(template: BlockTemplate) {
+        val range = selectionRange() ?: return
+        commit()
+        advance(BlockEdit.WrapRange(BlockRef(range.first), range.second, template)) ?: return
+        selection = null
+    }
+
+    /**
+     * Duplicates [block] after itself and focuses the copy.
+     *
+     * Nothing happens when the block has no position in the tree or its slot holds a single child: a copy
+     * would give that slot a second child it cannot hold, and the document block never takes a sibling.
+     */
+    fun duplicate(block: BlockId) {
+        commit()
+        val position = positionOf(block) ?: return
+        if (!position.slot.multiple) return
+        if (position.owner == snapshot.tree.root.id) return
+        val tree = advance(BlockEdit.Duplicate(BlockRef(block))) ?: return
+        val created = tree.block(position.owner)?.slots?.getOrNull(position.slotIndex)
+            ?.children?.getOrNull(position.index + 1)
+        focusOn(created?.let(::focusInside))
+    }
+
+    /**
+     * The templates an insert affordance may offer for the current focus, with the reference that places
+     * them, or `null` when the focused position cannot take another child.
+     *
+     * A focused empty slot takes the templates of that slot at the end of its children. A focused block or
+     * field takes the templates of the slot that holds it, as a sibling after it; a focused document block
+     * takes its own container slot instead, because a document holds one value and never takes a sibling.
+     * With no focus the document's container takes its own templates at the end, so content can be added
+     * before anything is focused.
+     */
+    internal fun insertOffer(): InsertOffer? {
+        val templates: List<BlockTemplate>
+        val reference: SlotRef
+        when (val focus = focus) {
+            null -> {
+                val document = snapshot.tree.root.slots.firstOrNull()?.children?.singleOrNull() ?: return null
+                val slot = document.slots.firstOrNull() ?: return null
+                if (!slot.multiple) return null
+                templates = slot.templates
+                reference = SlotRef(BlockRef(document.id), 0, slot.children.size)
+            }
+            is BlockFocus.Slot -> {
+                val slot = snapshot.tree.block(focus.id)?.slots?.getOrNull(focus.index) ?: return null
+                if (!slot.multiple && slot.children.isNotEmpty()) return null
+                templates = slot.templates
+                reference = SlotRef(BlockRef(focus.id), focus.index, slot.children.size)
+            }
+            is BlockFocus.Block, is BlockFocus.Field -> {
+                val position = positionOf(focus.id)
+                val target = if (position != null && position.owner != snapshot.tree.root.id) {
+                    position.slot to SlotRef(BlockRef(position.owner), position.slotIndex, position.index + 1)
+                } else {
+                    val slot = snapshot.tree.block(focus.id)?.slots?.firstOrNull() ?: return null
+                    slot to SlotRef(BlockRef(focus.id), 0, slot.children.size)
+                }
+                if (!target.first.multiple) return null
+                templates = target.first.templates
+                reference = target.second
+            }
+        }
+        if (templates.isEmpty()) return null
+        return InsertOffer(reference, templates)
+    }
+
+    /**
+     * Places [template] at [offer]'s reference and focuses what it created.
+     *
+     * Nothing happens when the offer does not accept that template, so a stale sheet can never insert a
+     * shape the language does not allow at that position.
+     */
+    internal fun insertTemplate(offer: InsertOffer, template: BlockTemplate) {
+        if (offer.templates.none { offered -> offered.id == template.id }) return
+        commit()
+        insert(offer.reference, template)
+    }
+
+    /**
      * Replaces the content of the slot at [slotIndex] of [owner] with [text], which is reparsed afterwards.
      *
      * Text typed into a hole is accepted as text and reconciled by the projection, so nothing is refused.
@@ -240,6 +545,28 @@ class EditorStore(
         val tree = advance(BlockEdit.ReplaceWithText(reference, text)) ?: return
         val created = tree.block(owner)?.slots?.getOrNull(slotIndex)?.children?.getOrNull(reference.index)
         focusOn(created?.let(::focusInside))
+    }
+
+    /**
+     * Parks [block] in the scratch lane: copies its text there and deletes it from the document as
+     * one undoable interaction.
+     *
+     * Nothing happens when the block is not in the tree or cannot be deleted.
+     */
+    fun parkBlock(block: BlockId) {
+        val target = snapshot.tree.block(block) ?: return
+        if (deletable(block) == null) return
+        val text = textOf(target)
+        delete(block)
+        scratchBlocks = scratchBlocks + text
+    }
+
+    /**
+     * Removes the parked block at [index] from the lane. Nothing happens outside its bounds.
+     */
+    fun takeFromScratch(index: Int) {
+        if (index !in scratchBlocks.indices) return
+        scratchBlocks = scratchBlocks.toMutableList().also { it.removeAt(index) }
     }
 
     /**
@@ -342,3 +669,12 @@ class EditorStore(
         const val HISTORY_LIMIT = 100
     }
 }
+
+/**
+ * What an insert affordance offers at one moment: the reference that places the next template and the
+ * shapes the target slot accepts.
+ *
+ * @property reference the slot position a chosen template goes into.
+ * @property templates the accepted shapes, in the order the language declares them.
+ */
+internal class InsertOffer(val reference: SlotRef, val templates: List<BlockTemplate>)

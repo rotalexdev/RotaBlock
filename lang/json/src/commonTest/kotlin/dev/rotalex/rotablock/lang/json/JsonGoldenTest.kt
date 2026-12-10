@@ -74,6 +74,22 @@ class JsonGoldenTest {
     }
 
     @Test
+    fun aTrailingCommaIsNotAnElement() {
+        val fixture = JsonFixture("[1, 2,]")
+        val array = fixture.topLevel.single()
+
+        assertEquals(2, fixture.elements(array).size)
+    }
+
+    @Test
+    fun aTrailingCommaInAnObjectIsNotAMember() {
+        val fixture = JsonFixture("{\"a\": 1,}")
+        val document = fixture.topLevel.single()
+
+        assertEquals(1, fixture.elements(document).size)
+    }
+
+    @Test
     fun aDocumentThatIsAnErrorBecomesOneEditableBlockThatRepairsInPlace() {
         val fixture = JsonFixture("???")
         val error = fixture.topLevel.single()

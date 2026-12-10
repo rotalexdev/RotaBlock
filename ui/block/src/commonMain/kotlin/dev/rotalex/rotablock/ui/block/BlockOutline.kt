@@ -1,7 +1,7 @@
 package dev.rotalex.rotablock.ui.block
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
@@ -17,51 +18,94 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.SlotCategory
 
 /**
- * The document as an outline: one row per block of [rows], each showing a category glyph, its label and
- * how many blocks it owns, with its nested rows below it.
+ * The document as an outline: one row per block of [rows], each showing a category dot, its label and
+ * the size of its subtree, with its nested rows below it behind a guide per level.
  *
  * The outline is a view of the same projection the surface renders, so the two never disagree.
+ *
+ * @param rows the rows to show, in document order.
+ * @param modifier the modifier applied to the column holding the rows.
+ * @param selected the block the surface has focused, drawn with the selection tint; null when nothing is focused.
+ * @param onSelect called with a row's block when the row is activated.
  */
 @Composable
-fun BlockOutline(rows: List<OutlineRow>, modifier: Modifier = Modifier) {
+fun BlockOutline(
+    rows: List<OutlineRow>,
+    modifier: Modifier = Modifier,
+    selected: BlockId? = null,
+    onSelect: (BlockId) -> Unit = {},
+) {
     Column(modifier.verticalScroll(rememberScrollState())) {
-        rows.forEach { row -> OutlineRowView(row, depth = 0) }
+        rows.forEach { row -> OutlineRowView(row, depth = 0, selected = selected, onSelect = onSelect) }
     }
 }
 
 @Composable
-private fun OutlineRowView(row: OutlineRow, depth: Int) {
+private fun OutlineRowView(row: OutlineRow, depth: Int, selected: BlockId?, onSelect: (BlockId) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(
+    val label = displayLabel(row.block)
+    val isSelected = row.block.id == selected
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = (8 + depth * 16).dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .drawBehind {
+                for (level in 0 until depth) {
+                    val x = (GUIDE_START_DP + level * GUIDE_STEP_DP + GUIDE_STEP_DP / 2f).dp.toPx()
+                    drawLine(colors.outlineVariant, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+                }
+            },
     ) {
-        Box(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .size(8.dp)
-                .background(glyphColor(row.block.category, colors), RoundedCornerShape(2.dp)),
-        )
-        Text(
-            text = displayLabel(row.block),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = blockCount(row.descendantCount),
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-        )
+                .fillMaxWidth()
+                .padding(start = (GUIDE_START_DP + depth * GUIDE_STEP_DP).dp, end = 6.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
+                .clickable { onSelect(row.block.id) }
+                .semantics {
+                    contentDescription = label
+                    role = Role.Button
+                }
+                .padding(horizontal = 4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(glyphColor(row.block.category, colors)),
+            )
+            Text(
+                text = label,
+                color = colors.onSurface,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.weight(1f).padding(start = 9.dp, top = 6.dp, bottom = 6.dp),
+            )
+            Text(
+                text = blockCount(row.descendantCount),
+                color = colors.onSurfaceVariant,
+                fontSize = 10.sp,
+                maxLines = 1,
+            )
+        }
     }
-    row.children.forEach { child -> OutlineRowView(child, depth + 1) }
+    row.children.forEach { child -> OutlineRowView(child, depth + 1, selected, onSelect) }
 }
 
 private fun blockCount(count: Int): String = if (count == 1) "1 block" else "$count blocks"
@@ -75,3 +119,6 @@ private fun glyphColor(category: SlotCategory, colors: ColorScheme): Color = whe
     SlotCategory.MODIFIER -> colors.outline
     SlotCategory.OPAQUE -> colors.outlineVariant
 }
+
+private const val GUIDE_START_DP = 4
+private const val GUIDE_STEP_DP = 12

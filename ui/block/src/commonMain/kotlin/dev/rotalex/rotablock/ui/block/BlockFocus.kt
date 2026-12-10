@@ -122,6 +122,108 @@ fun deleteIntent(focus: BlockFocus?): DeleteIntent = when (focus) {
     null, is BlockFocus.Field, is BlockFocus.Slot -> DeleteIntent.None
 }
 
+/**
+ * What a duplicate asks for at a focus, as the interaction model defines it for every language.
+ *
+ * A block duplicates itself after itself, and a field duplicates the block that owns it once the field is
+ * committed. An empty slot has nothing of its own to copy, so it asks for nothing.
+ */
+sealed interface DuplicateIntent {
+    /** The key belongs to the host, or to nothing. */
+    data object None : DuplicateIntent
+
+    /** Duplicate the block named by [block]. */
+    data class DuplicateBlock(val block: BlockId) : DuplicateIntent
+}
+
+/** What `Ctrl+D` does at [focus]. */
+fun duplicateIntent(focus: BlockFocus?): DuplicateIntent = when (focus) {
+    is BlockFocus.Block, is BlockFocus.Field -> DuplicateIntent.DuplicateBlock(focus.id)
+    null, is BlockFocus.Slot -> DuplicateIntent.None
+}
+
+/**
+ * What a block menu asks for at a focus, as the interaction model defines it for every language.
+ *
+ * A block or a field names the block it belongs to; an empty slot has nothing of its own to act on, so it
+ * asks for nothing.
+ */
+sealed interface ContextIntent {
+    /** The gesture belongs to the host, or to nothing. */
+    data object None : ContextIntent
+
+    /** Open the block menu for the block named by [block]. */
+    data class OpenBlock(val block: BlockId) : ContextIntent
+}
+
+/** What a block menu does at [focus]. */
+fun contextIntent(focus: BlockFocus?): ContextIntent = when (focus) {
+    is BlockFocus.Block, is BlockFocus.Field -> ContextIntent.OpenBlock(focus.id)
+    null, is BlockFocus.Slot -> ContextIntent.None
+}
+
+/**
+ * What a clipboard shortcut asks for at a focus, as the interaction model defines it for every language.
+ *
+ * A block or a field names the block it belongs to; a slot names its owner. Text inside an open field keeps
+ * the key for itself, so block clipboard only applies outside a field.
+ */
+sealed interface ClipboardIntent {
+    /** The key belongs to the field, to the host, or to nothing. */
+    data object None : ClipboardIntent
+
+    /** Copy the block named by [block]. */
+    data class CopyBlock(val block: BlockId) : ClipboardIntent
+
+    /** Cut the block named by [block]. */
+    data class CutBlock(val block: BlockId) : ClipboardIntent
+
+    /** Paste at the focus: after [block] when there is one, else at the end of [slot]. */
+    data class Paste(val block: BlockId?, val slot: Pair<BlockId, Int>?) : ClipboardIntent
+}
+
+/** What `Ctrl+C`, `Ctrl+X` and `Ctrl+V` do at [focus]. */
+fun clipboardIntent(focus: BlockFocus?, action: ClipboardAction): ClipboardIntent = when (focus) {
+    is BlockFocus.Block -> when (action) {
+        ClipboardAction.Copy -> ClipboardIntent.CopyBlock(focus.id)
+        ClipboardAction.Cut -> ClipboardIntent.CutBlock(focus.id)
+        ClipboardAction.Paste -> ClipboardIntent.Paste(focus.id, null)
+    }
+    is BlockFocus.Field -> ClipboardIntent.None
+    is BlockFocus.Slot -> when (action) {
+        ClipboardAction.Copy -> ClipboardIntent.CopyBlock(focus.id)
+        ClipboardAction.Cut -> ClipboardIntent.CutBlock(focus.id)
+        ClipboardAction.Paste -> ClipboardIntent.Paste(null, focus.id to focus.index)
+    }
+    null -> when (action) {
+        ClipboardAction.Paste -> ClipboardIntent.Paste(null, null)
+        ClipboardAction.Copy, ClipboardAction.Cut -> ClipboardIntent.None
+    }
+}
+
+/** The clipboard verb a shortcut names. */
+enum class ClipboardAction { Copy, Cut, Paste }
+
+/**
+ * What lifting a block asks for at a focus, as the interaction model defines it for every language.
+ *
+ * A block lifts itself; a field lifts the block it belongs to once committed. An empty slot has no block
+ * of its own to lift.
+ */
+sealed interface LiftIntent {
+    /** The key belongs to the field, to the host, or to nothing. */
+    data object None : LiftIntent
+
+    /** Lift the block named by [block] into move mode. */
+    data class LiftBlock(val block: BlockId) : LiftIntent
+}
+
+/** What `M` does at [focus]. */
+fun liftIntent(focus: BlockFocus?): LiftIntent = when (focus) {
+    is BlockFocus.Block, is BlockFocus.Field -> LiftIntent.LiftBlock(focus.id)
+    null, is BlockFocus.Slot -> LiftIntent.None
+}
+
 /** The direction an arrow key names. */
 enum class ArrowDirection { Up, Down, Left, Right }
 

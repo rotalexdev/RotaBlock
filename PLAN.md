@@ -237,6 +237,55 @@ languages and wrong for the rest:
 So layout becomes a per-language policy supplied with the mapping (`D-21`, §6.7), and the engine only
 defines when it is consulted.
 
+### 4.7 Block editors people already know
+
+Two product families set the expectations a block editor is judged against, and RotaBlock is measured
+against both, not against text editors alone.
+
+**Educational block editors (Blockly, Scratch).** The palette is the lesson plan: categories group the
+blocks, and a block is created by dragging it from the palette onto the canvas, where an insertion
+marker shows where it will land before the drop. The canvas carries zoom controls and a trashcan that
+doubles as a recovery flyout, blocks carry a context menu (duplicate, collapse, disable, delete), and
+the whole workspace is operable from the keyboard: arrows move between blocks, `M` picks a block up and
+`T` opens the toolbox. Research on block-based editors for JSON and YAML makes the same point for
+semi-structured data: the palette, search and a layout cleanup action are what keep deep nesting
+editable.
+
+**Projectional IDEs (MPS).** Daily work runs on assistance at the caret: completion filtered by typing,
+intentions for the current node plus surround-with variants, navigation to definitions and between
+editable positions, and selection that always expands to valid subtrees. Errors are inspected in place
+rather than in a separate panel.
+
+Measured against that bar, RotaBlock today covers the canvas half — drag to move a block with a refused
+target shown (§9.8), the full keyboard table (§9.4), ghosts for empty slots (§9.3) — and lags on the
+palette half:
+
+| Capability | Bar set by | RotaBlock today | Direction |
+| --- | --- | --- | --- |
+| Create from palette | Drag with insertion marker (Blockly, Scratch) | Tap a template in the tray or sheet (§9.11) | `M-10` |
+| Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Block menu by long-press or `Shift+F10` (§9.4): duplicate, wrap, delete | `M-11` |
+| Clipboard for blocks | Copy, cut and paste (Blockly shortcuts and menu) | Clipboard inside the document's store (§9.4) | `M-12` |
+| Find a block | Search (Blockly, JSON/YAML block editors) | `Ctrl+F` over block labels with next/previous navigation (§9.4) | `M-16` |
+| Navigate from an outline | Node explorer, go-to-definition (MPS) | Activating a row focuses its block (§9.11) | Covered by §9.11 |
+| Zoom the canvas | Zoom controls (Blockly) | Pinch and `Ctrl`+`+`/`-` re-measure the layout grid (§9.10) | Covered by §9.10 |
+| Recover a deleted block | Trashcan flyout (Blockly) | Undo (§7.5) | No action: undo is the recovery model |
+
+A third reference, studied in the same pass, is CodeAssist (`lang/block-api`, `lang/block-impl`): a
+projectional block editor over Java and Kotlin built on the same ideas — shared DOM, gap carving,
+typed slots, surgical `DocumentEdit` round-trips. Its API is a more mature product around the same
+contracts, so it is used as a transfer list, never as a port. What is taken, adapted or rejected:
+
+| From CodeAssist | Verdict here |
+| --- | --- |
+| Runs of siblings: `MoveRange` / `DeleteRange` / `WrapRange` over one list slot | **Taken as `M-14`**: a range is one span from the first block's start to the last block's end, removed and re-inserted through this plan's layout policy (§6.7), never re-indented by the engine. A range inside the dragged span, or onto its own place, compiles to nothing. |
+| `BlockTemplate` with a placeholder (`BlockTemplate.PLACEHOLDER`), a declared category and the hole categories it opens | **Adapted**: our template is prefix/suffix (§6.6); placeholders stay a mapping concern for languages whose templates open holes (Java/Kotlin, §8.8), and a template's expected kind must be declared so tap-insert and drag targets can filter before compiling. |
+| Expected `ValueKind` per slot position (`expectedValueKind`: a condition expects BOOLEAN) | **Taken**: the slot's expected kind is part of the mapping's reading of a position (§8.8), driving socket shapes and drop acceptance alongside `SlotCategory`, never replacing it. |
+| `BlockDialect`: per-language label, category, leaf role and syntactic value-kind guesses beside the decomposition | **Taken as the shape of §8.8**: a language module declares its dialect reading next to its mapping; the engine stays language-blind and never learns Java or Kotlin strings. |
+| Call-chain collapse (fluent chains as one block with `name`/`name1` fields and an argument slot per argument) | **Deferred to the languages that need it** (§8.8): it is a mapping decomposition choice, not an engine feature. |
+| Re-indentation of moved statements to their new depth (`reindent`, `indentAt`, `indentUnit`) | **Rejected for the engine**: whitespace is a per-language layout policy here (§6.7, D-21). A language whose layout needs re-indentation declares it in its policy; the compiler never guesses indentation. |
+| Counter-based block ids (`b0`, `b1`, …) | **Rejected**: ids are stable parse paths here (§6.4, D-19), because a counter invalidates focus, selection and drag state on every edit that precedes a block. |
+| Scratch stacks beside the file (`.platform/blocks/`), palette seeded from real projected blocks and symbols, outline pages per function, pan/zoom canvas | **Product surface, not contracts**: recorded as directions for the host (§9.11) only where they fit a document-per-file editor; nothing here enters `:core:*`. |
+
 ---
 
 ## 5. Architecture
@@ -293,6 +342,8 @@ text.
                            ├─► :lang:json ─────────────► :parser:tree-sitter ─► :core:language
                             ├─► :lang:yaml ─────────────► :parser:tree-sitter ─► :core:language
                            │                        └─► :core:block
+                           ├─► :lang:java ─────────────► :parser:tree-sitter ─► :core:language
+                            ├─► :lang:kotlin ───────────► :parser:tree-sitter ─► :core:language
                            └─► :core:language
 
 test only:   every module ─► :core:testkit
@@ -492,6 +543,10 @@ produces an empty edit list, never an exception (`I-4`).
 | `InsertTemplate(slot, template)` | Insert a template at a slot position | One zero-length insert at the insertion offset, plus the separators layout policy requires |
 | `Wrap(block, template)` | Wrap a block in a control template | One replace over the block range |
 | `Move(block, target)` | Move a block to another slot position | Two disjoint edits, returned in descending offset order |
+| `Duplicate(block)` | Insert a copy of a block after it, in the same slot | One zero-length insert of the block's own text at the next position, plus the separators layout policy requires |
+| `MoveRange(first, count, target)` | Move a run of consecutive siblings to another slot position | Two disjoint edits over the run's span, through the layout policy |
+| `DeleteRange(first, count)` | Remove a run of consecutive siblings and the syntax that held them | One delete over the run's span plus owned syntax, per layout policy |
+| `WrapRange(first, count, template)` | Wrap a run of consecutive siblings in a template | One replace over the run's span |
 
 Normative examples, because "minimum number of edits" alone is not testable (JSON, §8.4):
 
@@ -501,7 +556,9 @@ Normative examples, because "minimum number of edits" alone is not testable (JSO
 | `{"a": 1, "b": 2}` | `Delete` the pair `"b": 2` | `{"a": 1}` — the preceding separator, because a trailing comma is invalid |
 | `{}` | `InsertTemplate` a pair | `{"key": null}` — the template's text, no separator, since the object was empty |
 | `{"a": 1}` | `InsertTemplate` a pair | `{"a": 1, "key": null}` — separator inserted before the element |
+| `{"a": 1, "b": 2}` | `InsertTemplate` a pair between the two | `{"a": 1, "key": null, "b": 2}` — one separator, after the inserted element, because the one before it already exists |
 | `[1, 2]` | `Move` `1` after `2` | `[2, 1]` — two disjoint edits, descending offset |
+| `[1, 2]` | `Duplicate` the element `1` | `[1, 1, 2]` — the copy lands before the separator that already exists |
 
 Rules:
 
@@ -842,6 +899,47 @@ The second language is the real test of the abstraction: a language whose layout
 from JSON (Kotlin with line-separated statements, or YAML with significant indentation) must be added
 without touching `:core:*` (`M-7`).
 
+#### Java decomposition
+
+Java projects through its own dialect reading (§8.8): containers are one multiple slot, statements
+and key expressions carve generically, and everything else collapses to one editable field.
+
+| Grammar kind | Block | Category | Parts |
+| --- | --- | --- | --- |
+| `program` | Root container | `DECLARATION` | Chrome, one multiple slot of top-level declarations, chrome |
+| `class_body`, `interface_body`, `enum_body` | Member container | `DECLARATION` | Chrome braces, one multiple slot of members, chrome |
+| `block`, `constructor_body` | Statement container | `STATEMENT` | Chrome braces, one multiple slot of statements, chrome |
+| `array_initializer` | Element container | `EXPRESSION` | Chrome brackets, one multiple slot of elements, chrome |
+| `if_statement`, `while_statement`, `for_statement`, control flow | Carved | `STATEMENT` | Generic interleave of chrome and single slots |
+| `method_invocation`, `object_creation_expression`, operators, literals | Carved | `EXPRESSION` | Generic interleave; argument lists stay chrome-separated slots |
+| Anything unhandled | Opaque editable field | `OPAQUE` | One editable field over its whole text |
+
+Layout policy for Java: separator `LineBreak`, `trailingSeparator = false`, indent `Spaces(4)`.
+Removal takes the span to the following element or from the preceding one, so no line break survives
+the element. Insertion places one line break before the new element when it joins behind a previous
+one, and after it when it joins at the head. The host opens Java documents by file name extension
+(`java`) and projects them through this mapping.
+
+#### Kotlin decomposition
+
+Kotlin projects through its own dialect reading (§8.8): containers are one multiple slot,
+condition and control-body wrappers stay transparent, and everything else carves generically.
+
+| Grammar kind | Block | Category | Parts |
+| --- | --- | --- | --- |
+| `source_file` | Root container | `DECLARATION` | Chrome, one multiple slot of top-level declarations, chrome |
+| `class_body`, `enum_class_body` | Member container | `DECLARATION` | Chrome braces, one multiple slot of members, chrome |
+| `function_body`, `lambda_literal` | Statement container | `STATEMENT` | Chrome braces, one multiple slot of statements, chrome |
+| `if_expression`, `when_expression`, control flow | Carved | `STATEMENT` | Generic interleave of chrome and single slots |
+| `call_expression`, operators, literals | Carved | `EXPRESSION` | Generic interleave; argument lists stay chrome-separated slots |
+| Anything unhandled | Opaque editable field | `OPAQUE` | One editable field over its whole text |
+
+Layout policy for Kotlin: separator `LineBreak`, `trailingSeparator = false`, indent `Spaces(4)`.
+Removal takes the span to the following element or from the preceding one, so no line break survives
+the element. Insertion places one line break before the new element when it joins behind a previous
+one, and after it when it joins at the head. The host opens Kotlin documents by file name extension
+(`kt`, `kts`) and projects them through this mapping.
+
 ### 8.6 Conformance suite
 
 `:core:testkit` publishes abstract suites that a consumer's adapter or mapping extends:
@@ -881,6 +979,49 @@ templates. Quoted keys and scalars are editable whole, quotes included. Comments
 project as elements of its slot; the ownership rules of §6.8 are not yet enforced for YAML. The host
 opens YAML documents by file name extension (`yaml`, `yml`) and projects them through this mapping;
 JSON remains the default for every other name.
+
+### 8.8 Java and Kotlin (future languages)
+
+Java and Kotlin are the next languages after YAML, and they are materially harder than JSON or YAML:
+statements are line-separated, blocks carry braces, expressions nest operators, and a call's arguments
+are positional holes. They are added only by data (§8.5) — a grammar binding, a mapping and a dialect
+reading per language — with no change to `:core:*`. CodeAssist's Java/Kotlin mappings are the
+reference for the decomposition choices below; none of its engine code is adopted.
+
+Each language module declares, next to its mapping, its dialect reading:
+
+| Reading | Java | Kotlin |
+| --- | --- | --- |
+| Header label per kind | `if`, `for`, `while`, `call`, `method`, `class`, … | Same vocabulary, plus `when` clauses |
+| Slot category per kind | Statements, declarations, types, parameters, arguments, expressions | Same, plus lambda bodies as statement lists |
+| Leaf role | `name`, `literal`, `type`, `code` | Same |
+| Produced `ValueKind` | Syntactic: literals, infix operators read from the gap between operands, casts, conditions | Same, plus trailing-lambda calls read as their lambda's kind |
+| Expected `ValueKind` per position | A condition expects BOOLEAN; an initializer expects its declared type; `return` expects the enclosing method's return | Same, plus a lambda's receiver parameter type at its trailing position |
+
+Decomposition decisions carried over, restated in this plan's terms:
+
+- **Containers are one multiple slot.** A compilation unit, a class body and a block body project as
+  chrome around one multiple slot (declarations, or statements), so members and statements insert,
+  move and delete as a list (§6.5) instead of as chrome-separated single slots. An empty body still
+  offers its list slot, anchored inside the braces, so the first statement can be dropped in.
+- **Call collapse is a mapping choice.** A pure-name receiver becomes one editable qualifier field; a
+  fluent chain flattens into one call block with a `name` field per segment and one argument slot per
+  argument, every gap (dots, parens, commas) kept as chrome over its real range. Anything the shape
+  cannot represent falls back to the generic carve.
+- **Kotlin unwraps its wrappers.** Condition and control-body wrapper nodes stay transparent, `when`
+  projects as one clause per entry, and a trailing lambda becomes a body slot of its call, which makes
+  the call a C-block.
+- **Arguments are holes with names.** A missing required parameter is a labelled hole; inserting an
+  argument fills the next hole positionally or by name, and removing one takes its comma with it. This
+  is two layout-policy rules (insertion separator, deletion span) in the language module, not engine
+  argument machinery.
+- **Layout stays with the language.** Moving a run re-indents only if the language's layout policy
+  says so (§6.7); the compiler never synthesizes indentation, and a statement list's separator is the
+  policy's line-break rule, so a moved statement keeps its own text verbatim.
+
+Acceptance for each of Java and Kotlin is the same bar as §8.4: the three conformance suites (§8.6),
+golden tests for every edit intent the language supports, and byte-for-byte round-trip of untouched
+source including comments.
 
 ---
 
@@ -928,11 +1069,23 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | --- | --- | --- | --- |
 | `Tab` / `Shift+Tab` | Commit and move to the next or previous hole | Focus the first hole | Focus the first field |
 | `Enter` | Commit, then ask `onSplit` at the caret | Insert a statement after, per `InsertTemplate` | Insert the default template |
-| `Backspace` at field start | Delete the preceding element if the field is empty | `Delete` | Nothing |
+| `Backspace` at field start, or `Delete` | Delete the preceding element if the field is empty | `Delete` | Nothing |
 | `Escape` | Revert the field to its committed text | Clear selection | Clear focus |
 | Arrow keys | Move within the field; leave it at a boundary | Move between blocks | Move between holes |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | The field's own undo, never the document's | Undo or redo the last interaction | Undo or redo the last interaction |
 | `Ctrl+A` | The field's own select all | Select the whole document | Select the whole document |
+| `Ctrl+D` | Commit, then duplicate the block the field belongs to after itself | Duplicate the block after itself | Nothing |
+| `Shift+F10` or long-press | Open the block menu for the block the field belongs to | Open the block menu | Nothing |
+| `Shift+↑` / `Shift+↓` | Extend the sibling selection | Extend the sibling selection | Extend the sibling selection |
+| `Ctrl+F` | Open find | Open find | Open find |
+| `Enter` / `Shift+Enter` in find | Next match | Next match | Next match |
+| `Delete` with a sibling range selected | Delete the range | Delete the range | Delete the range |
+| `M` | Commit, then lift the block the field belongs to | Lift the block | Nothing |
+| Arrows while lifted, then `Enter` | Move the drop target | Move the drop target | Move the drop target |
+| `Escape` while lifted | Cancel the lift | Cancel the lift | Cancel the lift |
+| `Ctrl+C` | Copy the field's text selection | Copy the block | Copy the block the slot belongs to |
+| `Ctrl+X` | Cut the field's text selection | Cut the block | Cut the block the slot belongs to |
+| `Ctrl+V` | Paste text into the field | Paste the clipboard after the block | Paste at the end of the slot |
 
 The table is normative: the same key has the same meaning in every language, and a language cannot
 override it (that is a variation the plan refuses on purpose, `§4.1`).
@@ -1004,21 +1157,30 @@ not listed again, because the ancestor covers the same text.
 
 ### 9.8 Drag and drop
 
-- A drag source is a block; the drop target is a slot position.
-- While dragging, the target slot shows whether it accepts the dragged block's category (`I-9`), and an
-  incompatible target is visibly refused rather than silently ignored.
-- A drop emits one `Move`. A drop that the layout policy cannot express as two disjoint edits is refused
-  in the UI, never approximated.
+- A drag source is a block, painted whole under the pointer for the duration of the drag, with its own
+  place left empty. The drop target is a slot position.
+- While dragging, a small insertion marker appears only at a position that accepts the dragged block's
+  category (`I-9`): acceptance is the marker, and an incompatible position shows no marker at all.
+- A drop emits one `Move`. A pointer released over the trash removes the block (`Delete`); undo (§7.5)
+  is its only recovery. A drop that the layout policy cannot express as two disjoint edits is refused in
+  the UI, never approximated.
 
-The drop target is read from the point in three ways, in this order. A point on a ghost names the empty slot
+The drop target is read from the point in four ways, in this order. A point on a ghost names the empty slot
 that ghost stands for, so the first member of an empty container is a drop away. A point inside the mouth of
-a block that opens one list slot names a position in that list, counted from the children above the point,
-so a list can be appended to and filled. Any other point names the block it falls in, and that block names
-its own position in its parent, so a drop takes the place of the block it lands on. A drop is refused, and
-tinted with the error colour rather than silently ignored, when the slot is singular, when the categories
-differ (`I-9`), when the block would land where it already is, or when the target sits inside the dragged
-block. The mouth is derived from the placed block, so the surface adds no geometry the layout did not
-already compute.
+a block names a position in that list, counted from the children above the point, so a list can be appended
+to and filled. Any other point over a block names that block's own position in its parent — its upper half
+before it, its lower half after it — so a drop takes the place of the block it lands on. A point over no
+block at all, carried across the paper, names the nearest slot position by the distance to where the drop
+would land, so a drag never loses its target while it crosses empty canvas. A drop is refused, with no
+marker shown, when the slot is singular, when the categories differ (`I-9`), when the block would land
+where it already is, or when the target sits inside the dragged block. The mouth is derived from the placed
+block, so the surface adds no geometry the layout did not already compute.
+
+The block menu opens from a long-press on the canvas, from `Shift+F10` at the focus, and from a screen
+reader's long-click on a block node (§9.9). Its items are exactly what the focused block can do right now:
+duplicate only when its slot holds several children and it is not the document block, wrap only with the
+templates its mapping declares and only when the wrapped text reprojects without a new error, and delete
+only when the block is deletable (§7.6). Picking an item is one undoable interaction (§7.5).
 
 ### 9.9 Accessibility
 
@@ -1029,6 +1191,11 @@ already compute.
   its label followed by its emptiness. Activating a node moves the focus the same action would move it.
 - A field that is not editable is chrome: it reads as its role name and focuses its block, never itself.
 - Keyboard-only operation is complete: every action in §9.4 has a key, and no action requires a gesture.
+
+The canvas zooms by re-measuring: pinch, `Ctrl`+`+`/`-` and `Ctrl`+`0` change the grid the layout
+is measured with, clamped to the range where block text stays readable. Because hit testing, drag
+offsets, text inputs and drop markers all read that same layout, zoom needs no separate transform
+state. Panning stays with the existing two-axis scroll.
 
 ### 9.10 Spacing decisions
 
@@ -1044,6 +1211,43 @@ and two remain open.
   the bar needs a shallower notch in the same change. A gap between stacked members contradicts a
   recorded decision — zero gap, because the notch is the separator — so it needs an explicit reversal
   before it is implemented.
+
+### 9.11 Adaptive workspace
+
+The workspace decides its pane arrangement from the width it is given, never from the platform it runs
+on, so one rule holds in a resized desktop window and on a phone that rotates.
+
+- Below 600dp the workspace shows one pane at a time, the blocks, the document text or the outline, and
+  the switch floating over the bottom of the workspace selects which. The blocks are the pane a compact
+  width shows first.
+- From 600dp to 839dp the outline sits beside the canvas and is 200dp wide.
+- From 840dp the outline sits beside the canvas and is 244dp wide.
+
+The blocks and the document text are the two content panes, and the switch offers both at every width. The
+text pane shows the committed document only, so a field being typed into reaches it when the field is
+committed, never while the draft is open.
+
+On a compact width the blocks pane carries an insert button over its bottom end. The button opens a sheet
+that lists the templates the current position accepts: a focused empty slot's own templates, the templates
+of the slot holding a focused block or field as a sibling after it, the focused document block's own
+container, or, with nothing focused, the document container's own templates at its end. Picking one inserts
+it at that position. A position that cannot take another child offers no button, and a document never takes
+a sibling.
+
+On a side width the sidebar carries the insert tray above the outline, listing the same templates the sheet
+would offer, so nothing covers the canvas to insert.
+
+The outline is never hidden on a width that can show it beside the canvas.
+
+Activating an outline row focuses that row's block on the canvas. On a compact width activation also
+shows the blocks pane, because the outline and the canvas are never on screen together there: the
+outline is a way to get to a block, not a second place to read one. The row activation is a button in
+the accessibility tree (§9.9), so the same navigation works without a pointer.
+
+The surface draws edge to edge on every platform. The host enables edge-to-edge on Android and the
+surface pads its content by the safe drawing insets, so the top bar sits below the status bar and the
+floating controls above the navigation bar; on a desktop window those insets are zero. The top bar names
+the open document and the format and block count of the projection, and carries the open and save actions.
 
 ---
 
@@ -1101,7 +1305,7 @@ exit-observable output.
 
 ### 10.5 Documentation checks
 
-`PLAN.md` is checked by `tools/plan_policy.py` in CI, because a reference that does not resolve is a
+`PLAN.md` is checked by `scripts/plan-policy.sh` in CI, because a reference that does not resolve is a
 defect and not a style issue (`§1`):
 
 - every `P-`, `DEP-`, `I-`, `R-`, `D-`, `Q-`, `M-` reference resolves to a definition row of this file,
@@ -1335,6 +1539,15 @@ text behaviour is unverified.
 | `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Complete (§8.7) |
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: previews render in CI as artifacts and projection timings record in CI logs; device budgets unmeasured |
+| `M-10` | Palette creation by drag | A template dragged from the tray or the sheet lands in the slot under the pointer, with the insertion marker of §9.8 shown during the drag, emitting the same insert a tap emits | Blocked on the substrate: Compose Multiplatform exposes `dragAndDropSource`/`dragAndDropTarget` on Android only, and desktop has no equivalent; a hand-rolled cross-pane gesture (state lifted to the workspace, coordinates translated between panes) was prototyped and rejected as fragile. Revisit when the desktop drag-and-drop APIs land |
+| `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Duplicate by `Ctrl+D` and by the block menu; wrap templates come from the mapping and only parse-clean wraps are offered |
+| `M-12` | Block clipboard | Copy holds a block's text and category in the store's clipboard; cut copies and deletes as one undoable interaction; paste inserts after the focus (or at the slot's end) only when the slot accepts the category and the pasted text reprojects without a new error, as one undoable interaction (§7.5) | Not started |
+| `M-13` | Keyboard move mode | `M` lifts the focused block; arrows step between the slot positions the block's category accepts (§9.8), showing the same insertion marker a pointer drag shows; `Enter` drops as one `Move`, `Escape` cancels without editing (§7.5) | Not started |
+| `M-14` | Sibling ranges | `MoveRange` / `DeleteRange` / `WrapRange` over consecutive siblings of one multiple slot, compiled through the language's layout policy (§6.5, §6.7); a range into itself or onto its own place compiles to nothing | Engine variants, sibling selection by `Shift+` arrows, and range actions from the block menu and `Delete` landed |
+| `M-16` | Block find | `Ctrl+F` searches block labels case-insensitively; matches are counted, `Enter`/`Shift+Enter` walk them wrapping around, and focusing a match scrolls it into view; an empty query matches nothing | Landed with the find bar in the host |
+| `M-17` | Canvas zoom | Pinch and `Ctrl`+`+`/`-`/`0` re-measure the layout grid within readable limits (§9.10); tap, drag, inputs and markers read the same layout | Landed: zoom re-measures the grid, pan stays on the two-axis scroll |
+| `M-18` | Scratch lane | Dropping a block outside an accepted position parks its text in the store's lane (outside the snapshot, never compiled or saved); parking is one undoable interaction, and a parked block can be taken back out by hand | Lane landed; drag-back-in from the lane follows the palette drag substrate (M-10) |
+| `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Java and Kotlin both landed by data only, with container slots and carve decomposition |
 
 ---
 
@@ -1407,6 +1620,7 @@ text behaviour is unverified.
 | `Q-4` | Does the framework own formatting, or delegate to an external formatter? | `M-5` | Delegate: formatting is a separate intent, never automatic |
 | `Q-5` | How is a document's language detected when the host supports several? | `M-6` | Decided in the host: file name extension (`json`, `yaml`, `yml`), defaulting to JSON; never inside the engine |
 | `Q-6` | Should inline rename of a slot's kind be supported, with reparse? | `M-5` | Yes as `ReplaceWithText` plus reconciliation, but after `M-4` |
+| `Q-7` | Should the canvas zoom, as Blockly's workspace does? | `M-5` | Yes, by re-measuring the layout grid (not a graphics scale): pinch and `Ctrl`+`+`/`-`/`0`, clamped to readable sizes (§9.10, `M-17`) |
 
 ---
 

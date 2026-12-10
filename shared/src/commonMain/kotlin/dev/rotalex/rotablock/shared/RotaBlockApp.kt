@@ -1,16 +1,13 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
@@ -29,18 +27,22 @@ import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.writeString
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.language.TextRange
+import dev.rotalex.rotablock.lang.java.TreeSitterJava
+import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockFocus
-import dev.rotalex.rotablock.ui.block.BlockOutline
 import dev.rotalex.rotablock.ui.block.outlineRows
 import androidx.compose.ui.tooling.preview.Preview
 
 /**
- * The embeddable RotaBlock application surface: the document's outline beside the blocks it projects.
+ * The embeddable RotaBlock application surface: the document's outline and the blocks it projects,
+ * arranged for the width the host gives it.
  *
  * A host renders this composable inside its own window or activity; everything the framework needs is
  * composed behind it. It never parses source text itself. Open and save go through the platform's native
@@ -48,97 +50,97 @@ import androidx.compose.ui.tooling.preview.Preview
  */
 @Composable
 fun RotaBlockApp() {
-    MaterialTheme {
+    RotaBlockTheme {
         var document by remember { mutableStateOf(SAMPLE_DOCUMENT) }
         var documentLanguage by remember { mutableStateOf(languageForFileName(null)) }
+        var documentName by remember { mutableStateOf(UNTITLED) }
         val store = remember(document, documentLanguage) { EditorStore(document, language = documentLanguage) }
         val scope = rememberCoroutineScope()
-        val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json", "yaml", "yml")) { file ->
+        val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json", "yaml", "yml", "java", "kt", "kts")) { file ->
             if (file != null) {
                 scope.launch {
                     documentLanguage = languageForFileName(file.name)
+                    documentName = file.name
                     document = file.readString()
                 }
             }
         }
         val saveLauncher = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
-            if (file != null) scope.launch { file.writeString(store.snapshot.text) }
+            if (file != null) {
+                scope.launch {
+                    file.writeString(store.snapshot.text)
+                    documentName = file.name
+                }
+            }
         }
-        Column(modifier = Modifier.fillMaxSize()) {
-            DocumentToolbar(
-                onOpen = { openLauncher.launch() },
-                onSave = {
-                    saveLauncher.launch(
-                        suggestedName = "document",
-                        defaultExtension = if (documentLanguage == TreeSitterYaml.id) "yaml" else "json",
-                    )
-                },
-            )
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                RotaBlockWorkspace(store = store)
+        val blockCount = remember(store.snapshot.tree) {
+            outlineRows(store.snapshot.tree.root).sumOf { row -> row.descendantCount }
+        }
+        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                DocumentToolbar(
+                    name = documentName,
+                    detail = "${when (documentLanguage) {
+                        TreeSitterYaml.id -> "YAML"
+                        TreeSitterJava.id -> "Java"
+                        TreeSitterKotlin.id -> "Kotlin"
+                        else -> "JSON"
+                    }} · $blockCount blocks",
+                    onOpen = { openLauncher.launch() },
+                    onSave = {
+                        saveLauncher.launch(
+                            suggestedName = "document",
+                            defaultExtension = when (documentLanguage) {
+                                TreeSitterYaml.id -> "yaml"
+                                TreeSitterJava.id -> "java"
+                                TreeSitterKotlin.id -> "kt"
+                                else -> "json"
+                            },
+                        )
+                    },
+                )
+                AdaptiveWorkspace(
+                    store = store,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun DocumentToolbar(onOpen: () -> Unit, onSave: () -> Unit) {
+private fun DocumentToolbar(name: String, detail: String, onOpen: () -> Unit, onSave: () -> Unit) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(start = 18.dp, end = 10.dp),
     ) {
-        Button(onClick = onOpen) {
-            Text("Open")
-        }
-        Button(onClick = onSave) {
-            Text("Save")
-        }
-    }
-}
-
-@Composable
-private fun RotaBlockWorkspace(store: EditorStore) {
-    val tree = store.snapshot.tree
-    val rows = remember(tree) { outlineRows(tree.root) }
-    Row(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            color = OUTLINE_BACKGROUND,
-            modifier = Modifier.fillMaxHeight().weight(0.45f),
-        ) {
-            BlockOutline(
-                rows = rows,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                color = RotaBlockColors.strongInk,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = detail,
+                color = RotaBlockColors.mutedInk,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        BlockCanvas(
-            tree = tree,
-            focus = store.focus,
-            selection = store.selection,
-            onFocus = { next -> store.focusOn(next) },
-            onEdit = { edit -> store.edit(edit) },
-            onCommit = { store.commit() },
-            onInsertAfter = { block -> store.insertAfter(block) },
-            onInsertInto = { owner, slot -> store.insertInto(owner, slot) },
-            onReplaceWithText = { owner, slot, text -> store.replaceWithText(owner, slot, text) },
-            onDelete = { block -> store.delete(block) },
-            onUndo = { store.undo() },
-            onRedo = { store.redo() },
-            onSplit = { caret -> store.splitAt(caret) },
-            onMove = { move -> store.move(move) },
-            onClearSelection = { store.clearSelection() },
-            onSelectAll = { store.selectAll() },
-            modifier = Modifier.fillMaxHeight().weight(0.55f),
-        )
+        EditorIconAction(label = "Open", onClick = onOpen) { tint -> FolderOpenGlyph(tint) }
+        EditorIconAction(label = "Save", onClick = onSave) { tint -> SaveGlyph(tint) }
     }
 }
 
-private val OUTLINE_BACKGROUND = Color(0xFFFAF7EF)
+private const val UNTITLED = "Untitled"
 
 private val SAMPLE_DOCUMENT = """
     {
@@ -156,6 +158,12 @@ private val SAMPLE_DOCUMENT = """
 @Preview(widthDp = 1100, heightDp = 700)
 @Composable
 private fun RotaBlockAppPreview() {
+    RotaBlockApp()
+}
+
+@Preview(widthDp = 411, heightDp = 891)
+@Composable
+private fun RotaBlockAppPhonePreview() {
     RotaBlockApp()
 }
 
