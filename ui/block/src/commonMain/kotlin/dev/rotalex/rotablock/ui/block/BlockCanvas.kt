@@ -2,6 +2,9 @@ package dev.rotalex.rotablock.ui.block
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -31,6 +34,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -45,6 +51,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -141,8 +149,15 @@ fun BlockCanvas(
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
     var dragged by remember { mutableStateOf<BlockId?>(null) }
     var dragPoint by remember { mutableStateOf(Offset.Zero) }
+    var dragOrigin by remember { mutableStateOf(Offset.Zero) }
+    var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
+    var trashBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var isDragging by remember { mutableStateOf(false) }
+    val draggedPlaced = dragged?.let { id -> findPlaced(layout.blocks, id) }
+    val dragOffset = if (isDragging && dragged != null) dragPoint - dragOrigin else Offset.Zero
     val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint, metrics) }
     val dropAccepted = dragged != null && dropTarget != null && acceptsDrop(tree, dropTarget, dragged!!)
+    val overTrash = isDragging && dragged != null && trashBounds?.contains(dragPoint + canvasOrigin) == true
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
     var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
@@ -201,8 +216,9 @@ fun BlockCanvas(
             }
         }
     }
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .focusRequester(focusRequester)
             .focusable()
@@ -238,7 +254,7 @@ fun BlockCanvas(
                     Key.DirectionUp -> arrow(ArrowDirection.Up)
                     Key.DirectionLeft -> arrow(ArrowDirection.Left)
                     Key.DirectionRight -> arrow(ArrowDirection.Right)
-                    Key.Backspace -> when (val intent = deleteIntent(focus)) {
+                    Key.Backspace, Key.Delete -> when (val intent = deleteIntent(focus)) {
                         DeleteIntent.None -> when (val preceding = backspaceIntent(layout, focus, value.text)) {
                             BackspaceIntent.None -> false
                             is BackspaceIntent.DeletePreceding -> {
@@ -327,6 +343,9 @@ fun BlockCanvas(
             Canvas(
                 modifier = Modifier
                     .size(width = width, height = height)
+                    .onGloballyPositioned { coordinates ->
+                        canvasOrigin = coordinates.positionInRoot()
+                    }
                     .pointerInput(layout) {
                         detectTapGestures { point ->
                             focusRequester.requestFocus()
@@ -337,35 +356,67 @@ fun BlockCanvas(
                         detectDragGestures(
                             onDragStart = { point ->
                                 dragged = focusAt(layout, point)?.id
+                                dragOrigin = point
                                 dragPoint = point
+                                isDragging = true
                             },
                             onDrag = { change, delta ->
+                                if (dragged == null) return@detectDragGestures
                                 change.consume()
                                 dragPoint += delta
                             },
                             onDragEnd = {
                                 val id = dragged
-                                val target = dropTargetAt(layout, tree, dragPoint, metrics)
-                                if (id != null && target != null && acceptsDrop(tree, target, id)) {
-                                    onMove(moveFor(target, id))
+                                val over = trashBounds?.contains(dragPoint + canvasOrigin) == true
+                                isDragging = false
+                                dragged = null
+                                if (id != null && over) {
+                                    onDelete(id)
+                                } else {
+                                    val target = dropTargetAt(layout, tree, dragPoint, metrics)
+                                    if (id != null && target != null && acceptsDrop(tree, target, id)) {
+                                        onMove(moveFor(target, id))
+                                    }
                                 }
+                            },
+                            onDragCancel = {
+                                isDragging = false
                                 dragged = null
                             },
-                            onDragCancel = { dragged = null },
                         )
                     },
             ) {
                 val editing = fieldFocus
                 layout.blocks.forEach { block ->
-                    paintBlock(block, focus, editing, palette, measurer, textStyle, metrics)
+                    if (isDragging && dragged != null && containsId(block, dragged!!)) {
+                        if (block.block.id != dragged) {
+                            paintBlock(block, focus, editing, palette, measurer, textStyle, metrics, skipId = dragged)
+                        }
+                    } else {
+                        paintBlock(block, focus, editing, palette, measurer, textStyle, metrics)
+                    }
+                }
+                if (isDragging && dragged != null && overTrash) {
+                    // No insertion marker anywhere while the pointer is over the trash.
+                } else if (isDragging && dragged != null && dropTarget != null && dropAccepted) {
+                    val marker = insertionRectFor(layout, tree, dropTarget!!, metrics)
+                    if (marker != null) {
+                        drawRoundRect(
+                            color = palette.focusRing,
+                            topLeft = marker.topLeft,
+                            size = marker.size,
+                            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+                        )
+                    }
+                }
+                if (isDragging && draggedPlaced != null) {
+                    translate(left = dragOffset.x, top = dragOffset.y) {
+                        paintDragged(draggedPlaced!!, palette, measurer, textStyle, metrics)
+                    }
                 }
                 val selected = selection?.let { blocksInSelection(layout, it).toSet() }.orEmpty()
                 if (selected.isNotEmpty()) {
                     layout.blocks.forEach { block -> tintSelection(block, selected, palette, metrics) }
-                }
-                if (dropTarget != null) {
-                    val tint = if (dropAccepted) palette.focusGhost else palette.error.copy(alpha = 0.25f)
-                    layout.blocks.forEach { block -> tintDrop(block, dropTarget.ownerId, tint, metrics) }
                 }
                 layout.ghost?.let { ghost ->
                     paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
@@ -407,18 +458,15 @@ fun BlockCanvas(
             }
         }
     }
-}
-
-private fun DrawScope.tintDrop(
-    block: PlacedBlock,
-    owner: BlockId,
-    tint: Color,
-    metrics: BlockMetrics,
-) {
-    if (block.block.id == owner) {
-        drawPath(silhouetteOf(block, metrics), tint)
+    if (isDragging && dragged != null) {
+        TrashZone(
+            highlighted = overTrash,
+            onBounds = { trashBounds = it },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+        )
     } else {
-        block.children.forEach { child -> tintDrop(child, owner, tint, metrics) }
+        LaunchedEffect(Unit) { trashBounds = null }
+    }
     }
 }
 
@@ -443,7 +491,9 @@ private fun DrawScope.paintBlock(
     measurer: TextMeasurer,
     textStyle: TextStyle,
     metrics: BlockMetrics,
+    skipId: BlockId? = null,
 ) {
+    if (skipId != null && block.block.id == skipId) return
     val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
     if (focus == BlockFocus.Block(block.block.id)) {
@@ -462,7 +512,9 @@ private fun DrawScope.paintBlock(
         val focused = focus == BlockFocus.Slot(ghost.blockId, ghost.slotIndex)
         paintGhost(ghost, focused, palette, measurer, textStyle, metrics)
     }
-    block.children.forEach { child -> paintBlock(child, focus, editing, palette, measurer, textStyle, metrics) }
+    block.children.forEach { child ->
+        paintBlock(child, focus, editing, palette, measurer, textStyle, metrics, skipId = skipId)
+    }
 }
 
 private fun focusedField(focus: BlockFocus?, token: PlacedToken): Boolean =
@@ -716,3 +768,72 @@ private suspend fun ensureVisible(state: ScrollState, start: Float, end: Float, 
     }
     state.scrollTo(target.toInt().coerceIn(0, state.maxValue))
 }
+
+private fun containsId(block: PlacedBlock, id: BlockId): Boolean =
+    block.block.id == id || block.children.any { child -> containsId(child, id) }
+
+private fun DrawScope.paintDragged(
+    block: PlacedBlock,
+    palette: BlockPalette,
+    measurer: TextMeasurer,
+    textStyle: TextStyle,
+    metrics: BlockMetrics,
+) {
+    val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
+    val silhouette = silhouetteOf(block, metrics)
+    drawPath(silhouette, fill.copy(alpha = 0.85f))
+    drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid * 1.5f))
+    val pointedChip = !block.boolean
+    block.tokens.forEach { token ->
+        paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyle, metrics)
+    }
+    block.closingTokens.forEach { token ->
+        paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyle, metrics)
+    }
+    block.children.forEach { child -> paintDragged(child, palette, measurer, textStyle, metrics) }
+}
+
+@Composable
+private fun TrashZone(
+    highlighted: Boolean,
+    onBounds: (androidx.compose.ui.geometry.Rect?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val background = if (highlighted) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+    }
+    val ink = if (highlighted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(background)
+            .border(1.dp, ink.copy(alpha = 0.4f), CircleShape)
+            .size(56.dp)
+            .onGloballyPositioned { coordinates ->
+                val origin = coordinates.positionInRoot()
+                val pad = with(density) { 12.dp.toPx() }
+                onBounds(
+                    androidx.compose.ui.geometry.Rect(
+                        origin.x - pad,
+                        origin.y - pad,
+                        origin.x + coordinates.size.width + pad,
+                        origin.y + coordinates.size.height + pad,
+                    ),
+                )
+            },
+    ) {
+        Canvas(Modifier.size(24.dp)) {
+            val u = size.minDimension / 24f
+            val stroke = Stroke(width = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, Offset(4f * u, 7f * u), Offset(20f * u, 7f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, Offset(9f * u, 7f * u), Offset(10f * u, 20f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, Offset(15f * u, 7f * u), Offset(14f * u, 20f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(ink, Offset(8f * u, 4f * u), Offset(16f * u, 4f * u), strokeWidth = 1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
