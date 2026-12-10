@@ -1407,7 +1407,7 @@ text behaviour is unverified.
 | `M-7` | Second language | A language whose layout differs structurally from JSON added by data only, with no change to `:core:*` (§8.5) | Complete (§8.7) |
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: previews render in CI as artifacts and projection timings record in CI logs; device budgets unmeasured |
-| `M-10` | Palette creation by drag | A template dragged from the tray or the sheet lands in the slot under the pointer, with the insertion marker of §9.8 shown during the drag, emitting the same insert a tap emits | Not started |
+| `M-10` | Palette creation by drag | A template dragged from the tray or the sheet lands in the slot under the pointer, with the insertion marker of §9.8 shown during the drag, emitting the same insert a tap emits | Blocked on the substrate: Compose Multiplatform exposes `dragAndDropSource`/`dragAndDropTarget` on Android only, and desktop has no equivalent; a hand-rolled cross-pane gesture (state lifted to the workspace, coordinates translated between panes) was prototyped and rejected as fragile. Revisit when the desktop drag-and-drop APIs land |
 | `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Partial: duplicate by `Ctrl+D` landed; surround-with awaits templates from the mappings |
 
 ---
