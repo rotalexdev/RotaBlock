@@ -113,14 +113,11 @@ class JavaBlockMapping : BlockMapping {
                 child !== name && child !== args && child !== typeArgs
             }
             segments += CallSegment(name, typeArgs, args)
-            val inner = objectNode?.children?.firstOrNull { child ->
-                child.kind == JavaKinds.METHOD_INVOCATION
-            }
-            if (inner == null) {
+            if (objectNode != null && objectNode.kind == JavaKinds.METHOD_INVOCATION) {
+                current = objectNode
+            } else {
                 receiver = objectNode
                 current = null
-            } else {
-                current = inner
             }
         }
         val parts = mutableListOf<BlockPart>()
@@ -138,7 +135,7 @@ class JavaBlockMapping : BlockMapping {
                 cursor = to
             }
         }
-        val pureName = receiver?.children?.singleOrNull { child -> child.kind == JavaKinds.IDENTIFIER }
+        val pureName = receiver?.takeIf { node -> node.kind == JavaKinds.IDENTIFIER }
         if (pureName != null) {
             gap("open", pureName.range.start)
             parts += BlockPart.Field(

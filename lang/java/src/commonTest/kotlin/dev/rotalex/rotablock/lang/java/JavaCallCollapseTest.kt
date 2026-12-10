@@ -38,8 +38,13 @@ class JavaCallCollapseTest {
 
     @Test
     fun aCallReceiverStaysASlot() {
-        val fixture = JavaFixture("class C { void m() { make().run(3); } }\n")
+        val fixture = JavaFixture("class C { void m() { new Maker().run(3); } }\n")
+        val call = invocations(fixture).single()
 
-        assertEquals(2, invocations(fixture).size)
+        assertEquals(2, call.slots.size)
+        assertEquals(
+            "object_creation_expression",
+            call.slots[0].children.single().kind.id.substringAfter('.'),
+        )
     }
 }
