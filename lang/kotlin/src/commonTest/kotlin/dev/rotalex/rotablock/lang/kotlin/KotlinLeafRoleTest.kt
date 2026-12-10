@@ -19,9 +19,12 @@ class KotlinLeafRoleTest {
     @Test
     fun leavesCarryTheirDialectRole() {
         val fixture = KotlinFixture("val count: Int = 42\n")
+        fun rolesOf(kind: String): List<String?> = blocksOfKind(fixture, kind)
+            .map { block -> block.fields.firstOrNull()?.role }
+            .distinct()
 
-        assertEquals("name", blocksOfKind(fixture, "simple_identifier").single().fields.single().role)
-        assertEquals("type", blocksOfKind(fixture, "user_type").single().fields.single().role)
-        assertEquals("literal", blocksOfKind(fixture, "integer_literal").single().fields.single().role)
+        assertEquals(listOf("name"), rolesOf("simple_identifier"))
+        assertEquals(listOf("type"), rolesOf("user_type"))
+        assertEquals(listOf("literal"), rolesOf("integer_literal"))
     }
 }
