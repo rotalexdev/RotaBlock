@@ -68,7 +68,7 @@ jobs:
             range=${start:+$start..}origin/dev
             channel_args=(--channel nightly --date "$(date -u +%Y%m%d)")
           fi
-          git log --format=%s "$range" | python3 tools/release_version.py --base "$base" "${channel_args[@]}" --format actions >> "$GITHUB_OUTPUT"
+          git log --format=%s "$range" | bash scripts/release-version.sh --base "$base" "${channel_args[@]}" --format actions >> "$GITHUB_OUTPUT"
           version=$(grep '^version=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           echo "target=$target" >> "$GITHUB_OUTPUT"
