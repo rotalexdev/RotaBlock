@@ -99,7 +99,7 @@ class JavaBlockMapping : BlockMapping {
             } else {
                 wrapper
             }
-        }
+        }?.takeUnless { child -> child.text().startsWith("{") }
         val conditionRange = condition?.range ?: run {
             val headEnd = when {
                 first == null -> node.range.end
