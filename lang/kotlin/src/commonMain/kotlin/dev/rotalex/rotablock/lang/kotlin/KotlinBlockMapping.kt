@@ -85,10 +85,10 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.BOOLEAN_LITERAL -> ValueKind.BOOLEAN
         KotlinKinds.NULL_LITERAL -> ValueKind.NULL
         KotlinKinds.COMPARISON, KotlinKinds.EQUALITY, KotlinKinds.CONJUNCTION,
-        KotlinKinds.DISJUNCTION, KotlinKinds.IN_EXPRESSION, KotlinKinds.INSTANCEOF -> ValueKind.BOOLEAN
+        KotlinKinds.DISJUNCTION, KotlinKinds.CHECK_EXPRESSION -> ValueKind.BOOLEAN
         KotlinKinds.ADDITIVE, KotlinKinds.MULTIPLICATIVE -> ValueKind.NUMBER
-        KotlinKinds.UNARY -> unaryValueKind(node, context)
-        KotlinKinds.POSTFIX_UNARY -> postfixValueKind(node, context)
+        KotlinKinds.PREFIX_EXPRESSION -> unaryValueKind(node, context)
+        KotlinKinds.POSTFIX_EXPRESSION -> postfixValueKind(node, context)
         KotlinKinds.PARENTHESIZED ->
             node.children.singleOrNull()?.let { child -> valueKindOf(child, context) } ?: ValueKind.UNKNOWN
         else -> ValueKind.UNKNOWN

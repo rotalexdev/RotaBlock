@@ -24,7 +24,7 @@ class KotlinOperatorValueKindTest {
         assertEquals(ValueKind.BOOLEAN, blocksOfKind(fixture, "comparison_expression").single().valueKind)
         assertEquals(ValueKind.BOOLEAN, blocksOfKind(fixture, "equality_expression").single().valueKind)
         assertEquals(ValueKind.BOOLEAN, blocksOfKind(fixture, "conjunction_expression").single().valueKind)
-        assertEquals(ValueKind.BOOLEAN, blocksOfKind(fixture, "in_expression").single().valueKind)
+        assertEquals(ValueKind.BOOLEAN, blocksOfKind(fixture, "check_expression").single().valueKind)
     }
 
     @Test
@@ -38,7 +38,7 @@ class KotlinOperatorValueKindTest {
     @Test
     fun unaryOperatorsProduceTheirKind() {
         val fixture = KotlinFixture("val n = !flag\nval u = -x\nval p = (1 + 2)\n")
-        val unary = blocksOfKind(fixture, "unary_expression")
+        val unary = blocksOfKind(fixture, "prefix_expression")
 
         assertEquals(ValueKind.BOOLEAN, unary.single { block ->
             fixture.text.substring(block.range.start, block.range.end).startsWith("!")
