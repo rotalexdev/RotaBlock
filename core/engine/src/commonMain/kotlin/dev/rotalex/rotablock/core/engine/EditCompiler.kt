@@ -41,6 +41,9 @@ class EditCompiler(
             is BlockEdit.Wrap -> wrap(edit.block.id, edit.template.prefix, edit.template.suffix, tree)
             is BlockEdit.Move -> move(edit, tree, layout)
             is BlockEdit.Duplicate -> duplicate(edit.block.id, tree, layout)
+            is BlockEdit.MoveRange -> moveRange(edit, tree, layout)
+            is BlockEdit.DeleteRange -> deleteRange(edit, tree, layout)
+            is BlockEdit.WrapRange -> wrapRange(edit, tree, layout)
         }
         return TextEdits.normalize(edits, tree.root.range.end)
     }
@@ -88,17 +91,58 @@ class EditCompiler(
     }
 
     private fun remove(id: BlockId, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
-        val block = tree.block(id) ?: return emptyList()
-        val position = positionsOf(tree)[id] ?: return emptyList()
-        val siblings = position.slot.children
-        val context = LayoutContext(
-            element = block.range,
-            previous = siblings.getOrNull(position.index - 1)?.range,
-            next = siblings.getOrNull(position.index + 1)?.range,
-        )
-        return layout.onDelete(block.range, context) +
-            DocumentEdit(block.range.start, block.range.length, "")
+        val run = runOf(id, 1, tree) ?: return emptyList()
+        return removeRun(run, layout)
     }
+
+    private fun removeRun(run: Run, layout: LayoutPolicy): List<DocumentEdit> {
+        val siblings = run.slot.children
+        val context = LayoutContext(
+            element = run.span,
+            previous = siblings.getOrNull(run.index - 1)?.range,
+            next = siblings.getOrNull(run.index + run.blocks.size)?.range,
+        )
+        return layout.onDelete(run.span, context) +
+            DocumentEdit(run.span.start, run.span.length, "")
+    }
+
+    private fun deleteRange(edit: BlockEdit.DeleteRange, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
+        val run = runOf(edit.first.id, edit.count, tree) ?: return emptyList()
+        return removeRun(run, layout)
+    }
+
+    private fun wrapRange(edit: BlockEdit.WrapRange, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
+        val run = runOf(edit.first.id, edit.count, tree) ?: return emptyList()
+        val wrapped = edit.template.prefix + textOf(run.span, tree) + edit.template.suffix
+        return listOf(DocumentEdit(run.span.start, run.span.length, wrapped))
+    }
+
+    private fun moveRange(edit: BlockEdit.MoveRange, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
+        val run = runOf(edit.first.id, edit.count, tree) ?: return emptyList()
+        val target = slotOf(edit.target, tree) ?: return emptyList()
+        if (edit.target.index > target.children.size) return emptyList()
+        val stays = run.slot === target &&
+            edit.target.index in run.index..(run.index + run.blocks.size)
+        if (stays) return emptyList()
+        val moved = textOf(run.span, tree)
+        val insertion = insert(edit.target, moved, tree, layout)
+        val removal = removeRun(run, layout)
+        return removal + insertion
+    }
+
+    private fun runOf(id: BlockId, count: Int, tree: BlockTree): Run? {
+        val position = positionsOf(tree)[id] ?: return null
+        val end = if (position.slot.multiple) {
+            (position.index + count.coerceAtLeast(1)).coerceAtMost(position.slot.children.size)
+        } else {
+            position.index + 1
+        }
+        val blocks = position.slot.children.subList(position.index, end)
+        if (blocks.isEmpty()) return null
+        return Run(position.slot, position.index, blocks, TextRange(blocks.first().range.start, blocks.last().range.end))
+    }
+
+    private class Run(val slot: BlockSlot, val index: Int, val blocks: List<BlockNode>, val span: TextRange)
 
     private fun insert(
         slot: SlotRef,
@@ -131,17 +175,8 @@ class EditCompiler(
         return listOf(DocumentEdit(block.range.start, block.range.length, wrapped))
     }
 
-    private fun move(edit: BlockEdit.Move, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
-        val block = tree.block(edit.block.id) ?: return emptyList()
-        val position = positionsOf(tree)[block.id] ?: return emptyList()
-        val target = slotOf(edit.target, tree) ?: return emptyList()
-        if (edit.target.index > target.children.size) return emptyList()
-        val stays =
-            position.slot === target && (edit.target.index == position.index || edit.target.index == position.index + 1)
-        if (stays) return emptyList()
-        val insertion = insert(edit.target, textOf(block), tree, layout)
-        return remove(block.id, tree, layout) + insertion
-    }
+    private fun move(edit: BlockEdit.Move, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> =
+        moveRange(BlockEdit.MoveRange(edit.block, 1, edit.target), tree, layout)
 
     private fun duplicate(id: BlockId, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
         val block = tree.block(id) ?: return emptyList()
@@ -179,6 +214,26 @@ class EditCompiler(
         }
         visit(tree.root)
         return positions
+    }
+
+
+    private fun textOf(span: TextRange, tree: BlockTree): String {
+        val pieces = mutableListOf<Pair<Int, String>>()
+        fun visit(block: BlockNode) {
+            block.parts.forEach { part ->
+                when (part) {
+                    is BlockPart.Field -> {
+                        val range = part.field.range
+                        if (range != null && range.start >= span.start && range.end <= span.end) {
+                            pieces += range.start to part.field.text
+                        }
+                    }
+                    is BlockPart.Slot -> part.slot.children.forEach(::visit)
+                }
+            }
+        }
+        visit(tree.root)
+        return pieces.sortedBy { it.first }.joinToString("") { it.second }
     }
 
     private fun textOf(block: BlockNode): String = buildString {
