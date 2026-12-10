@@ -204,6 +204,26 @@ fun clipboardIntent(focus: BlockFocus?, action: ClipboardAction): ClipboardInten
 /** The clipboard verb a shortcut names. */
 enum class ClipboardAction { Copy, Cut, Paste }
 
+/**
+ * What lifting a block asks for at a focus, as the interaction model defines it for every language.
+ *
+ * A block lifts itself; a field lifts the block it belongs to once committed. An empty slot has no block
+ * of its own to lift.
+ */
+sealed interface LiftIntent {
+    /** The key belongs to the field, to the host, or to nothing. */
+    data object None : LiftIntent
+
+    /** Lift the block named by [block] into move mode. */
+    data class LiftBlock(val block: BlockId) : LiftIntent
+}
+
+/** What `M` does at [focus]. */
+fun liftIntent(focus: BlockFocus?): LiftIntent = when (focus) {
+    is BlockFocus.Block, is BlockFocus.Field -> LiftIntent.LiftBlock(focus.id)
+    null, is BlockFocus.Slot -> LiftIntent.None
+}
+
 /** The direction an arrow key names. */
 enum class ArrowDirection { Up, Down, Left, Right }
 

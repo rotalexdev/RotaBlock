@@ -970,6 +970,9 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | `Ctrl+A` | The field's own select all | Select the whole document | Select the whole document |
 | `Ctrl+D` | Commit, then duplicate the block the field belongs to after itself | Duplicate the block after itself | Nothing |
 | `Shift+F10` or long-press | Open the block menu for the block the field belongs to | Open the block menu | Nothing |
+| `M` | Commit, then lift the block the field belongs to | Lift the block | Nothing |
+| Arrows while lifted, then `Enter` | Move the drop target | Move the drop target | Move the drop target |
+| `Escape` while lifted | Cancel the lift | Cancel the lift | Cancel the lift |
 | `Ctrl+C` | Copy the field's text selection | Copy the block | Copy the block the slot belongs to |
 | `Ctrl+X` | Cut the field's text selection | Cut the block | Cut the block the slot belongs to |
 | `Ctrl+V` | Paste text into the field | Paste the clipboard after the block | Paste at the end of the slot |
@@ -1424,6 +1427,7 @@ text behaviour is unverified.
 | `M-10` | Palette creation by drag | A template dragged from the tray or the sheet lands in the slot under the pointer, with the insertion marker of §9.8 shown during the drag, emitting the same insert a tap emits | Blocked on the substrate: Compose Multiplatform exposes `dragAndDropSource`/`dragAndDropTarget` on Android only, and desktop has no equivalent; a hand-rolled cross-pane gesture (state lifted to the workspace, coordinates translated between panes) was prototyped and rejected as fragile. Revisit when the desktop drag-and-drop APIs land |
 | `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Duplicate by `Ctrl+D` and by the block menu; wrap templates come from the mapping and only parse-clean wraps are offered |
 | `M-12` | Block clipboard | Copy holds a block's text and category in the store's clipboard; cut copies and deletes as one undoable interaction; paste inserts after the focus (or at the slot's end) only when the slot accepts the category and the pasted text reprojects without a new error, as one undoable interaction (§7.5) | Not started |
+| `M-13` | Keyboard move mode | `M` lifts the focused block; arrows step between the slot positions the block's category accepts (§9.8), showing the same insertion marker a pointer drag shows; `Enter` drops as one `Move`, `Escape` cancels without editing (§7.5) | Not started |
 
 ---
 

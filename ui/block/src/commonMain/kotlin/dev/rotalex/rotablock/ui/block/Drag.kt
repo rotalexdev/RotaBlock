@@ -285,3 +285,39 @@ private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics
 
 private fun contains(block: BlockNode, id: BlockId): Boolean =
     block.id == id || block.slots.any { slot -> slot.children.any { child -> contains(child, id) } }
+
+/**
+ * Every slot position that accepts [dragged], in reading order.
+ *
+ * A position is a slot and an index inside it, including the append position. The root's multiple
+ * slots count too, so a top-level block can move between top-level places from the keyboard. A
+ * position inside the dragged block never appears, because no move can express it.
+ */
+fun legalDropTargets(layout: BlockLayout, tree: BlockTree, dragged: BlockId): List<DropTarget> {
+    val targets = mutableListOf<DropTarget>()
+    fun consider(ownerId: BlockId, slotIndex: Int, size: Int) {
+        for (index in 0..size) {
+            val target = DropTarget(ownerId, slotIndex, index)
+            if (acceptsDrop(tree, target, dragged)) targets += target
+        }
+    }
+    fun visit(node: dev.rotalex.rotablock.core.block.BlockNode) {
+        node.slots.forEachIndexed { slotIndex, slot ->
+            if (slot.multiple) consider(node.id, slotIndex, slot.children.size)
+        }
+        node.slots.forEach { slot -> slot.children.forEach(::visit) }
+    }
+    visit(tree.root)
+    return targets
+}
+
+/**
+ * The legal drop position [steps] places from [current] in [targets], wrapping around.
+ */
+fun stepDropTarget(targets: List<DropTarget>, current: DropTarget?, forward: Boolean): DropTarget? {
+    if (targets.isEmpty()) return null
+    val index = current?.let { targets.indexOf(it) } ?: -1
+    if (index < 0) return if (forward) targets.first() else targets.last()
+    val step = if (forward) (index + 1) % targets.size else (index - 1 + targets.size) % targets.size
+    return targets[step]
+}
