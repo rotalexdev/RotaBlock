@@ -976,7 +976,10 @@ takes the span to the following element or from the preceding one, so no line br
 survives the element. Insertion places one line break; the inserted line starts in column zero, so a
 nested insertion arrives unindented and the user repairs the indent as text. Flow containers offer no
 templates. Quoted keys and scalars are editable whole, quotes included. Comments inside a container
-project as elements of its slot; the ownership rules of §6.8 are not yet enforced for YAML. The host
+project as elements of its slot and are declared trivia: a comment belongs to the element that follows
+it, so deleting that element removes the comment when only whitespace separates it from the previous
+element, moving the element carries the comment along, and a comment after the last element stays with
+the container. The host
 opens YAML documents by file name extension (`yaml`, `yml`) and projects them through this mapping;
 JSON remains the default for every other name.
 

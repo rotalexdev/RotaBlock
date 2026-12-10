@@ -26,6 +26,17 @@ interface BlockMapping {
      */
     val categories: Map<NodeKind, SlotCategory>
 
+    /**
+     * The kinds that project as trivia: standalone pieces such as comments that carry no structure.
+     *
+     * A run of trivia siblings belongs to the element that follows it: deleting that element removes
+     * its leading trivia when the trivia is separated from the previous sibling by whitespace only,
+     * moving it carries the trivia along, and trivia with no following element belongs to the
+     * preceding one and stays where it is. A mapping whose grammar has no trivia leaves this empty.
+     */
+    val triviaKinds: Set<NodeKind>
+        get() = emptySet()
+
     /** The whitespace and separator rules of this language. */
     val layout: LayoutPolicy
 

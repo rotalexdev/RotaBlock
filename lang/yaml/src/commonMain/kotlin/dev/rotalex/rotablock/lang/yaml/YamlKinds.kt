@@ -14,6 +14,7 @@ internal object YamlKinds {
     val FLOW_MAPPING: NodeKind = NodeKind("yaml.flow_mapping")
     val FLOW_PAIR: NodeKind = NodeKind("yaml.flow_pair")
     val FLOW_SEQUENCE: NodeKind = NodeKind("yaml.flow_sequence")
+    val COMMENT: NodeKind = NodeKind("yaml.comment")
 
     val handled: Set<NodeKind> = setOf(
         NodeKind.ROOT,
