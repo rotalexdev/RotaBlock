@@ -58,7 +58,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.semantics.contentDescription
@@ -578,12 +577,11 @@ private fun BlockContextMenu(
     onDelete: () -> Unit,
     onWrap: (BlockTemplate) -> Unit,
 ) {
-    val density = LocalDensity.current
     Popup(
         alignment = Alignment.TopStart,
-        offset = DpOffset(
-            x = with(density) { anchor.x.toDp() },
-            y = with(density) { anchor.y.toDp() },
+        offset = IntOffset(
+            x = anchor.x.roundToInt(),
+            y = anchor.y.roundToInt(),
         ),
         properties = PopupProperties(focusable = true),
         onDismissRequest = onDismiss,
@@ -829,9 +827,7 @@ private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit,
                         onFocus(node.focus)
                         true
                     }
-                    onLongClick(label = "block actions") {
-                        onContextMenu?.invoke(node.focus.id) ?: false
-                    }
+                    onClickLabel = "block actions" 
                 },
         )
     }
