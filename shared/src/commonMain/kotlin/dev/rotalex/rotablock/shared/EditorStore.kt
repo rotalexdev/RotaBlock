@@ -279,12 +279,7 @@ class EditorStore(
     fun wrapOffer(block: BlockId): List<BlockTemplate> {
         val target = snapshot.tree.block(block) ?: return emptyList()
         if (positionOf(block)?.owner == snapshot.tree.root.id) return emptyList()
-        val activeMapping = mapping ?: when (snapshot.tree.language) {
-            TreeSitterYaml.id -> JsonWorkspace.yamlMapping
-            TreeSitterJava.id -> JsonWorkspace.javaMapping
-            TreeSitterKotlin.id -> JsonWorkspace.kotlinMapping
-            else -> JsonWorkspace.jsonMapping
-        }
+        val activeMapping = activeMapping()
         if (snapshot.tree.language !in activeMapping.languages) return emptyList()
         val before = errorIds(snapshot.tree.root)
         return activeMapping.wrapTemplates(target).filter { template ->
@@ -535,6 +530,40 @@ class EditorStore(
         if (offer.templates.none { offered -> offered.id == template.id }) return
         commit()
         insert(offer.reference, template)
+    }
+
+    /**
+     * Whether [template] may be inserted at [reference] by dropping it there.
+     *
+     * The slot must be able to take another child and accept the template's category, and the inserted
+     * text must reproject without a new error: the same checks a paste makes.
+     */
+    fun acceptsTemplateAt(reference: SlotRef, template: BlockTemplate): Boolean {
+        val slot = snapshot.tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
+            ?: return false
+        if (reference.index > slot.children.size) return false
+        if (!slot.multiple && slot.children.isNotEmpty()) return false
+        val category = activeMapping().categories[template.kind] ?: return false
+        if (!slot.category.accepts(category)) return false
+        return pasteParses(reference.owner.id, reference.slotIndex, reference.index, template.insertionText, category)
+    }
+
+    /**
+     * Inserts [template] at [reference] as one undoable interaction and focuses what it created.
+     *
+     * Nothing happens when [acceptsTemplateAt] refuses the drop.
+     */
+    fun insertTemplateAt(reference: SlotRef, template: BlockTemplate) {
+        if (!acceptsTemplateAt(reference, template)) return
+        commit()
+        insert(reference, template)
+    }
+
+    private fun activeMapping(): BlockMapping = mapping ?: when (snapshot.tree.language) {
+        TreeSitterYaml.id -> JsonWorkspace.yamlMapping
+        TreeSitterJava.id -> JsonWorkspace.javaMapping
+        TreeSitterKotlin.id -> JsonWorkspace.kotlinMapping
+        else -> JsonWorkspace.jsonMapping
     }
 
     /**

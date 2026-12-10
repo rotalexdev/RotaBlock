@@ -1,6 +1,8 @@
 package dev.rotalex.rotablock.ui.block
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +35,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -77,6 +81,7 @@ import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.core.block.BlockRef
+import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.ui.block.ClipboardAction
@@ -118,6 +123,7 @@ import kotlin.math.roundToInt
  * @property onReplaceWithText receives the block, the slot and the text `Enter` types into that slot.
  * @property onDelete receives the block a delete asks the host to remove.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BlockCanvas(
     tree: BlockTree,
@@ -155,6 +161,8 @@ fun BlockCanvas(
     onMove: (BlockEdit.Move) -> Unit = {},
     onClearSelection: () -> Unit = {},
     onSelectAll: () -> Unit = {},
+    onPaletteDrop: (BlockTemplate, SlotRef) -> Unit = { _, _ -> },
+    paletteAccepts: (BlockTemplate, SlotRef) -> Boolean = { _, _ -> false },
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -199,6 +207,53 @@ fun BlockCanvas(
     val dragOffset = if (isDragging && dragged != null) dragPoint - dragOrigin else Offset.Zero
     val dropTarget = dragged?.let { id -> dropTargetAt(layout, tree, dragPoint, metrics) }
     val dropAccepted = dragged != null && dropTarget != null && acceptsDrop(tree, dropTarget, dragged!!)
+    var paletteTemplate by remember { mutableStateOf<BlockTemplate?>(null) }
+    var paletteReference by remember { mutableStateOf<SlotRef?>(null) }
+    val paletteDragTarget = remember(layout, tree, metrics) {
+        object : DragAndDropTarget {
+            override fun onStarted(event: DragAndDropEvent) {
+                paletteTemplate = event.templatePayload()?.let(::decodeTemplatePayload)
+            }
+
+            override fun onEntered(event: DragAndDropEvent) = onMoved(event)
+
+            override fun onMoved(event: DragAndDropEvent) {
+                val template = paletteTemplate
+                    ?: event.templatePayload()?.let(::decodeTemplatePayload)
+                paletteTemplate = template
+                paletteReference = template?.let { candidate ->
+                    targetAt(event)?.takeIf { reference -> paletteAccepts(candidate, reference) }
+                }
+            }
+
+            override fun onExited(event: DragAndDropEvent) {
+                paletteReference = null
+            }
+
+            override fun onEnded(event: DragAndDropEvent) {
+                paletteTemplate = null
+                paletteReference = null
+            }
+
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                val template = paletteTemplate
+                    ?: event.templatePayload()?.let(::decodeTemplatePayload)
+                    ?: return false
+                val reference = paletteReference ?: targetAt(event) ?: return false
+                if (!paletteAccepts(template, reference)) return false
+                onPaletteDrop(template, reference)
+                paletteTemplate = null
+                paletteReference = null
+                return true
+            }
+
+            private fun targetAt(event: DragAndDropEvent): SlotRef? {
+                val local = (event.dropPosition() ?: return null) - canvasOrigin
+                val target = dropTargetAt(layout, tree, local, metrics) ?: return null
+                return SlotRef(BlockRef(target.ownerId), target.slotIndex, target.index)
+            }
+        }
+    }
     val trashRect = trashOrigin?.let { origin ->
         val pad = with(density) { 12.dp.toPx() }
         androidx.compose.ui.geometry.Rect(
@@ -653,7 +708,11 @@ fun BlockCanvas(
                                 dragged = null
                             },
                         )
-                    },
+                    }
+                    .dragAndDropTarget(
+                        shouldStartDragAndDrop = { event -> event.templatePayload() != null },
+                        target = paletteDragTarget,
+                    ),
             ) {
                 val editing = fieldFocus
                 layout.blocks.forEach { block ->
@@ -672,6 +731,22 @@ fun BlockCanvas(
                 if (isDragging && dragged != null && overTrash) {
                 } else if (keyboardTarget != null) {
                     val marker = insertionRectFor(layout, tree, keyboardTarget, metrics)
+                    if (marker != null) {
+                        drawRoundRect(
+                            color = palette.focusRing,
+                            topLeft = marker.topLeft,
+                            size = marker.size,
+                            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+                        )
+                    }
+                } else if (paletteReference != null) {
+                    val reference = paletteReference!!
+                    val marker = insertionRectFor(
+                        layout,
+                        tree,
+                        DropTarget(reference.owner.id, reference.slotIndex, reference.index),
+                        metrics,
+                    )
                     if (marker != null) {
                         drawRoundRect(
                             color = palette.focusRing,
