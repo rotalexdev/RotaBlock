@@ -33,19 +33,18 @@ class JavaLiteralValueKindTest {
             block.kind.id.substringAfter('.') in LITERAL_KINDS
         }
 
-        assertEquals(
-            mapOf(
-                "decimal_integer_literal" to ValueKind.NUMBER,
-                "hex_integer_literal" to ValueKind.NUMBER,
-                "decimal_floating_point_literal" to ValueKind.NUMBER,
-                "true" to ValueKind.BOOLEAN,
-                "false" to ValueKind.BOOLEAN,
-                "string_literal" to ValueKind.STRING,
-                "character_literal" to ValueKind.STRING,
-                "null_literal" to ValueKind.NULL,
-            ),
-            literals.associate { block -> block.kind.id.substringAfter('.') to block.valueKind },
-        )
+        val byKind = literals.associate { block ->
+            block.kind.id.substringAfter('.') to block.valueKind
+        }
+        assertEquals(ValueKind.NUMBER, byKind["decimal_integer_literal"])
+        assertEquals(ValueKind.NUMBER, byKind["hex_integer_literal"])
+        assertEquals(ValueKind.NUMBER, byKind["decimal_floating_point_literal"])
+        assertEquals(ValueKind.BOOLEAN, byKind["true"])
+        assertEquals(ValueKind.BOOLEAN, byKind["false"])
+        assertEquals(ValueKind.STRING, byKind["string_literal"])
+        assertEquals(ValueKind.STRING, byKind["character_literal"])
+        assertEquals(ValueKind.NULL, byKind["null_literal"])
+        assertEquals(LITERAL_KINDS, byKind.keys)
     }
 
     private companion object {
