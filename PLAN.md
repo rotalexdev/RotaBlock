@@ -265,6 +265,7 @@ palette half:
 | Create from palette | Drag with insertion marker (Blockly, Scratch) | Tap a template in the tray or sheet (§9.11) | `M-10` |
 | Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Block menu by long-press or `Shift+F10` (§9.4): duplicate, wrap, delete | `M-11` |
 | Clipboard for blocks | Copy, cut and paste (Blockly shortcuts and menu) | Clipboard inside the document's store (§9.4) | `M-12` |
+| Find a block | Search (Blockly, JSON/YAML block editors) | `Ctrl+F` over block labels with next/previous navigation (§9.4) | `M-16` |
 | Navigate from an outline | Node explorer, go-to-definition (MPS) | Activating a row focuses its block (§9.11) | Covered by §9.11 |
 | Zoom the canvas | Zoom controls (Blockly) | Density only | `Q-7` |
 | Recover a deleted block | Trashcan flyout (Blockly) | Undo (§7.5) | No action: undo is the recovery model |
@@ -1033,6 +1034,8 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | `Ctrl+D` | Commit, then duplicate the block the field belongs to after itself | Duplicate the block after itself | Nothing |
 | `Shift+F10` or long-press | Open the block menu for the block the field belongs to | Open the block menu | Nothing |
 | `Shift+↑` / `Shift+↓` | Extend the sibling selection | Extend the sibling selection | Extend the sibling selection |
+| `Ctrl+F` | Open find | Open find | Open find |
+| `Enter` / `Shift+Enter` in find | Next match | Next match | Next match |
 | `Delete` with a sibling range selected | Delete the range | Delete the range | Delete the range |
 | `M` | Commit, then lift the block the field belongs to | Lift the block | Nothing |
 | Arrows while lifted, then `Enter` | Move the drop target | Move the drop target | Move the drop target |
@@ -1493,6 +1496,7 @@ text behaviour is unverified.
 | `M-12` | Block clipboard | Copy holds a block's text and category in the store's clipboard; cut copies and deletes as one undoable interaction; paste inserts after the focus (or at the slot's end) only when the slot accepts the category and the pasted text reprojects without a new error, as one undoable interaction (§7.5) | Not started |
 | `M-13` | Keyboard move mode | `M` lifts the focused block; arrows step between the slot positions the block's category accepts (§9.8), showing the same insertion marker a pointer drag shows; `Enter` drops as one `Move`, `Escape` cancels without editing (§7.5) | Not started |
 | `M-14` | Sibling ranges | `MoveRange` / `DeleteRange` / `WrapRange` over consecutive siblings of one multiple slot, compiled through the language's layout policy (§6.5, §6.7); a range into itself or onto its own place compiles to nothing | Engine variants, sibling selection by `Shift+` arrows, and range actions from the block menu and `Delete` landed |
+| `M-16` | Block find | `Ctrl+F` searches block labels case-insensitively; matches are counted, `Enter`/`Shift+Enter` walk them wrapping around, and focusing a match scrolls it into view; an empty query matches nothing | Not started |
 | `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Not started |
 
 ---

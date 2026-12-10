@@ -38,6 +38,7 @@ import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.BlockOutline
 import dev.rotalex.rotablock.ui.block.OutlineRow
 import dev.rotalex.rotablock.ui.block.outlineRows
+import dev.rotalex.rotablock.ui.block.searchBlocks
 
 @Composable
 internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier) {
@@ -362,6 +363,7 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         onDeleteRange = { store.deleteSelectionRange() },
         onWrapRange = { template -> store.wrapSelectionRange(template) },
         selectionRangeOffer = { store.selectionRange() },
+        onSearch = { query -> searchBlocks(store.snapshot.tree, query) },
         onUndo = { store.undo() },
         onRedo = { store.redo() },
         onSplit = { caret -> store.splitAt(caret) },

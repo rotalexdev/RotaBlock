@@ -143,6 +143,7 @@ fun BlockCanvas(
     onDeleteRange: () -> Unit = {},
     onWrapRange: (BlockTemplate) -> Unit = { _ -> },
     selectionRangeOffer: () -> Pair<BlockId, Int>? = { null },
+    onSearch: (String) -> List<BlockId> = { emptyList() },
     onCut: (BlockId) -> Unit = {},
     canPasteAfterBlock: (BlockId) -> Boolean = { false },
     onUndo: () -> Unit = {},
@@ -173,6 +174,9 @@ fun BlockCanvas(
     val fieldToken = fieldFocus?.let { focusedToken(layout, it) }
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
     var menuBlock by remember { mutableStateOf<BlockId?>(null) }
+    var findOpen by remember { mutableStateOf(false) }
+    var findQuery by remember { mutableStateOf("") }
+    var findIndex by remember { mutableStateOf(0) }
     var liftedBlock by remember { mutableStateOf<BlockId?>(null) }
     var liftedTargets by remember { mutableStateOf<List<DropTarget>>(emptyList()) }
     var liftedTarget by remember { mutableStateOf<DropTarget?>(null) }
@@ -293,7 +297,29 @@ fun BlockCanvas(
                             }
                         }
                     }
+                    Key.F -> {
+                        if (event.isCtrlPressed || event.isMetaPressed) {
+                            menuBlock = null
+                            findOpen = true
+                            true
+                        } else {
+                            false
+                        }
+                    }
                     Key.Enter -> when {
+                        findOpen && findQuery.isNotBlank() -> {
+                            val matches = onSearch(findQuery)
+                            if (matches.isEmpty()) {
+                                true
+                            } else {
+                                val forward = !event.isShiftPressed
+                                val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
+                                val next = stepMatch(matches, current, forward)
+                                findIndex = next?.let { matches.indexOf(it) } ?: 0
+                                if (next != null) onFocus(BlockFocus.Block(next))
+                                true
+                            }
+                        }
                         liftedBlock != null -> {
                             val blockId = liftedBlock!!
                             val target = liftedTarget
@@ -490,7 +516,10 @@ fun BlockCanvas(
                             }
                         }
                     }
-                    Key.Escape -> if (liftedBlock != null) {
+                    Key.Escape -> if (findOpen) {
+                        findOpen = false
+                        true
+                    } else if (liftedBlock != null) {
                         liftedBlock = null
                         liftedTargets = emptyList()
                         liftedTarget = null
@@ -683,6 +712,36 @@ fun BlockCanvas(
             }
         }
     }
+    if (findOpen) {
+        val matches = onSearch(findQuery)
+        FindBar(
+            query = findQuery,
+            onQuery = { next ->
+                findQuery = next
+                findIndex = 0
+            },
+            matchCount = matches.size,
+            matchIndex = if (matches.isEmpty()) 0 else findIndex + 1,
+            onNext = {
+                if (matches.isNotEmpty()) {
+                    val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
+                    val next = stepMatch(matches, current, forward = true)
+                    findIndex = next?.let { matches.indexOf(it) } ?: 0
+                    if (next != null) onFocus(BlockFocus.Block(next))
+                }
+            },
+            onPrevious = {
+                if (matches.isNotEmpty()) {
+                    val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
+                    val next = stepMatch(matches, current, forward = false)
+                    findIndex = next?.let { matches.indexOf(it) } ?: 0
+                    if (next != null) onFocus(BlockFocus.Block(next))
+                }
+            },
+            onClose = { findOpen = false },
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp),
+        )
+    }
     val menuFor = menuBlock
     if (menuFor != null) {
         BlockContextMenu(
@@ -744,6 +803,83 @@ fun BlockCanvas(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
         )
     }
+    }
+}
+
+
+@Composable
+private fun FindBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    matchCount: Int,
+    matchIndex: Int,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        shadowElevation = 8.dp,
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.width(160.dp),
+            )
+            Text(
+                text = if (matchCount == 0) "0/0" else "$matchIndex/$matchCount",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
+            EditorTextButton(label = "Previous", onClick = onPrevious) { tint -> PreviousGlyph(tint) }
+            EditorTextButton(label = "Next", onClick = onNext) { tint -> NextGlyph(tint) }
+            EditorTextButton(label = "Close find", onClick = onClose) { tint -> CloseGlyph(tint) }
+        }
+    }
+}
+
+@Composable
+private fun EditorTextButton(label: String, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+            },
+    ) {
+        content(MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun NextGlyph(tint: Color) {
+    Canvas(Modifier.size(16.dp)) {
+        val u = size.minDimension / 24f
+        drawLine(tint, Offset(9f * u, 5f * u), Offset(17f * u, 12f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+        drawLine(tint, Offset(17f * u, 12f * u), Offset(9f * u, 19f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun PreviousGlyph(tint: Color) {
+    Canvas(Modifier.size(16.dp)) {
+        val u = size.minDimension / 24f
+        drawLine(tint, Offset(15f * u, 5f * u), Offset(7f * u, 12f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+        drawLine(tint, Offset(7f * u, 12f * u), Offset(15f * u, 19f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
     }
 }
 
