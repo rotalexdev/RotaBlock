@@ -96,7 +96,7 @@ class JavaBlockMapping : BlockMapping {
         var receiver: DomNode? = null
         var current: DomNode? = node
         while (current != null && current.kind == JavaKinds.METHOD_INVOCATION) {
-            val name = current.children.firstOrNull { child -> child.kind == JavaKinds.IDENTIFIER }
+            val name = current.children.lastOrNull { child -> child.kind == JavaKinds.IDENTIFIER }
                 ?: return context.block(
                     node.kind,
                     node.range,
