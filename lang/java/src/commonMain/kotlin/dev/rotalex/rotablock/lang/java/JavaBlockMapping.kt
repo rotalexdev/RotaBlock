@@ -39,6 +39,8 @@ class JavaBlockMapping : BlockMapping {
         }
     }
 
+    override val triviaKinds: Set<NodeKind> = setOf(JavaKinds.LINE_COMMENT, JavaKinds.BLOCK_COMMENT)
+
     override val layout: LayoutPolicy = JavaLayoutPolicy
 
     override fun wrapTemplates(block: BlockNode): List<BlockTemplate> = when (block.kind) {

@@ -44,6 +44,8 @@ internal object KotlinKinds {
     val THIS: NodeKind = NodeKind("kotlin.this_expression")
     val SUPER: NodeKind = NodeKind("kotlin.super_expression")
     val ARRAY_LITERAL: NodeKind = NodeKind("kotlin.collection_literal")
+    val LINE_COMMENT: NodeKind = NodeKind("kotlin.line_comment")
+    val MULTILINE_COMMENT: NodeKind = NodeKind("kotlin.multiline_comment")
     val INTEGER_LITERAL: NodeKind = NodeKind("kotlin.integer_literal")
     val HEX_LITERAL: NodeKind = NodeKind("kotlin.hex_literal")
     val BIN_LITERAL: NodeKind = NodeKind("kotlin.bin_literal")
