@@ -113,7 +113,7 @@ class EditCompiler(
 
     private fun wrapRange(edit: BlockEdit.WrapRange, tree: BlockTree, layout: LayoutPolicy): List<DocumentEdit> {
         val run = runOf(edit.first.id, edit.count, tree) ?: return emptyList()
-        val wrapped = edit.template.prefix + run.blocks.joinToString("") { textOf(it) } + edit.template.suffix
+        val wrapped = edit.template.prefix + textOf(run.span, tree) + edit.template.suffix
         return listOf(DocumentEdit(run.span.start, run.span.length, wrapped))
     }
 
@@ -124,7 +124,7 @@ class EditCompiler(
         val stays = run.slot === target &&
             edit.target.index in run.index..(run.index + run.blocks.size)
         if (stays) return emptyList()
-        val moved = run.blocks.joinToString("") { textOf(it) }
+        val moved = textOf(run.span, tree)
         val insertion = insert(edit.target, moved, tree, layout)
         val removal = removeRun(run, layout)
         return removal + insertion
@@ -214,6 +214,27 @@ class EditCompiler(
         }
         visit(tree.root)
         return positions
+    }
+
+
+    private fun textOf(span: TextRange, tree: BlockTree): String {
+        fun find(node: BlockNode): BlockNode? {
+            if (node.range.start <= span.start && node.range.end >= span.end) {
+                for (slot in node.slots) {
+                    for (child in slot.children) {
+                        find(child)?.let { return it }
+                    }
+                }
+                return node
+            }
+            return null
+        }
+        val owner = find(tree.root) ?: return ""
+        val text = textOf(owner)
+        return text.substring(
+            (span.start - owner.range.start).coerceIn(0, text.length),
+            (span.end - owner.range.start).coerceIn(0, text.length),
+        )
     }
 
     private fun textOf(block: BlockNode): String = buildString {
