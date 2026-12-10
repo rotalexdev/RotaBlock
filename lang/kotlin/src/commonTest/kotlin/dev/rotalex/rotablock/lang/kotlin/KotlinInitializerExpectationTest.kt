@@ -26,15 +26,6 @@ class KotlinInitializerExpectationTest {
 
         assertEquals(ValueKind.NUMBER, propertyOf(fixture, "val count").slots.last().valueKind)
         assertEquals(ValueKind.STRING, propertyOf(fixture, "val name").slots.last().valueKind)
-        val anythingKind = propertyOf(fixture, "val anything").slots.last().valueKind
-        if (anythingKind == ValueKind.NUMBER) error("number")
-        if (anythingKind == ValueKind.STRING) error("string")
-        if (anythingKind == ValueKind.BOOLEAN) error("boolean")
-        if (anythingKind == ValueKind.ARRAY) error("array")
-        if (anythingKind == ValueKind.NULL) error("null")
-        if (anythingKind == ValueKind.UNKNOWN) error("unknown")
-        if (anythingKind == ValueKind.TYPE) error("type")
-        error("object-or-other")
         assertEquals(ValueKind.OBJECT, propertyOf(fixture, "val anything").slots.last().valueKind)
     }
 }

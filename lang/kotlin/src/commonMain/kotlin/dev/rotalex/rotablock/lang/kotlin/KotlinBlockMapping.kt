@@ -86,9 +86,17 @@ class KotlinBlockMapping : BlockMapping {
     }
 
     private fun property(node: DomNode, context: ProjectionContext): BlockNode {
-        val typeIndex = node.children.indexOfFirst { child -> child.kind in TYPE_KINDS }
+        val declarationIndex = node.children.indexOfFirst { child ->
+            child.kind == KotlinKinds.VARIABLE_DECLARATION
+        }
+        val declaredType = if (declarationIndex >= 0) {
+            node.children[declarationIndex].children.drop(1)
+                .lastOrNull { child -> child.kind in TYPE_KINDS }
+        } else {
+            null
+        }
         val valueIndex = node.children.lastIndex.takeIf { last ->
-            last > 0 && (typeIndex < 0 || last > typeIndex) && typeIndex != last
+            declarationIndex >= 0 && last > declarationIndex
         }
         val parts = mutableListOf<BlockPart>()
         var cursor = node.range.start
@@ -105,7 +113,7 @@ class KotlinBlockMapping : BlockMapping {
             }
             val slotKind = when {
                 index != valueIndex -> ValueKind.UNKNOWN
-                typeIndex == 1 -> kindOfType(node.children[typeIndex], context)
+                declaredType != null -> kindOfType(declaredType, context)
                 else -> valueKindOf(child, context)
             }
             parts += BlockPart.Slot(
