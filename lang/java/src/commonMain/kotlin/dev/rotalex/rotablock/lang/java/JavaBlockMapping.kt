@@ -114,20 +114,22 @@ class JavaBlockMapping : BlockMapping {
             ),
         )
         var cursor = id.range.end
-        val tail = slice(context, id.range.end, node.range.end)
+        val parentEnd = node.parent?.range?.end ?: node.range.end
+        val tail = slice(context, id.range.end, parentEnd)
         val valueRange = value?.range ?: tail.indexOf('=').takeIf { index -> index >= 0 }?.let { index ->
             var at = id.range.end + index + 1
-            while (at < node.range.end && context.source[at] == ' ') at++
+            while (at < parentEnd && context.source[at] == ' ') at++
             TextRange(at, at)
         }
         if (valueRange != null) {
-            if (valueRange.start > cursor) {
+            val separatorEnd = minOf(valueRange.start, node.range.end)
+            if (separatorEnd > cursor) {
                 parts += BlockPart.Field(
                     context.field(
                         "separator",
-                        slice(context, cursor, valueRange.start),
+                        slice(context, cursor, separatorEnd),
                         editable = false,
-                        range = TextRange(cursor, valueRange.start),
+                        range = TextRange(cursor, separatorEnd),
                     ),
                 )
             }
