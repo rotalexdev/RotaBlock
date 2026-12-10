@@ -234,10 +234,15 @@ fun moveFor(target: DropTarget, dragged: BlockId): BlockEdit.Move =
     BlockEdit.Move(BlockRef(dragged), SlotRef(BlockRef(target.ownerId), target.slotIndex, target.index))
 
 private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics): DropTarget? {
-    if (point.x < block.rect.left + metrics.mouthIndent) return null
     val mouthTop = block.rect.top + block.openHeight
     val mouthBottom = block.rect.bottom - block.closeHeight
-    if (point.y < mouthTop || point.y > mouthBottom) return null
+    if (point.y < mouthTop) return null
+    if (point.y > mouthBottom && point.x >= block.rect.left + metrics.mouthIndent) {
+        val slotIndex = block.block.slots.indexOfLast { slot -> slot.multiple }
+        if (slotIndex < 0) return null
+        return DropTarget(block.block.id, slotIndex, block.block.slots[slotIndex].children.size)
+    }
+    if (point.x < block.rect.left + metrics.mouthIndent) return null
 
     val children = block.children
     if (children.isEmpty()) {
@@ -259,7 +264,14 @@ private fun insertionAt(block: PlacedBlock, point: Offset, metrics: BlockMetrics
             .firstOrNull { it.multiple && it.children.isNotEmpty() }
         val isLastCandidate = nextSlot == null
         if (local < count || isLastCandidate) {
-            return DropTarget(block.block.id, slotIndex, local.coerceIn(0, count))
+            // A point exactly on a child's center belongs to that child's half-rule, not to
+            // the mouth count: at a center the count says "before" while positionAt says
+            // "its own place", and only one of them can win. The half-rule is the contract
+            // the existing tests pin, so a center defers to it.
+            val onCenter = local < count && children.getOrNull(cursor + local)?.rect?.center?.y == point.y
+            if (!onCenter) {
+                return DropTarget(block.block.id, slotIndex, local.coerceIn(0, count))
+            }
         }
         cursor += count
     }

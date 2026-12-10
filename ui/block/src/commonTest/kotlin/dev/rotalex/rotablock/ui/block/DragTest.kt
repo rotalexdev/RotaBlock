@@ -174,9 +174,10 @@ class DragTest {
 
     @Test
     fun theRootMarkerSpansTheTopLevelStack() {
-        val layout = layoutBlocks(tree, charSizer, testMetrics)
+        val stacked = treeOf(listOf(outer, leaf("z", id = "z", category = SlotCategory.STATEMENT)))
+        val layout = layoutBlocks(stacked, charSizer, testMetrics)
 
-        val marker = insertionRectFor(layout, tree, DropTarget(tree.root.id, 0, 1), testMetrics)
+        val marker = insertionRectFor(layout, stacked, DropTarget(stacked.root.id, 0, 1), testMetrics)
 
         assertEquals(layout.blocks[1].rect.top - testMetrics.grid, marker!!.top)
         assertEquals(layout.blocks.first().rect.left, marker.left)
