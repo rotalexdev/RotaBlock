@@ -144,7 +144,7 @@ fun BlockCanvas(
     onWrapRange: (BlockTemplate) -> Unit = { _ -> },
     selectionRangeOffer: () -> Pair<BlockId, Int>? = { null },
     onSearch: (String) -> List<BlockId> = { emptyList() },
-    findBarContent: @Composable (FindBarState) -> Unit = {},
+    findBarContent: @Composable androidx.compose.foundation.layout.BoxScope.(FindBarState) -> Unit = {},
     onCut: (BlockId) -> Unit = {},
     canPasteAfterBlock: (BlockId) -> Boolean = { false },
     onUndo: () -> Unit = {},
