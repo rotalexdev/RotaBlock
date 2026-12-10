@@ -236,6 +236,7 @@ class EditorStore(
         commit()
         val position = positionOf(block) ?: return
         if (!position.slot.multiple) return
+        if (position.owner == snapshot.tree.root.id) return
         val tree = advance(BlockEdit.Duplicate(BlockRef(block))) ?: return
         val created = tree.block(position.owner)?.slots?.getOrNull(position.slotIndex)
             ?.children?.getOrNull(position.index + 1)
