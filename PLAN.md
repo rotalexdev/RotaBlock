@@ -1349,10 +1349,11 @@ Two rules keep the numbers honest: a budget is measured on the reference device,
 machine, and a benchmark that cannot run in CI is recorded with its manual procedure rather than asserted.
 
 The CI probe records, without asserting, the parse-excluded full and incremental projection medians for
-a 2,000-member JSON document in the `:lang:json` test output (`JSON_BUDGET` lines). The device procedure
-for the budgets above is: the same workload through the document store on a mid-range Android device,
-the median of five runs after one warm-up, recorded in the review summary of the pull request that
-changes the measured path.
+a 2,000-member JSON document in the `:lang:json` test output (`JSON_BUDGET` lines). The device probe is
+`DeviceBudgetProbeTest` in `:androidApp`, run on the reference device with `connectedAndroidTest`: it
+records, without asserting, the cold-start and keystroke median-of-five timings through the document
+store as `DEVICE_BUDGET` lines in the test log and in the app cache file `device-budget.txt`, to be
+copied into the review summary of the pull request that changes the measured path.
 
 ---
 
