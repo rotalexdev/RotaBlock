@@ -57,7 +57,7 @@ class BlockEditTest {
     }
 
     @Test
-    fun theVocabularyIsAClosedSetOfSixIntents() {
+    fun theVocabularyIsAClosedSetOfNineIntents() {
         val edits: List<BlockEdit> = listOf(
             BlockEdit.SetField(target, 0, "1"),
             BlockEdit.ReplaceWithText(position, "1"),
@@ -65,10 +65,28 @@ class BlockEditTest {
             BlockEdit.InsertTemplate(position, template),
             BlockEdit.Wrap(target, template),
             BlockEdit.Move(target, position),
+            BlockEdit.Duplicate(target),
+            BlockEdit.MoveRange(target, 2, position),
+            BlockEdit.DeleteRange(target, 2),
+            BlockEdit.WrapRange(target, 2, template),
         )
-        assertEquals(6, edits.size)
+        assertEquals(10, edits.size)
         assertEquals(1, edits.filterIsInstance<BlockEdit.Move>().size)
+        assertEquals(1, edits.filterIsInstance<BlockEdit.MoveRange>().size)
         assertTrue(edits[2] is BlockEdit.Delete)
+    }
+
+    @Test
+    fun aRangeMustHoldAtLeastOneBlock() {
+        assertFailsWith<IllegalArgumentException> {
+            BlockEdit.DeleteRange(target, 0)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            BlockEdit.MoveRange(target, 0, position)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            BlockEdit.WrapRange(target, 0, template)
+        }
     }
 
     @Test

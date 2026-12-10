@@ -215,6 +215,46 @@ class EditCompilerTest : EditCompilerConformance() {
     }
 
     @Test
+    fun deletingARangeTakesItsSpanAndItsSeparator() {
+        assertEquals(
+            listOf(DocumentEdit(1, 4, "")),
+            compiler.compile(BlockEdit.DeleteRange(BlockRef(BlockId("one")), 2), tree),
+        )
+    }
+
+    @Test
+    fun wrappingARangeReplacesItsSpan() {
+        assertEquals(
+            listOf(DocumentEdit(1, 4, "(1, 2)")),
+            compiler.compile(
+                BlockEdit.WrapRange(BlockRef(BlockId("one")), 2, BlockTemplate("group", NodeKind("group"), "(", ")")),
+                tree,
+            ),
+        )
+    }
+
+    @Test
+    fun movingARangeBeforeItselfYieldsNoEdit() {
+        assertTrue(
+            compiler.compile(
+                BlockEdit.MoveRange(BlockRef(BlockId("one")), 2, SlotRef(BlockRef(BlockId("array")), 0, 0)),
+                tree,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun aRangePastTheEndIsClampedToTheSlot() {
+        assertEquals(
+            listOf(DocumentEdit(1, 4, "(1, 2)")),
+            compiler.compile(
+                BlockEdit.WrapRange(BlockRef(BlockId("one")), 9, BlockTemplate("group", NodeKind("group"), "(", ")")),
+                tree,
+            ),
+        )
+    }
+
+    @Test
     fun movingTheFirstElementAfterTheLastYieldsTwoDisjointEdits() {
         assertEquals(
             listOf(DocumentEdit(5, 0, ", 1"), DocumentEdit(1, 3, "")),
