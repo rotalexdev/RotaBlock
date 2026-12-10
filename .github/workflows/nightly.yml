@@ -1,0 +1,212 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.derive.outputs.version }}
+      version_code: ${{ steps.derive.outputs.version_code }}
+      tag: ${{ steps.derive.outputs.tag }}
+      channel: ${{ steps.derive.outputs.channel }}
+      target: ${{ steps.derive.outputs.target }}
+      base: ${{ steps.derive.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Derive the version
+        id: derive
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          git fetch origin dev --force --tags
+          channel=nightly
+          last_tag=$(git tag --list 'v*' --sort=-v:refname | grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' | awk 'NR == 1' || true)
+          base=0.0.0
+          start=""
+          if [ -n "$last_tag" ]; then
+            base=${last_tag#v}
+            tag_tree=$(git rev-parse "$last_tag^{tree}")
+            start=$(git log --format='%H %T' origin/dev | awk -v t="$tag_tree" '$2 == t && !found { print $1; found = 1 }')
+          fi
+          target=$(git rev-parse origin/dev)
+          range=${start:+$start..}origin/dev
+          channel_args=(--channel nightly --date "$(date -u +%Y%m%d)")
+          git log --format=%s "$range" | bash scripts/release-version.sh --base "$base" "${channel_args[@]}" --format actions >> "$GITHUB_OUTPUT"
+          version=$(grep '^version=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2-)
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
+  android:
+    name: android
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.target }}
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;30.0.14904198'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Assemble the APK
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          VERSION_CODE: ${{ needs.version.outputs.version_code }}
+        run: ./gradlew :androidApp:assembleDebug -ProtablockVersion="$VERSION" -ProtablockVersionCode="$VERSION_CODE" --stacktrace
+      - name: Name the APK
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apk=$(find androidApp/build/outputs/apk/debug -name '*.apk' -type f | head -n1)
+          test -n "$apk"
+          cp "$apk" "dist/rotablock-debug.apk"
+      - name: Check the APK version
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          VERSION_CODE: ${{ needs.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          badging=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "dist/rotablock-debug.apk")
+          case "$badging" in
+            *"versionCode='$VERSION_CODE'"*) ;;
+            *) echo "::error::The APK does not carry version code $VERSION_CODE."; exit 1 ;;
+          esac
+          case "$badging" in
+            *"versionName='$VERSION'"*) ;;
+            *) echo "::error::The APK does not carry version $VERSION."; exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+  desktop:
+    name: desktop-${{ matrix.platform }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.target }}
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Create the application image
+        run: ./gradlew :desktopApp:createDistributable --stacktrace
+      - name: Archive the application image
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+        run: |
+          set -euo pipefail
+          app_root=desktopApp/build/compose/binaries/main/app
+          app_dir=$(find "$app_root" -mindepth 1 -maxdepth 1 -type d | head -n1)
+          test -n "$app_dir"
+          mkdir -p dist
+          arch_lower=$(printf '%s' "$ARCH" | tr '[:upper:]' '[:lower:]')
+          out="$PWD/dist/rotablock-$PLATFORM-$arch_lower.zip"
+          case "$OS" in
+            macOS)
+              ditto -c -k --sequesterRsrc --keepParent "$app_dir" "$out"
+              ;;
+            Windows)
+              app_win=$(cygpath -w "$app_dir")
+              out_win=$(cygpath -w "$out")
+              powershell -NoProfile -Command "Compress-Archive -Path '$app_win' -DestinationPath '$out_win' -Force"
+              ;;
+            *)
+              (cd "$app_root" && zip -y -r "$out" "$(basename "$app_dir")")
+              ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: publish
+    needs: [version, android, desktop]
+    if: always() && needs.version.result == 'success' && needs.android.result == 'success' && needs.desktop.result == 'success'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+          TARGET: ${{ needs.version.outputs.target }}
+        run: |
+          set -euo pipefail
+          ls -l dist
+          if [ "$CHANNEL" = "nightly" ]; then
+            gh release list --limit 100 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName | select(endswith("-nightly"))' | while IFS= read -r old_tag; do
+              if [ "$old_tag" != "$TAG" ]; then
+                gh release delete "$old_tag" --yes --cleanup-tag
+              fi
+            done
+            if gh release view nightly >/dev/null 2>&1; then
+              gh release delete nightly --yes --cleanup-tag
+            fi
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release delete "$TAG" --yes --cleanup-tag
+            fi
+          fi
+          release_args=(--prerelease)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --target "$TARGET" --title "$VERSION" --generate-notes "${release_args[@]}"
+          fi
