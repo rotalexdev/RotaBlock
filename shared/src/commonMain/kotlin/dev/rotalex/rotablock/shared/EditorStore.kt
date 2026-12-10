@@ -8,11 +8,14 @@ import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockMapping
+import dev.rotalex.rotablock.core.block.BlockPart
 import dev.rotalex.rotablock.core.block.BlockSlot
+import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.core.language.LanguageId
+import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
@@ -96,6 +99,15 @@ class EditorStore(
      * the document clamps it instead of dropping it.
      */
     var selection: TextRange? by mutableStateOf(null)
+        private set
+
+    /**
+     * The block the clipboard holds: its own text and the category a slot must accept to take it.
+     */
+    var clipboardText: String? = null
+        private set
+
+    var clipboardCategory: SlotCategory? = null
         private set
 
     private val past = ArrayDeque<String>()
@@ -287,6 +299,104 @@ class EditorStore(
         }
         visit(node)
         return ids
+    }
+
+    /**
+     * Copies [block]'s own text into the clipboard.
+     *
+     * Nothing happens when the block is not in the tree.
+     */
+    fun copyBlock(block: BlockId) {
+        val target = snapshot.tree.block(block) ?: return
+        clipboardCategory = target.category
+        clipboardText = textOf(target)
+    }
+
+    /**
+     * Cuts [block]: copies it and deletes it as one undoable interaction.
+     */
+    fun cutBlock(block: BlockId) {
+        copyBlock(block)
+        delete(block)
+    }
+
+    /**
+     * Whether the clipboard can be pasted after [block].
+     */
+    fun canPasteAfter(block: BlockId): Boolean {
+        val text = clipboardText ?: return false
+        val category = clipboardCategory ?: return false
+        val position = positionOf(block) ?: return false
+        if (!position.slot.multiple) return false
+        if (position.owner == snapshot.tree.root.id) return false
+        if (!position.slot.category.accepts(category)) return false
+        return pasteParses(position.owner, position.slotIndex, position.index + 1, text, category)
+    }
+
+    /**
+     * Whether the clipboard can be pasted at the end of the slot at [slotIndex] of [owner].
+     */
+    fun canPasteInto(owner: BlockId, slotIndex: Int): Boolean {
+        val text = clipboardText ?: return false
+        val category = clipboardCategory ?: return false
+        val slot = snapshot.tree.block(owner)?.slots?.getOrNull(slotIndex) ?: return false
+        if (!slot.multiple) return false
+        if (!slot.category.accepts(category)) return false
+        return pasteParses(owner, slotIndex, slot.children.size, text, category)
+    }
+
+    /**
+     * Pastes the clipboard after [block], focusing what it created.
+     *
+     * Nothing happens when the clipboard is empty, the slot cannot hold another child, the categories
+     * differ, or the pasted text would reproject with a new error.
+     */
+    fun pasteAfter(block: BlockId) {
+        val text = clipboardText ?: return
+        val position = positionOf(block) ?: return
+        if (!canPasteAfter(block)) return
+        commit()
+        val reference = SlotRef(BlockRef(position.owner), position.slotIndex, position.index + 1)
+        pasteAt(reference, text)
+    }
+
+    /**
+     * Pastes the clipboard at the end of the slot at [slotIndex] of [owner], focusing what it created.
+     */
+    fun pasteInto(owner: BlockId, slotIndex: Int) {
+        val text = clipboardText ?: return
+        if (!canPasteInto(owner, slotIndex)) return
+        commit()
+        val slot = snapshot.tree.block(owner)?.slots?.getOrNull(slotIndex) ?: return
+        val reference = SlotRef(BlockRef(owner), slotIndex, slot.children.size)
+        pasteAt(reference, text)
+    }
+
+    private fun pasteAt(reference: SlotRef, text: String) {
+        val template = BlockTemplate("clipboard", NodeKind("clipboard"), text, "")
+        val tree = advance(BlockEdit.InsertTemplate(reference, template)) ?: return
+        val created = tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
+            ?.children?.getOrNull(reference.index)
+        focusOn(created?.let(::focusInside))
+    }
+
+    private fun pasteParses(owner: BlockId, slotIndex: Int, index: Int, text: String, category: SlotCategory): Boolean {
+        val reference = SlotRef(BlockRef(owner), slotIndex, index)
+        val template = BlockTemplate("clipboard", NodeKind("clipboard"), text, "")
+        val pasted = apply(BlockEdit.InsertTemplate(reference, template), snapshot.tree, snapshot.text)
+        if (pasted == snapshot.text) return false
+        val before = errorIds(snapshot.tree.root)
+        val reparsed = project(pasted, snapshot.version + 1, snapshot.tree, language)
+        return errorIds(reparsed.root).all { it in before }
+    }
+
+    private fun textOf(block: BlockNode): String = buildString {
+        block.parts.forEach { part ->
+            when (part) {
+                is BlockPart.Field -> append(part.field.text)
+                is BlockPart.Slot -> part.slot.children.forEach { append(textOf(it)) }
+            }
+        }
     }
 
     /**
