@@ -67,6 +67,7 @@ class JavaBlockMapping : BlockMapping {
         }
         JavaKinds.ARRAY_INITIALIZER -> container(node, context, SlotCategory.EXPRESSION, listOf(ELEMENT_TEMPLATE))
         JavaKinds.IF_STATEMENT, JavaKinds.WHILE_STATEMENT -> conditional(node, context)
+        JavaKinds.VARIABLE_DECLARATOR -> declarator(node, context)
         in JavaKinds.literals -> context.block(
             node.kind,
             node.range,
@@ -86,6 +87,89 @@ class JavaBlockMapping : BlockMapping {
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun declarator(node: DomNode, context: ProjectionContext): BlockNode {
+        val id = node.children.firstOrNull()
+            ?: return context.block(
+                node.kind,
+                node.range,
+                context.carve(node),
+                anchor = node,
+                valueKind = valueKindOf(node, context),
+            )
+        val value = node.children.getOrNull(1)
+        val parts = mutableListOf<BlockPart>()
+        if (id.range.start > node.range.start) {
+            parts += BlockPart.Field(
+                context.field("open", slice(context, node.range.start, id.range.start), editable = false),
+            )
+        }
+        parts += BlockPart.Slot(
+            context.slot(
+                category = SlotCategory.OPAQUE,
+                children = listOfNotNull(context.child(id)),
+                multiple = false,
+                range = id.range,
+            ),
+        )
+        var cursor = id.range.end
+        val parentEnd = node.parent?.range?.end ?: node.range.end
+        val tail = slice(context, id.range.end, parentEnd)
+        val valueRange = value?.range ?: tail.indexOf('=').takeIf { index -> index >= 0 }?.let { index ->
+            var at = id.range.end + index + 1
+            while (at < parentEnd && context.source[at] == ' ') at++
+            TextRange(at, at)
+        }
+        if (valueRange != null) {
+            val separatorEnd = minOf(valueRange.start, node.range.end)
+            if (separatorEnd > cursor) {
+                parts += BlockPart.Field(
+                    context.field(
+                        "separator",
+                        slice(context, cursor, separatorEnd),
+                        editable = false,
+                        range = TextRange(cursor, separatorEnd),
+                    ),
+                )
+            }
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.EXPRESSION,
+                    children = value?.let { listOfNotNull(context.child(it)) } ?: emptyList(),
+                    multiple = false,
+                    range = valueRange,
+                    valueKind = expectedKind(node, context),
+                ),
+            )
+            cursor = valueRange.end
+        }
+        if (cursor < node.range.end) {
+            parts += BlockPart.Field(
+                context.field("close", slice(context, cursor, node.range.end), editable = false),
+            )
+        }
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
+            anchor = node,
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun expectedKind(node: DomNode, context: ProjectionContext): ValueKind {
+        val parent = node.parent ?: return ValueKind.UNKNOWN
+        val head = slice(context, parent.range.start, node.range.start).trim()
+        val typeWord = head.substringAfterLast(' ').substringAfterLast('\n').trim()
+        return when {
+            typeWord in NUMBER_PRIMITIVE_TYPES -> ValueKind.NUMBER
+            typeWord == "boolean" -> ValueKind.BOOLEAN
+            typeWord == "char" || typeWord == "String" || typeWord == "Character" -> ValueKind.STRING
+            typeWord.endsWith("[]") -> ValueKind.ARRAY
+            typeWord.isEmpty() -> ValueKind.UNKNOWN
+            else -> ValueKind.OBJECT
+        }
     }
 
     private fun conditional(node: DomNode, context: ProjectionContext): BlockNode {

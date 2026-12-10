@@ -60,6 +60,7 @@ class KotlinBlockMapping : BlockMapping {
         }
         KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY -> bodyContainer(node, context)
         KotlinKinds.IF_EXPRESSION, KotlinKinds.WHILE_STATEMENT -> conditional(node, context)
+        KotlinKinds.PROPERTY_DECLARATION -> property(node, context)
         KotlinKinds.LAMBDA_LITERAL, KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
@@ -82,6 +83,75 @@ class KotlinBlockMapping : BlockMapping {
             label = headerLabel(node.kind) ?: jumpLabel(node, context),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun property(node: DomNode, context: ProjectionContext): BlockNode {
+        val declarationIndex = node.children.indexOfFirst { child ->
+            child.kind == KotlinKinds.VARIABLE_DECLARATION
+        }
+        val declaredType = if (declarationIndex >= 0) {
+            node.children[declarationIndex].children.drop(1)
+                .lastOrNull { child -> child.kind in TYPE_KINDS }
+        } else {
+            null
+        }
+        val valueIndex = node.children.lastIndex.takeIf { last ->
+            declarationIndex >= 0 && last > declarationIndex
+        }
+        val parts = mutableListOf<BlockPart>()
+        var cursor = node.range.start
+        node.children.forEachIndexed { index, child ->
+            if (child.range.start > cursor) {
+                parts += BlockPart.Field(
+                    context.field(
+                        if (index == 0) "open" else "separator",
+                        slice(context, cursor, child.range.start),
+                        editable = false,
+                        range = TextRange(cursor, child.range.start),
+                    ),
+                )
+            }
+            val slotKind = when {
+                index != valueIndex -> ValueKind.UNKNOWN
+                declaredType != null -> kindOfType(declaredType, context)
+                else -> valueKindOf(child, context)
+            }
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.OPAQUE,
+                    children = listOfNotNull(context.child(child)),
+                    multiple = false,
+                    range = child.range,
+                    valueKind = slotKind,
+                ),
+            )
+            cursor = child.range.end
+        }
+        if (cursor < node.range.end) {
+            parts += BlockPart.Field(
+                context.field("close", slice(context, cursor, node.range.end), editable = false),
+            )
+        }
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
+            anchor = node,
+            label = headerLabel(node.kind),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun kindOfType(type: DomNode, context: ProjectionContext): ValueKind {
+        val text = slice(context, type.range.start, type.range.end).trim().trimEnd('?')
+        return when {
+            text in NUMBER_TYPE_NAMES -> ValueKind.NUMBER
+            text == "Boolean" -> ValueKind.BOOLEAN
+            text in STRING_TYPE_NAMES -> ValueKind.STRING
+            text.startsWith("Array") -> ValueKind.ARRAY
+            text.isEmpty() -> ValueKind.UNKNOWN
+            else -> ValueKind.OBJECT
+        }
     }
 
     private fun conditional(node: DomNode, context: ProjectionContext): BlockNode {
@@ -323,3 +393,11 @@ private val NUMBER_TYPE_NAMES = setOf(
 )
 
 private val STRING_TYPE_NAMES = setOf("String", "Char")
+
+private val TYPE_KINDS = setOf(
+    NodeKind("kotlin.user_type"),
+    NodeKind("kotlin.nullable_type"),
+    NodeKind("kotlin.not_nullable_type"),
+    NodeKind("kotlin.parenthesized_type"),
+    NodeKind("kotlin.simple_identifier"),
+)
