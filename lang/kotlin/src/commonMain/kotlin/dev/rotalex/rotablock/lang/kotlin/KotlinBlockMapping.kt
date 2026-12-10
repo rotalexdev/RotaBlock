@@ -77,8 +77,25 @@ class KotlinBlockMapping : BlockMapping {
             node.range,
             context.carve(node),
             anchor = node,
+            label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun headerLabel(kind: NodeKind): String? = when (kind) {
+        KotlinKinds.CLASS_DECLARATION -> "class"
+        KotlinKinds.OBJECT_DECLARATION, KotlinKinds.COMPANION_OBJECT -> "object"
+        KotlinKinds.FUNCTION_DECLARATION -> "function"
+        KotlinKinds.SECONDARY_CONSTRUCTOR -> "constructor"
+        KotlinKinds.TYPE_ALIAS -> "typealias"
+        KotlinKinds.IF_EXPRESSION -> "if"
+        KotlinKinds.WHILE_STATEMENT -> "while"
+        KotlinKinds.DO_WHILE_STATEMENT -> "do"
+        KotlinKinds.FOR_STATEMENT -> "for"
+        KotlinKinds.TRY_EXPRESSION -> "try"
+        KotlinKinds.WHEN_EXPRESSION -> "when"
+        KotlinKinds.CALL_EXPRESSION -> "call"
+        else -> null
     }
 
     private fun valueKindOf(node: DomNode, context: ProjectionContext): ValueKind = when (node.kind) {

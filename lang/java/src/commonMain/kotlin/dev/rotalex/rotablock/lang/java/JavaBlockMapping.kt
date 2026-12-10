@@ -82,8 +82,27 @@ class JavaBlockMapping : BlockMapping {
             node.range,
             context.carve(node),
             anchor = node,
+            label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun headerLabel(kind: NodeKind): String? = when (kind) {
+        JavaKinds.CLASS_DECLARATION -> "class"
+        JavaKinds.INTERFACE_DECLARATION -> "interface"
+        JavaKinds.ENUM_DECLARATION -> "enum"
+        JavaKinds.RECORD_DECLARATION -> "record"
+        JavaKinds.METHOD_DECLARATION -> "method"
+        JavaKinds.CONSTRUCTOR_DECLARATION -> "constructor"
+        JavaKinds.FIELD_DECLARATION -> "field"
+        JavaKinds.IF_STATEMENT -> "if"
+        JavaKinds.WHILE_STATEMENT -> "while"
+        JavaKinds.DO_STATEMENT -> "do"
+        JavaKinds.FOR_STATEMENT, JavaKinds.ENHANCED_FOR_STATEMENT -> "for"
+        JavaKinds.TRY_STATEMENT -> "try"
+        JavaKinds.SWITCH_EXPRESSION -> "switch"
+        JavaKinds.METHOD_INVOCATION -> "call"
+        else -> null
     }
 
     private fun valueKindOf(node: DomNode, context: ProjectionContext): ValueKind = when (node.kind) {
