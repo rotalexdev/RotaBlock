@@ -61,6 +61,7 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY -> bodyContainer(node, context)
         KotlinKinds.IF_EXPRESSION, KotlinKinds.WHILE_STATEMENT -> conditional(node, context)
         KotlinKinds.PROPERTY_DECLARATION -> property(node, context)
+        KotlinKinds.JUMP_EXPRESSION -> jump(node, context)
         KotlinKinds.LAMBDA_LITERAL, KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
@@ -83,6 +84,81 @@ class KotlinBlockMapping : BlockMapping {
             label = headerLabel(node.kind) ?: jumpLabel(node, context),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun jump(node: DomNode, context: ProjectionContext): BlockNode {
+        if (jumpLabel(node, context) != "return") {
+            return context.block(
+                node.kind,
+                node.range,
+                context.carve(node),
+                anchor = node,
+                label = jumpLabel(node, context),
+                valueKind = valueKindOf(node, context),
+            )
+        }
+        val value = node.children.lastOrNull { child -> child.kind.id != "kotlin.label" }
+        val parts = mutableListOf<BlockPart>()
+        if (value != null) {
+            if (value.range.start > node.range.start) {
+                parts += BlockPart.Field(
+                    context.field("open", slice(context, node.range.start, value.range.start), editable = false),
+                )
+            }
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.EXPRESSION,
+                    children = listOfNotNull(context.child(value)),
+                    multiple = false,
+                    range = value.range,
+                    valueKind = enclosingReturnKind(node, context, value),
+                ),
+            )
+            if (value.range.end < node.range.end) {
+                parts += BlockPart.Field(
+                    context.field("close", slice(context, value.range.end, node.range.end), editable = false),
+                )
+            }
+        } else {
+            parts += BlockPart.Field(
+                context.field("open", slice(context, node.range.start, node.range.end), editable = false),
+            )
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.EXPRESSION,
+                    children = emptyList(),
+                    multiple = false,
+                    range = TextRange(node.range.end, node.range.end),
+                    valueKind = enclosingReturnKind(node, context, null),
+                ),
+            )
+        }
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
+            anchor = node,
+            label = "return",
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun enclosingReturnKind(node: DomNode, context: ProjectionContext, value: DomNode?): ValueKind {
+        var cursor = node.parent
+        while (cursor != null && cursor.kind != KotlinKinds.FUNCTION_DECLARATION) {
+            cursor = cursor.parent
+        }
+        val fn = cursor ?: return ValueKind.UNKNOWN
+        val paramsIndex = fn.children.indexOfFirst { child ->
+            child.kind.id.endsWith("function_value_parameters")
+        }
+        val type = fn.children.drop(if (paramsIndex >= 0) paramsIndex + 1 else 1)
+            .firstOrNull { child -> child.kind in TYPE_KINDS }
+        return when {
+            type != null -> kindOfType(type, context)
+            value != null -> valueKindOf(value, context)
+            else -> ValueKind.UNKNOWN
+        }
     }
 
     private fun property(node: DomNode, context: ProjectionContext): BlockNode {
