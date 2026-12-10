@@ -364,6 +364,12 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         onWrapRange = { template -> store.wrapSelectionRange(template) },
         selectionRangeOffer = { store.selectionRange() },
         onSearch = { query -> searchBlocks(store.snapshot.tree, query) },
+        findBarContent = { state ->
+            FindBar(
+                state = state,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp),
+            )
+        },
         onUndo = { store.undo() },
         onRedo = { store.redo() },
         onSplit = { caret -> store.splitAt(caret) },

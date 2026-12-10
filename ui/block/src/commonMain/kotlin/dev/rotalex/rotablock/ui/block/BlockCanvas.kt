@@ -144,6 +144,7 @@ fun BlockCanvas(
     onWrapRange: (BlockTemplate) -> Unit = { _ -> },
     selectionRangeOffer: () -> Pair<BlockId, Int>? = { null },
     onSearch: (String) -> List<BlockId> = { emptyList() },
+    findBarContent: @Composable (FindBarState) -> Unit = {},
     onCut: (BlockId) -> Unit = {},
     canPasteAfterBlock: (BlockId) -> Boolean = { false },
     onUndo: () -> Unit = {},
@@ -714,32 +715,33 @@ fun BlockCanvas(
     }
     if (findOpen) {
         val matches = onSearch(findQuery)
-        FindBar(
-            query = findQuery,
-            onQuery = { next ->
-                findQuery = next
-                findIndex = 0
-            },
-            matchCount = matches.size,
-            matchIndex = if (matches.isEmpty()) 0 else findIndex + 1,
-            onNext = {
-                if (matches.isNotEmpty()) {
-                    val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
-                    val next = stepMatch(matches, current, forward = true)
-                    findIndex = next?.let { matches.indexOf(it) } ?: 0
-                    if (next != null) onFocus(BlockFocus.Block(next))
-                }
-            },
-            onPrevious = {
-                if (matches.isNotEmpty()) {
-                    val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
-                    val next = stepMatch(matches, current, forward = false)
-                    findIndex = next?.let { matches.indexOf(it) } ?: 0
-                    if (next != null) onFocus(BlockFocus.Block(next))
-                }
-            },
-            onClose = { findOpen = false },
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp),
+        findBarContent(
+            FindBarState(
+                query = findQuery,
+                onQuery = { next ->
+                    findQuery = next
+                    findIndex = 0
+                },
+                matchCount = matches.size,
+                matchIndex = if (matches.isEmpty()) 0 else findIndex + 1,
+                onNext = {
+                    if (matches.isNotEmpty()) {
+                        val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
+                        val next = stepMatch(matches, current, forward = true)
+                        findIndex = next?.let { matches.indexOf(it) } ?: 0
+                        if (next != null) onFocus(BlockFocus.Block(next))
+                    }
+                },
+                onPrevious = {
+                    if (matches.isNotEmpty()) {
+                        val current = (focus as? BlockFocus.Block)?.id?.takeIf { it in matches }
+                        val next = stepMatch(matches, current, forward = false)
+                        findIndex = next?.let { matches.indexOf(it) } ?: 0
+                        if (next != null) onFocus(BlockFocus.Block(next))
+                    }
+                },
+                onClose = { findOpen = false },
+            ),
         )
     }
     val menuFor = menuBlock
@@ -806,82 +808,6 @@ fun BlockCanvas(
     }
 }
 
-
-@Composable
-private fun FindBar(
-    query: String,
-    onQuery: (String) -> Unit,
-    matchCount: Int,
-    matchIndex: Int,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        shadowElevation = 8.dp,
-        color = MaterialTheme.colorScheme.surface,
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-        ) {
-            BasicTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.width(160.dp),
-            )
-            Text(
-                text = if (matchCount == 0) "0/0" else "$matchIndex/$matchCount",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 6.dp),
-            )
-            EditorTextButton(label = "Previous", onClick = onPrevious) { tint -> PreviousGlyph(tint) }
-            EditorTextButton(label = "Next", onClick = onNext) { tint -> NextGlyph(tint) }
-            EditorTextButton(label = "Close find", onClick = onClose) { tint -> CloseGlyph(tint) }
-        }
-    }
-}
-
-@Composable
-private fun EditorTextButton(label: String, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-            },
-    ) {
-        content(MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun NextGlyph(tint: Color) {
-    Canvas(Modifier.size(16.dp)) {
-        val u = size.minDimension / 24f
-        drawLine(tint, Offset(9f * u, 5f * u), Offset(17f * u, 12f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
-        drawLine(tint, Offset(17f * u, 12f * u), Offset(9f * u, 19f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
-    }
-}
-
-@Composable
-private fun PreviousGlyph(tint: Color) {
-    Canvas(Modifier.size(16.dp)) {
-        val u = size.minDimension / 24f
-        drawLine(tint, Offset(15f * u, 5f * u), Offset(7f * u, 12f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
-        drawLine(tint, Offset(7f * u, 12f * u), Offset(15f * u, 19f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
-    }
-}
 
 @Composable
 private fun BlockContextMenu(
@@ -1320,3 +1246,15 @@ private fun TrashZone(
     }
 }
 
+/**
+ * What the host's find bar shows: the current query, how many blocks it matches, and the actions.
+ */
+class FindBarState(
+    val query: String,
+    val onQuery: (String) -> Unit,
+    val matchCount: Int,
+    val matchIndex: Int,
+    val onNext: () -> Unit,
+    val onPrevious: () -> Unit,
+    val onClose: () -> Unit,
+)
