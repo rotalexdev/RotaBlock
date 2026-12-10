@@ -36,6 +36,8 @@ class YamlBlockMapping : BlockMapping {
         }
     }
 
+    override val triviaKinds: Set<NodeKind> = setOf(YamlKinds.COMMENT)
+
     override val layout: LayoutPolicy = YamlLayoutPolicy
 
     override fun notation(kind: NodeKind): KindNotation? = when (kind) {
