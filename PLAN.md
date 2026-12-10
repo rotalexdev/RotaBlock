@@ -263,7 +263,7 @@ palette half:
 | Capability | Bar set by | RotaBlock today | Direction |
 | --- | --- | --- | --- |
 | Create from palette | Drag with insertion marker (Blockly, Scratch) | Tap a template in the tray or sheet (§9.11) | `M-10` |
-| Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Keyboard actions only (§9.4) | `M-11` |
+| Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Duplicate from the keyboard (§9.4); surround-with awaits mapping templates | `M-11` |
 | Navigate from an outline | Node explorer, go-to-definition (MPS) | Activating a row focuses its block (§9.11) | Covered by §9.11 |
 | Zoom the canvas | Zoom controls (Blockly) | Density only | `Q-7` |
 | Recover a deleted block | Trashcan flyout (Blockly) | Undo (§7.5) | No action: undo is the recovery model |
@@ -523,6 +523,7 @@ produces an empty edit list, never an exception (`I-4`).
 | `InsertTemplate(slot, template)` | Insert a template at a slot position | One zero-length insert at the insertion offset, plus the separators layout policy requires |
 | `Wrap(block, template)` | Wrap a block in a control template | One replace over the block range |
 | `Move(block, target)` | Move a block to another slot position | Two disjoint edits, returned in descending offset order |
+| `Duplicate(block)` | Insert a copy of a block after it, in the same slot | One zero-length insert of the block's own text at the next position, plus the separators layout policy requires |
 
 Normative examples, because "minimum number of edits" alone is not testable (JSON, §8.4):
 
@@ -534,6 +535,7 @@ Normative examples, because "minimum number of edits" alone is not testable (JSO
 | `{"a": 1}` | `InsertTemplate` a pair | `{"a": 1, "key": null}` — separator inserted before the element |
 | `{"a": 1, "b": 2}` | `InsertTemplate` a pair between the two | `{"a": 1, "key": null, "b": 2}` — one separator, after the inserted element, because the one before it already exists |
 | `[1, 2]` | `Move` `1` after `2` | `[2, 1]` — two disjoint edits, descending offset |
+| `[1, 2]` | `Duplicate` the element `1` | `[1, 1, 2]` — the copy lands before the separator that already exists |
 
 Rules:
 
@@ -965,6 +967,7 @@ empty slot that renders as nothing is indistinguishable from a bug, and it is wh
 | Arrow keys | Move within the field; leave it at a boundary | Move between blocks | Move between holes |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | The field's own undo, never the document's | Undo or redo the last interaction | Undo or redo the last interaction |
 | `Ctrl+A` | The field's own select all | Select the whole document | Select the whole document |
+| `Ctrl+D` | Commit, then duplicate the block the field belongs to after itself | Duplicate the block after itself | Nothing |
 
 The table is normative: the same key has the same meaning in every language, and a language cannot
 override it (that is a variation the plan refuses on purpose, `§4.1`).
@@ -1405,7 +1408,7 @@ text behaviour is unverified.
 | `M-8` | Entrypoints | Both applications open, edit and save a JSON document end to end | Complete |
 | `M-9` | Verification surfaces | `:ui:block` previews render off-screen without a native parser, and every budget of §11 that can run in CI is measured there | Partial: previews render in CI as artifacts and projection timings record in CI logs; device budgets unmeasured |
 | `M-10` | Palette creation by drag | A template dragged from the tray or the sheet lands in the slot under the pointer, with the insertion marker of §9.8 shown during the drag, emitting the same insert a tap emits | Not started |
-| `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Not started |
+| `M-11` | Contextual block actions | Duplicate and surround-with actions are offered for the focused block from the keyboard and the pointer, each one undoable interaction (§7.5) | Partial: duplicate by `Ctrl+D` landed; surround-with awaits templates from the mappings |
 
 ---
 

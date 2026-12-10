@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.ui.block
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -110,6 +111,7 @@ fun BlockCanvas(
     onInsertInto: (BlockId, Int) -> Unit = { _, _ -> },
     onReplaceWithText: (BlockId, Int, String) -> Unit = { _, _, _ -> },
     onDelete: (BlockId) -> Unit = {},
+    onDuplicate: (BlockId) -> Unit = {},
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
     onSplit: (Int) -> Unit = {},
@@ -144,6 +146,24 @@ fun BlockCanvas(
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
     var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
+    val verticalScroll = rememberScrollState()
+    val horizontalScroll = rememberScrollState()
+    LaunchedEffect(layout, focus?.id) {
+        val placed = focus?.id?.let { id -> findPlaced(layout.blocks, id) } ?: return@LaunchedEffect
+        val padding = with(density) { 16.dp.toPx() }
+        ensureVisible(
+            verticalScroll,
+            placed.rect.top + padding,
+            placed.rect.bottom + padding,
+            layout.height + padding * 2,
+        )
+        ensureVisible(
+            horizontalScroll,
+            placed.rect.left + padding,
+            placed.rect.right + padding,
+            layout.width + padding * 2,
+        )
+    }
     var pendingCommit by remember(fieldFocus) { mutableStateOf(false) }
     val original = remember(fieldFocus) { fieldToken?.text.orEmpty() }
     var fieldWasOpen by remember { mutableStateOf(false) }
@@ -261,6 +281,20 @@ fun BlockCanvas(
                             }
                         }
                     }
+                    Key.D -> {
+                        if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                            false
+                        } else {
+                            when (val intent = duplicateIntent(focus)) {
+                                DuplicateIntent.None -> false
+                                is DuplicateIntent.DuplicateBlock -> {
+                                    if (fieldFocus != null) commit()
+                                    onDuplicate(intent.block)
+                                    true
+                                }
+                            }
+                        }
+                    }
                     Key.Escape -> when (escapeIntent(focus, selection != null)) {
                         EscapeIntent.RevertField -> {
                             pendingCommit = false
@@ -283,8 +317,8 @@ fun BlockCanvas(
                     else -> false
                 }
             }
-            .verticalScroll(rememberScrollState())
-            .horizontalScroll(rememberScrollState())
+            .verticalScroll(verticalScroll)
+            .horizontalScroll(horizontalScroll)
             .padding(16.dp),
     ) {
         val width = with(density) { layout.width.toDp().coerceAtLeast(1.dp) }
@@ -661,4 +695,24 @@ private fun SlotInput(
             .focusRequester(requester),
     )
     LaunchedEffect(ghost) { requester.requestFocus() }
+}
+
+private fun findPlaced(blocks: List<PlacedBlock>, id: BlockId): PlacedBlock? {
+    for (block in blocks) {
+        if (block.block.id == id) return block
+        findPlaced(block.children, id)?.let { found -> return found }
+    }
+    return null
+}
+
+private suspend fun ensureVisible(state: ScrollState, start: Float, end: Float, contentLength: Float) {
+    if (state.maxValue <= 0) return
+    val viewport = contentLength - state.maxValue
+    if (viewport <= 0f) return
+    val target = when {
+        start < state.value -> start
+        end > state.value + viewport -> end - viewport
+        else -> return
+    }
+    state.scrollTo(target.toInt().coerceIn(0, state.maxValue))
 }

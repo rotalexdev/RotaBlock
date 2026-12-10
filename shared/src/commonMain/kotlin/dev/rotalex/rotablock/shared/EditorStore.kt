@@ -227,6 +227,23 @@ class EditorStore(
     }
 
     /**
+     * Duplicates [block] after itself and focuses the copy.
+     *
+     * Nothing happens when the block has no position in the tree or its slot holds a single child: a copy
+     * would give that slot a second child it cannot hold, and the document block never takes a sibling.
+     */
+    fun duplicate(block: BlockId) {
+        commit()
+        val position = positionOf(block) ?: return
+        if (!position.slot.multiple) return
+        if (position.owner == snapshot.tree.root.id) return
+        val tree = advance(BlockEdit.Duplicate(BlockRef(block))) ?: return
+        val created = tree.block(position.owner)?.slots?.getOrNull(position.slotIndex)
+            ?.children?.getOrNull(position.index + 1)
+        focusOn(created?.let(::focusInside))
+    }
+
+    /**
      * The templates an insert affordance may offer for the current focus, with the reference that places
      * them, or `null` when the focused position cannot take another child.
      *

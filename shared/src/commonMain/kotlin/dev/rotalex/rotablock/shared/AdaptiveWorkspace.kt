@@ -348,6 +348,7 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         onInsertInto = { owner, slot -> store.insertInto(owner, slot) },
         onReplaceWithText = { owner, slot, text -> store.replaceWithText(owner, slot, text) },
         onDelete = { block -> store.delete(block) },
+        onDuplicate = { block -> store.duplicate(block) },
         onUndo = { store.undo() },
         onRedo = { store.redo() },
         onSplit = { caret -> store.splitAt(caret) },
