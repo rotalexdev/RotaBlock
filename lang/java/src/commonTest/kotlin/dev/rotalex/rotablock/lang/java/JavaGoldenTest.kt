@@ -44,7 +44,7 @@ class JavaGoldenTest {
         val result = fixture.apply(
             BlockEdit.InsertTemplate(
                 SlotRef(BlockRef(body.id), 0, 1),
-                BlockTemplate("member", JavaKinds.FIELD_DECLARATION, "int y; ", ""),
+                BlockTemplate("member", JavaKinds.FIELD_DECLARATION, "int y;", ""),
             ),
         )
 
