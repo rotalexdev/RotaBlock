@@ -89,31 +89,31 @@ class JavaBlockMapping : BlockMapping {
     }
 
     private fun conditional(node: DomNode, context: ProjectionContext): BlockNode {
-        val condition = node.children.firstOrNull()
-            ?: return context.block(
-                node.kind,
-                node.range,
-                context.carve(node),
-                anchor = node,
-                label = headerLabel(node.kind),
-                valueKind = valueKindOf(node, context),
-            )
+        val first = node.children.firstOrNull()
+        val condition = first?.takeUnless { child -> child.text().startsWith("{") }
+        val conditionRange = condition?.range ?: run {
+            val head = slice(context, node.range.start, first?.range?.start ?: node.range.end)
+            val paren = head.indexOf('(')
+            val at = if (paren >= 0) node.range.start + paren + 1 else node.range.start
+            TextRange(at, at)
+        }
         val parts = mutableListOf<BlockPart>()
         parts += BlockPart.Field(
-            context.field("open", slice(context, node.range.start, condition.range.start), editable = false),
+            context.field("open", slice(context, node.range.start, conditionRange.start), editable = false),
         )
         parts += BlockPart.Slot(
             context.slot(
                 category = SlotCategory.EXPRESSION,
-                children = listOfNotNull(context.child(condition)),
+                children = condition?.let { listOfNotNull(context.child(it)) } ?: emptyList(),
                 multiple = false,
-                range = condition.range,
+                range = conditionRange,
                 valueKind = ValueKind.BOOLEAN,
                 expects = "condition",
             ),
         )
-        var cursor = condition.range.end
-        node.children.drop(1).forEach { child ->
+        var cursor = conditionRange.end
+        val rest = if (condition == null) node.children else node.children.drop(1)
+        rest.forEach { child ->
             if (child.range.start > cursor) {
                 parts += BlockPart.Field(
                     context.field(
