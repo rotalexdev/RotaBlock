@@ -20,10 +20,10 @@ internal object KotlinKinds {
     val WHILE_STATEMENT: NodeKind = NodeKind("kotlin.while_statement")
     val DO_WHILE_STATEMENT: NodeKind = NodeKind("kotlin.do_while_statement")
     val FOR_STATEMENT: NodeKind = NodeKind("kotlin.for_statement")
-    val RETURN_STATEMENT: NodeKind = NodeKind("kotlin.return_statement")
-    val THROW_STATEMENT: NodeKind = NodeKind("kotlin.throw_statement")
-    val BREAK_STATEMENT: NodeKind = NodeKind("kotlin.break_statement")
-    val CONTINUE_STATEMENT: NodeKind = NodeKind("kotlin.continue_statement")
+    val RETURN_STATEMENT: NodeKind = NodeKind("kotlin.return")
+    val THROW_STATEMENT: NodeKind = NodeKind("kotlin.throw")
+    val BREAK_STATEMENT: NodeKind = NodeKind("kotlin.break")
+    val CONTINUE_STATEMENT: NodeKind = NodeKind("kotlin.continue")
     val TRY_EXPRESSION: NodeKind = NodeKind("kotlin.try_expression")
     val WHEN_EXPRESSION: NodeKind = NodeKind("kotlin.when_expression")
     val WHEN_CONDITION: NodeKind = NodeKind("kotlin.when_condition")
@@ -36,11 +36,10 @@ internal object KotlinKinds {
     val EQUALITY: NodeKind = NodeKind("kotlin.equality_expression")
     val CONJUNCTION: NodeKind = NodeKind("kotlin.conjunction_expression")
     val DISJUNCTION: NodeKind = NodeKind("kotlin.disjunction_expression")
-    val INSTANCEOF: NodeKind = NodeKind("kotlin.instanceof_expression")
-    val IN_EXPRESSION: NodeKind = NodeKind("kotlin.in_expression")
-    val UNARY: NodeKind = NodeKind("kotlin.unary_expression")
-    val POSTFIX_UNARY: NodeKind = NodeKind("kotlin.postfix_unary_expression")
-    val CAST: NodeKind = NodeKind("kotlin.cast_expression")
+    val CHECK_EXPRESSION: NodeKind = NodeKind("kotlin.check_expression")
+    val PREFIX_EXPRESSION: NodeKind = NodeKind("kotlin.prefix_expression")
+    val POSTFIX_EXPRESSION: NodeKind = NodeKind("kotlin.postfix_expression")
+    val AS_EXPRESSION: NodeKind = NodeKind("kotlin.as_expression")
     val PARENTHESIZED: NodeKind = NodeKind("kotlin.parenthesized_expression")
     val THIS: NodeKind = NodeKind("kotlin.this_expression")
     val SUPER: NodeKind = NodeKind("kotlin.super_expression")
@@ -78,7 +77,8 @@ internal object KotlinKinds {
 
     val expressions: Set<NodeKind> = setOf(
         CALL_EXPRESSION, NAVIGATION_EXPRESSION, ASSIGNMENT, ADDITIVE, MULTIPLICATIVE, COMPARISON,
-        EQUALITY, CONJUNCTION, DISJUNCTION, INSTANCEOF, IN_EXPRESSION, UNARY, POSTFIX_UNARY, CAST,
+        EQUALITY, CONJUNCTION, DISJUNCTION, CHECK_EXPRESSION, PREFIX_EXPRESSION, POSTFIX_EXPRESSION,
+        AS_EXPRESSION,
         PARENTHESIZED, THIS, SUPER, ARRAY_LITERAL, WHEN_EXPRESSION, IF_EXPRESSION,
     )
 

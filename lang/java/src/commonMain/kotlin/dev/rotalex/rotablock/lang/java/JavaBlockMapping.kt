@@ -73,17 +73,47 @@ class JavaBlockMapping : BlockMapping {
                 ),
             ),
             anchor = node,
-            valueKind = valueKindOf(node.kind),
+            valueKind = valueKindOf(node, context),
         )
-        else -> context.block(node.kind, node.range, context.carve(node), anchor = node)
+        else -> context.block(
+            node.kind,
+            node.range,
+            context.carve(node),
+            anchor = node,
+            valueKind = valueKindOf(node, context),
+        )
     }
 
-    private fun valueKindOf(kind: NodeKind): ValueKind = when (kind) {
+    private fun valueKindOf(node: DomNode, context: ProjectionContext): ValueKind = when (node.kind) {
         in NUMBER_LITERAL_KINDS -> ValueKind.NUMBER
         in STRING_LITERAL_KINDS -> ValueKind.STRING
         JavaKinds.TRUE_LITERAL, JavaKinds.FALSE_LITERAL -> ValueKind.BOOLEAN
         JavaKinds.NULL_LITERAL -> ValueKind.NULL
+        JavaKinds.INSTANCEOF -> ValueKind.BOOLEAN
+        JavaKinds.UPDATE -> ValueKind.NUMBER
+        JavaKinds.BINARY -> binaryValueKind(node, context)
+        JavaKinds.UNARY -> unaryValueKind(node, context)
         else -> ValueKind.UNKNOWN
+    }
+
+    private fun binaryValueKind(node: DomNode, context: ProjectionContext): ValueKind {
+        val left = node.children.firstOrNull() ?: return ValueKind.UNKNOWN
+        val right = node.children.getOrNull(1) ?: return ValueKind.UNKNOWN
+        val gap = slice(context, left.range.end, right.range.start).trim()
+        return when (gap) {
+            in BOOLEAN_BINARY_OPERATORS -> ValueKind.BOOLEAN
+            in NUMBER_BINARY_OPERATORS -> ValueKind.NUMBER
+            else -> ValueKind.UNKNOWN
+        }
+    }
+
+    private fun unaryValueKind(node: DomNode, context: ProjectionContext): ValueKind {
+        val operand = node.children.firstOrNull() ?: return ValueKind.UNKNOWN
+        return when (slice(context, node.range.start, operand.range.start).trim()) {
+            "!" -> ValueKind.BOOLEAN
+            "-", "+", "~" -> ValueKind.NUMBER
+            else -> ValueKind.UNKNOWN
+        }
     }
 
 
@@ -151,3 +181,7 @@ private val NUMBER_LITERAL_KINDS = setOf(
 )
 
 private val STRING_LITERAL_KINDS = setOf(JavaKinds.STRING_LITERAL, JavaKinds.CHARACTER_LITERAL)
+
+private val BOOLEAN_BINARY_OPERATORS = setOf("==", "!=", "<", ">", "<=", ">=", "&&", "||")
+
+private val NUMBER_BINARY_OPERATORS = setOf("+", "-", "*", "/", "%")
