@@ -152,10 +152,20 @@ class EngineProjectionContext(
     private fun opaque(node: DomNode): BlockNode = block(
         kind = node.kind,
         range = node.range,
-        parts = listOf(BlockPart.Field(field("text", node.text(), editable = true, range = node.range))),
+        parts = listOf(BlockPart.Field(field(leafRole(node), node.text(), editable = true, range = node.range))),
         anchor = node,
         isError = node.kind == NodeKind.ERROR,
     )
+
+    private fun leafRole(node: DomNode): String {
+        val suffix = node.kind.id.substringAfterLast('.')
+        return when {
+            suffix == "identifier" || suffix == "simple_identifier" -> "name"
+            suffix == "type_identifier" || suffix.endsWith("_type") -> "type"
+            node.children.isNotEmpty() -> "code"
+            else -> "text"
+        }
+    }
 
     private fun chrome(start: Int, end: Int): BlockField =
         BlockField.chrome("syntax", source.subSequence(start, end).toString(), TextRange(start, end))
