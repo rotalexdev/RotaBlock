@@ -72,7 +72,7 @@ class JavaBlockMapping : BlockMapping {
             node.range,
             listOf(
                 BlockPart.Field(
-                    context.field("text", context.textOf(node), editable = true, range = node.range),
+                    context.field("literal", context.textOf(node), editable = true, range = node.range),
                 ),
             ),
             anchor = node,
