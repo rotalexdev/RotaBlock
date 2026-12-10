@@ -39,6 +39,8 @@ class KotlinBlockMapping : BlockMapping {
         }
     }
 
+    override val triviaKinds: Set<NodeKind> = setOf(KotlinKinds.LINE_COMMENT, KotlinKinds.MULTILINE_COMMENT)
+
     override val layout: LayoutPolicy = KotlinLayoutPolicy
 
     override fun notation(kind: NodeKind): KindNotation? = when (kind) {
