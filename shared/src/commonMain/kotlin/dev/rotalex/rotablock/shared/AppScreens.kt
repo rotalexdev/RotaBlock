@@ -68,16 +68,53 @@ data class SessionDocument(
 )
 
 /** The file name a new document in [language] gets without colliding with [taken]. */
-internal fun uniqueDocumentName(language: LanguageId, taken: Set<String>): String {
+internal fun uniqueDocumentName(
+    language: LanguageId,
+    taken: Set<String>,
+    base: String = "Untitled",
+): String {
     val extension = fileExtension(language)
-    var name = "Untitled.$extension"
+    var name = "$base.$extension"
     var counter = 2
     while (name in taken) {
-        name = "Untitled $counter.$extension"
+        name = "$base $counter.$extension"
         counter++
     }
     return name
 }
+
+/** A named starter document: valid text in [language] that shows nesting, holes and editing. */
+data class DocumentPattern(val name: String, val language: LanguageId, val text: String)
+
+/** The patterns the library starts from, one or more per format. */
+internal val documentPatterns: List<DocumentPattern> = listOf(
+    DocumentPattern(
+        "Api response",
+        TreeSitterJson.id,
+        "{\n  \"status\": 200,\n  \"body\": {\n    \"items\": [1, 2]\n  }\n}\n",
+    ),
+    DocumentPattern(
+        "Settings",
+        TreeSitterJson.id,
+        "{\n  \"theme\": \"teal\",\n  \"editor\": {\n    \"zoom\": 1.0,\n    \"grid\": true\n  }\n}\n",
+    ),
+    DocumentPattern(
+        "Service config",
+        TreeSitterYaml.id,
+        "service:\n  name: api\n  replicas: 2\n  tags:\n    - stable\n    - internal\n",
+    ),
+    DocumentPattern(
+        "Point class",
+        TreeSitterJava.id,
+        "class Point {\n    int x;\n    int y;\n\n    int sum() {\n        return x + y;\n    }\n}\n",
+    ),
+    DocumentPattern(
+        "Greeter",
+        TreeSitterKotlin.id,
+        "class Greeter(val name: String) {\n    fun greet(): String {\n        return \"Hello, \$name\"\n    }\n}\n\n" +
+            "fun main() {\n    val names = listOf(\"Ada\", \"Alan\")\n    names.forEach { println(it) }\n}\n",
+    ),
+)
 
 internal val documentFormats: List<LanguageId> = listOf(
     TreeSitterJson.id,
@@ -120,6 +157,7 @@ internal fun DocumentsScreen(
     onOpenProject: () -> Unit,
     onCloseProject: () -> Unit,
     onOpenProjectFile: (PlatformFile) -> Unit,
+    onNewPattern: (DocumentPattern) -> Unit,
 ) {
     var format by remember { mutableStateOf(TreeSitterJson.id) }
     Column(
@@ -155,6 +193,38 @@ internal fun DocumentsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { onNew(format) }) { Text("New document") }
             OutlinedButton(onClick = onOpenFile) { Text("Open file") }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = "Start from a pattern",
+            style = MaterialTheme.typography.titleMedium,
+            color = RotaBlockColors.strongInk,
+        )
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            documentPatterns.forEach { pattern ->
+                Surface(
+                    color = RotaBlockColors.outlineSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onNewPattern(pattern) },
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(
+                            text = pattern.name,
+                            color = RotaBlockColors.strongInk,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = formatLabel(pattern.language),
+                            color = RotaBlockColors.mutedInk,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
