@@ -510,6 +510,18 @@ class EditorStore(
     }
 
     /**
+     * Moves the sibling [range] (first block and how many follow it) to [target] as one undoable
+     * interaction.
+     *
+     * A range onto its own place compiles to nothing and leaves the document as it was.
+     */
+    fun moveRange(range: Pair<BlockId, Int>, target: SlotRef) {
+        commit()
+        val tree = advance(BlockEdit.MoveRange(BlockRef(range.first), range.second, target)) ?: return
+        focus = reanchor(BlockFocus.Block(range.first), tree)
+    }
+
+    /**
      * Wraps the selected sibling range in [template] as one undoable interaction.
      */
     fun wrapSelectionRange(template: BlockTemplate) {

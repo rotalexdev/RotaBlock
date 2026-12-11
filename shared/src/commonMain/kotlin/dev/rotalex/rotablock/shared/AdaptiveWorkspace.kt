@@ -450,6 +450,7 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         onPasteInto = { owner, slot -> store.pasteInto(owner, slot) },
         onExtendSelection = { forward -> store.extendSelection(forward) },
         onDeleteRange = { store.deleteSelectionRange() },
+        onMoveRange = { range, reference -> store.moveRange(range, reference) },
         onPark = { block -> store.parkBlock(block) },
         onWrapRange = { template -> store.wrapSelectionRange(template) },
         selectionRangeOffer = { store.selectionRange() },
