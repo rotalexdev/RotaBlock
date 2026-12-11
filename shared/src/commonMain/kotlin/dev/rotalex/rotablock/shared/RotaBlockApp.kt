@@ -10,9 +10,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.compose.runtime.mutableStateListOf
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.entry
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
@@ -42,7 +42,7 @@ fun RotaBlockApp() {
             )
         }
         var nextId by remember { mutableStateOf(1) }
-        val backStack = rememberNavBackStack(RotaBlockScreen.Documents)
+        val backStack = remember { mutableStateListOf<RotaBlockScreen>(RotaBlockScreen.Documents) }
         val scope = rememberCoroutineScope()
         val openLauncher = rememberFilePickerLauncher(
             type = FileKitType.File("json", "yaml", "yml", "java", "kt", "kts"),
@@ -64,49 +64,51 @@ fun RotaBlockApp() {
             NavDisplay(
                 backStack = backStack,
                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                entryProvider = {
-                    entry<RotaBlockScreen.Documents> {
-                        DocumentsScreen(
-                            documents = documents,
-                            onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
-                            onNew = { language ->
-                                val document = newSessionDocument("doc-${nextId++}", language, documents)
-                                documents = documents + document
-                                backStack.add(RotaBlockScreen.Editor(document.id))
-                            },
-                            onOpenFile = { openLauncher.launch() },
-                            onRemove = { id -> documents = documents.filterNot { it.id == id } },
-                        )
-                    }
-                    entry<RotaBlockScreen.Editor> { key ->
-                        val document = documents.firstOrNull { it.id == key.documentId }
-                        if (document == null) {
+                entryProvider = { key ->
+                    when (key) {
+                        is RotaBlockScreen.Documents -> NavEntry(key) {
                             DocumentsScreen(
                                 documents = documents,
                                 onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
                                 onNew = { language ->
-                                    val created = newSessionDocument("doc-${nextId++}", language, documents)
-                                    documents = documents + created
-                                    backStack.add(RotaBlockScreen.Editor(created.id))
+                                    val document = newSessionDocument("doc-${nextId++}", language, documents)
+                                    documents = documents + document
+                                    backStack.add(RotaBlockScreen.Editor(document.id))
                                 },
                                 onOpenFile = { openLauncher.launch() },
                                 onRemove = { id -> documents = documents.filterNot { it.id == id } },
                             )
-                        } else {
-                            DocumentEditorScreen(
-                                document = document,
-                                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-                                onPersist = { text ->
-                                    documents = documents.map { entry ->
-                                        if (entry.id == document.id) entry.copy(text = text) else entry
-                                    }
-                                },
-                                onRename = { name ->
-                                    documents = documents.map { entry ->
-                                        if (entry.id == document.id) entry.copy(name = name) else entry
-                                    }
-                                },
-                            )
+                        }
+                        is RotaBlockScreen.Editor -> NavEntry(key) {
+                            val document = documents.firstOrNull { it.id == key.documentId }
+                            if (document == null) {
+                                DocumentsScreen(
+                                    documents = documents,
+                                    onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
+                                    onNew = { language ->
+                                        val created = newSessionDocument("doc-${nextId++}", language, documents)
+                                        documents = documents + created
+                                        backStack.add(RotaBlockScreen.Editor(created.id))
+                                    },
+                                    onOpenFile = { openLauncher.launch() },
+                                    onRemove = { id -> documents = documents.filterNot { it.id == id } },
+                                )
+                            } else {
+                                DocumentEditorScreen(
+                                    document = document,
+                                    onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                                    onPersist = { text ->
+                                        documents = documents.map { entry ->
+                                            if (entry.id == document.id) entry.copy(text = text) else entry
+                                        }
+                                    },
+                                    onRename = { name ->
+                                        documents = documents.map { entry ->
+                                            if (entry.id == document.id) entry.copy(name = name) else entry
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 },

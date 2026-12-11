@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation3.runtime.NavKey
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.lang.java.TreeSitterJava
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
@@ -48,17 +47,13 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.writeString
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 
 /** Where the app can be: the document library, or one document being edited. */
-@Serializable
-sealed interface RotaBlockScreen : NavKey {
+sealed interface RotaBlockScreen {
     /** The library of session documents. */
-    @Serializable
     data object Documents : RotaBlockScreen
 
     /** The editor showing the document with this id. */
-    @Serializable
     data class Editor(val documentId: String) : RotaBlockScreen
 }
 
@@ -139,7 +134,7 @@ internal fun DocumentsScreen(
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledButton(onClick = { onNew(format) }) { Text("New document") }
+            Button(onClick = { onNew(format) }) { Text("New document") }
             OutlinedButton(onClick = onOpenFile) { Text("Open file") }
         }
         Spacer(Modifier.height(20.dp))

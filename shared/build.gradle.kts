@@ -1,6 +1,5 @@
 plugins {
     alias(rootLibs.plugins.convention.kotlin.multiplatform.library.compose)
-    alias(rootLibs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -20,7 +19,6 @@ kotlin {
             implementation(project(":lang:kotlin"))
             implementation(libs.filekit.dialogs.compose)
             implementation(rootLibs.jetbrains.androidx.navigation3.ui)
-            implementation(rootLibs.kotlinx.serialization.core)
             implementation(rootLibs.kotlinx.coroutines.core)
             implementation(rootLibs.jetbrains.compose.ui.tooling.preview)
         }
