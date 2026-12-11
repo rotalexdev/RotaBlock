@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.language.TextRange
+import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.core.block.BlockTree
