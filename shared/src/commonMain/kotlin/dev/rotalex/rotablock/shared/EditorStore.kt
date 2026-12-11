@@ -209,7 +209,7 @@ class EditorStore(
 
     private fun commentMarker(): String? = when (snapshot.tree.language) {
         TreeSitterYaml.id -> "#"
-        TreeSitterJava.id, TreeSitterKotlin.id -> "//"
+        TreeSitterJava.id, TreeSitterKotlin.id -> "/" + "/"
         else -> null
     }
 
