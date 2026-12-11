@@ -24,9 +24,9 @@ class EditorStoreReplaceAllTextTest {
     fun malformedTextProjectsErrorsInsteadOfBeingRefused() {
         val store = EditorStore("""{"a": 1}""")
 
-        store.replaceAllText("""{"b": }""")
+        store.replaceAllText("""{"b": ???}""")
 
-        assertEquals("""{"b": }""", store.snapshot.text)
+        assertEquals("""{"b": ???}""", store.snapshot.text)
         assertTrue(hasError(store.snapshot.tree.root))
     }
 
