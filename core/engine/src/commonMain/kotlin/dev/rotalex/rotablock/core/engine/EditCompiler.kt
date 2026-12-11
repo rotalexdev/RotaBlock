@@ -201,10 +201,21 @@ class EditCompiler(
         val target = slotOf(slot, tree) ?: return emptyList()
         if (slot.index > target.children.size) return emptyList()
         val offset = insertionOffset(slot, target) ?: return emptyList()
+        val owner = tree.block(slot.owner.id)
+        val emptySingle = target.children.isEmpty() && !target.multiple
         val context = LayoutContext(
             element = TextRange(offset, offset),
-            previous = if (slot.index == 0) null else target.children[slot.index - 1].range,
-            next = target.children.getOrNull(slot.index)?.range,
+            previous = if (slot.index == 0) {
+                if (emptySingle) owner?.slots?.getOrNull(slot.slotIndex - 1)?.children?.lastOrNull()?.range else null
+            } else {
+                target.children[slot.index - 1].range
+            },
+            next = target.children.getOrNull(slot.index)?.range
+                ?: if (emptySingle) {
+                    owner?.slots?.getOrNull(slot.slotIndex + 1)?.children?.firstOrNull()?.range
+                } else {
+                    null
+                },
         )
         val separators = layout.onInsert(offset, text, context)
         separators.forEach { edit ->

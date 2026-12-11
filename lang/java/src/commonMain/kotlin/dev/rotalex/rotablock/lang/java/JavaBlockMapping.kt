@@ -196,6 +196,18 @@ class JavaBlockMapping : BlockMapping {
                     )
                     cursor = arg.range.end
                 }
+                missingParameterNames(segment.name, args.children.size, node, context).forEach { param ->
+                    val at = maxOf(args.range.end - 1, cursor)
+                    parts += BlockPart.Slot(
+                        context.slot(
+                            category = SlotCategory.OPAQUE,
+                            children = emptyList(),
+                            multiple = false,
+                            range = TextRange(at, at),
+                            expects = param,
+                        ),
+                    )
+                }
                 gap("close", args.range.end)
             }
         }
@@ -208,6 +220,52 @@ class JavaBlockMapping : BlockMapping {
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun missingParameterNames(
+        name: DomNode,
+        argCount: Int,
+        from: DomNode,
+        context: ProjectionContext,
+    ): List<String> {
+        val wanted = slice(context, name.range.start, name.range.end).trim()
+        var root = from
+        while (root.parent != null) {
+            root = root.parent!!
+        }
+        val declarations = mutableListOf<List<String>>()
+        fun visit(current: DomNode) {
+            if (current.kind == JavaKinds.METHOD_DECLARATION) {
+                val declared = current.children.lastOrNull { child -> child.kind == JavaKinds.IDENTIFIER }
+                if (declared != null &&
+                    slice(context, declared.range.start, declared.range.end).trim() == wanted) {
+                    declarations += parameterNamesOf(current, context)
+                }
+            }
+            current.children.forEach(::visit)
+        }
+        visit(root)
+        val chosen = declarations.firstOrNull { names -> names.size >= argCount }
+            ?: declarations.firstOrNull()
+            ?: return emptyList()
+        return chosen.drop(argCount)
+    }
+
+    private fun parameterNamesOf(method: DomNode, context: ProjectionContext): List<String> {
+        val params = method.children.firstOrNull { child ->
+            child.kind.id.endsWith("formal_parameters")
+        } ?: return emptyList()
+        val required = params.children.filterNot { child -> child.kind.id.endsWith("vararg_parameter") }
+        return required.mapNotNull { param ->
+            val declarator = param.children.firstOrNull { child ->
+                child.kind == JavaKinds.VARIABLE_DECLARATOR
+            }
+            val identifier = declarator?.children?.firstOrNull { child ->
+                child.kind == JavaKinds.IDENTIFIER
+            } ?: param.children.lastOrNull { child -> child.kind == JavaKinds.IDENTIFIER }
+                ?: return@mapNotNull null
+            slice(context, identifier.range.start, identifier.range.end).trim()
+        }
     }
 
     private fun returnStatement(node: DomNode, context: ProjectionContext): BlockNode {

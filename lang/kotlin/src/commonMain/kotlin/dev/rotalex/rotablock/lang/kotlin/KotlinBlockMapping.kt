@@ -152,11 +152,13 @@ class KotlinBlockMapping : BlockMapping {
         } else if (receiver != null) {
             slotOf(receiver)
         }
+        var lastName: DomNode? = null
         chain.asReversed().forEach { link ->
             val suffix = link.children.getOrNull(1) ?: return@forEach
             if (link.kind == KotlinKinds.NAVIGATION_EXPRESSION) {
                 suffix.children.forEach { part ->
                     if (part.kind == KotlinKinds.SIMPLE_IDENTIFIER) {
+                        lastName = part
                         gap("separator", part.range.start)
                         parts += BlockPart.Field(
                             context.field(
@@ -184,6 +186,24 @@ class KotlinBlockMapping : BlockMapping {
                         slotOf(part)
                     }
                 }
+                val valueArgs = suffix.children.firstOrNull { part ->
+                    part.kind.id.endsWith("value_arguments")
+                }
+                val nameNode = lastName ?: receiver?.takeIf { it.kind == KotlinKinds.SIMPLE_IDENTIFIER }
+                if (valueArgs != null && nameNode != null) {
+                    missingParameterNames(nameNode, valueArgs.children.size, node, context).forEach { param ->
+                        val at = maxOf(valueArgs.range.end - 1, cursor)
+                        parts += BlockPart.Slot(
+                            context.slot(
+                                category = SlotCategory.OPAQUE,
+                                children = emptyList(),
+                                multiple = false,
+                                range = TextRange(at, at),
+                                expects = param,
+                            ),
+                        )
+                    }
+                }
             }
         }
         gap("close", node.range.end)
@@ -195,6 +215,49 @@ class KotlinBlockMapping : BlockMapping {
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
+    }
+
+    private fun missingParameterNames(
+        name: DomNode,
+        argCount: Int,
+        from: DomNode,
+        context: ProjectionContext,
+    ): List<String> {
+        val wanted = slice(context, name.range.start, name.range.end).trim()
+        var root = from
+        while (root.parent != null) {
+            root = root.parent!!
+        }
+        val declarations = mutableListOf<List<String>>()
+        fun visit(current: DomNode) {
+            if (current.kind == KotlinKinds.FUNCTION_DECLARATION) {
+                val declared = current.children.firstOrNull { child ->
+                    child.kind == KotlinKinds.SIMPLE_IDENTIFIER
+                }
+                if (declared != null &&
+                    slice(context, declared.range.start, declared.range.end).trim() == wanted) {
+                    declarations += parameterNamesOf(current, context)
+                }
+            }
+            current.children.forEach(::visit)
+        }
+        visit(root)
+        val chosen = declarations.firstOrNull { names -> names.size >= argCount }
+            ?: declarations.firstOrNull()
+            ?: return emptyList()
+        return chosen.drop(argCount)
+    }
+
+    private fun parameterNamesOf(function: DomNode, context: ProjectionContext): List<String> {
+        val params = function.children.firstOrNull { child ->
+            child.kind.id.endsWith("function_value_parameters")
+        } ?: return emptyList()
+        return params.children.mapNotNull { param ->
+            val identifier = param.children.firstOrNull { child ->
+                child.kind == KotlinKinds.SIMPLE_IDENTIFIER
+            } ?: return@mapNotNull null
+            slice(context, identifier.range.start, identifier.range.end).trim()
+        }
     }
 
     private fun jump(node: DomNode, context: ProjectionContext): BlockNode {
