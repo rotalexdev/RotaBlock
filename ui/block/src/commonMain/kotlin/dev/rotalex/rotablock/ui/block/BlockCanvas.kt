@@ -62,7 +62,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.semantics.contentDescription
@@ -81,6 +83,7 @@ import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockPart
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.core.block.BlockTree
@@ -124,6 +127,7 @@ import kotlin.math.roundToInt
  * @property onReplaceWithText receives the block, the slot and the text `Enter` types into that slot.
  * @property onDelete receives the block a delete asks the host to remove.
  */
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BlockCanvas(
@@ -147,6 +151,9 @@ fun BlockCanvas(
     onCopy: (BlockId) -> Unit = {},
     onPasteAfter: (BlockId) -> Unit = {},
     onPasteInto: (BlockId, Int) -> Unit = { _, _ -> },
+    onPasteTextAtFocus: (String) -> Boolean = { false },
+    onInsertTemplateAtFocus: (BlockTemplate) -> Boolean = { false },
+    canPasteIntoBlock: (BlockId, Int) -> Boolean = { _, _ -> false },
     onExtendSelection: (Boolean) -> Unit = {},
     onDeleteRange: () -> Unit = {},
     onMoveRange: (Pair<BlockId, Int>, SlotRef) -> Unit = { _, _ -> },
@@ -278,6 +285,19 @@ fun BlockCanvas(
     fun draggingSkipIds(): Set<BlockId> {
         val range = draggingRange ?: return dragged?.let { setOf(it) } ?: emptySet()
         return placedRange(layout.blocks, range).map { placed -> placed.block.id }.toSet()
+    }
+    val clipboardManager = LocalClipboardManager.current
+    fun copyBlockToSystemClipboard(id: BlockId) {
+        val block = tree.block(id) ?: return
+        clipboardManager.setText(AnnotatedString(blockText(block)))
+    }
+    fun pasteFromSystemClipboard(): Boolean {
+        val text = clipboardManager.getText()?.text?.takeIf { it.isNotBlank() } ?: return false
+        return when (val payload = decodePalettePayload(text)) {
+            is PalettePayload.Template -> onInsertTemplateAtFocus(payload.template)
+            is PalettePayload.Parked -> onPasteTextAtFocus(payload.text)
+            null -> onPasteTextAtFocus(text)
+        }
     }
     val verticalScroll = rememberScrollState()
     val horizontalScroll = rememberScrollState()
@@ -565,6 +585,7 @@ fun BlockCanvas(
                             when (val intent = clipboardIntent(focus, ClipboardAction.Copy)) {
                                 ClipboardIntent.None -> false
                                 is ClipboardIntent.CopyBlock -> {
+                                    copyBlockToSystemClipboard(intent.block)
                                     onCopy(intent.block)
                                     true
                                 }
@@ -580,6 +601,7 @@ fun BlockCanvas(
                                 ClipboardIntent.None -> false
                                 is ClipboardIntent.CutBlock -> {
                                     if (fieldFocus != null) commit()
+                                    copyBlockToSystemClipboard(intent.block)
                                     onCut(intent.block)
                                     true
                                 }
@@ -602,11 +624,11 @@ fun BlockCanvas(
                                             onPasteAfter(after)
                                             true
                                         }
-                                        slot != null -> {
+                                        slot != null && canPasteIntoBlock(slot.first, slot.second) -> {
                                             onPasteInto(slot.first, slot.second)
                                             true
                                         }
-                                        else -> false
+                                        else -> pasteFromSystemClipboard()
                                     }
                                 }
                                 else -> false
@@ -908,7 +930,7 @@ fun BlockCanvas(
             canDelete = canDeleteBlock(menuFor),
             canCopy = true,
             canCut = canDeleteBlock(menuFor),
-            canPaste = canPasteAfterBlock(menuFor),
+            canPaste = canPasteAfterBlock(menuFor) || clipboardManager.hasText(),
             canCollapse = tree.block(menuFor)?.slots?.any { slot -> slot.children.isNotEmpty() } == true,
             canNote = canAddNoteBlock(menuFor),
             onAddNote = {
@@ -947,17 +969,23 @@ fun BlockCanvas(
             },
             onCopy = {
                 menuBlock = null
+                copyBlockToSystemClipboard(menuFor)
                 onCopy(menuFor)
             },
             onCut = {
                 menuBlock = null
                 if (fieldFocus != null) commit()
+                copyBlockToSystemClipboard(menuFor)
                 onCut(menuFor)
             },
             onPaste = {
                 menuBlock = null
                 if (fieldFocus != null) commit()
-                onPasteAfter(menuFor)
+                if (canPasteAfterBlock(menuFor)) {
+                    onPasteAfter(menuFor)
+                } else {
+                    pasteFromSystemClipboard()
+                }
             },
             onDeleteRange = {
                 menuBlock = null
@@ -1352,6 +1380,15 @@ private fun SlotInput(
             .focusRequester(requester),
     )
     LaunchedEffect(ghost) { requester.requestFocus() }
+}
+
+private fun blockText(block: BlockNode): String = buildString {
+    block.parts.forEach { part ->
+        when (part) {
+            is BlockPart.Field -> append(part.field.text)
+            is BlockPart.Slot -> part.slot.children.forEach { child -> append(blockText(child)) }
+        }
+    }
 }
 
 private fun BlockNode.containsBlock(target: BlockId): Boolean =

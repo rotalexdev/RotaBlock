@@ -647,6 +647,33 @@ class EditorStore(
         return true
     }
 
+    /**
+     * Inserts free [text] at the current focus offer as one undoable interaction.
+     *
+     * This is the system-clipboard landing: the text enters the document at the place an insert would
+     * go and is reconciled by the projection, whatever it turns out to parse as.
+     */
+    fun pasteTextAtFocus(text: String): Boolean {
+        val offer = insertOffer() ?: return false
+        commit()
+        val reference = offer.reference
+        val tree = advance(BlockEdit.ReplaceWithText(reference, text)) ?: return false
+        val created = tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
+            ?.children?.getOrNull(reference.index)
+        focusOn(created?.let(::focusInside))
+        return true
+    }
+
+    /**
+     * Inserts [template] at the current focus offer when the slot accepts it.
+     */
+    fun insertTemplateAtFocus(template: BlockTemplate): Boolean {
+        val offer = insertOffer() ?: return false
+        if (!acceptsTemplateAt(offer.reference, template)) return false
+        insertTemplate(offer, template)
+        return true
+    }
+
     private fun slotAccepts(reference: SlotRef, text: String, category: SlotCategory): Boolean {
         val slot = snapshot.tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
             ?: return false
