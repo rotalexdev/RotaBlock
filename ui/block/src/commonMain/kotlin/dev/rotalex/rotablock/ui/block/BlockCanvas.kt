@@ -181,7 +181,10 @@ fun BlockCanvas(
     val sizer = remember(measurer, textStyle) {
         TextSizer { text, _ -> measurer.measure(text, textStyle).size.width.toFloat() }
     }
-    val layout = remember(tree, sizer, metrics) { layoutBlocks(tree, sizer, metrics) }
+    var collapsedIds by remember { mutableStateOf<Set<BlockId>>(emptySet()) }
+    val layout = remember(tree, sizer, metrics, collapsedIds) {
+        layoutBlocks(tree, sizer, metrics, collapsedIds)
+    }
     val focusRequester = remember { FocusRequester() }
     val textHeight = remember(measurer, textStyle) { measurer.measure("X", textStyle).size.height }
     val fieldFocus = focus as? BlockFocus.Field
@@ -867,6 +870,20 @@ fun BlockCanvas(
             canCopy = true,
             canCut = canDeleteBlock(menuFor),
             canPaste = canPasteAfterBlock(menuFor),
+            canCollapse = tree.block(menuFor)?.slots?.any { slot -> slot.children.isNotEmpty() } == true,
+            collapsed = menuFor in collapsedIds,
+            onToggleCollapse = {
+                menuBlock = null
+                val wasCollapsed = menuFor in collapsedIds
+                collapsedIds = if (wasCollapsed) collapsedIds - menuFor else collapsedIds + menuFor
+                if (!wasCollapsed) {
+                    val current = focus
+                    val owner = tree.block(menuFor)!!
+                    if (current != null && current.id != menuFor && owner.containsBlock(current.id)) {
+                        onFocus(BlockFocus.Block(menuFor))
+                    }
+                }
+            },
             rangeWrapTemplates = if (selectionRangeOffer() != null) onWrapOffer(menuFor) else emptyList(),
             canDeleteRange = selectionRangeOffer() != null,
             onDismiss = { menuBlock = null },
@@ -931,6 +948,9 @@ private fun BlockContextMenu(
     canCopy: Boolean,
     canCut: Boolean,
     canPaste: Boolean,
+    canCollapse: Boolean,
+    collapsed: Boolean,
+    onToggleCollapse: () -> Unit,
     rangeWrapTemplates: List<BlockTemplate>,
     canDeleteRange: Boolean,
     onDismiss: () -> Unit,
@@ -966,6 +986,12 @@ private fun BlockContextMenu(
                 }
                 if (canPaste) {
                     DropdownMenuItem(text = { Text("Paste") }, onClick = onPaste)
+                }
+                if (canCollapse) {
+                    DropdownMenuItem(
+                        text = { Text(if (collapsed) "Expand" else "Collapse") },
+                        onClick = onToggleCollapse,
+                    )
                 }
                 if (canDeleteRange) {
                     DropdownMenuItem(text = { Text("Delete range") }, onClick = onDeleteRange)
@@ -1277,6 +1303,9 @@ private fun SlotInput(
     )
     LaunchedEffect(ghost) { requester.requestFocus() }
 }
+
+private fun BlockNode.containsBlock(target: BlockId): Boolean =
+    id == target || slots.any { slot -> slot.children.any { child -> child.containsBlock(target) } }
 
 private fun findPlaced(blocks: List<PlacedBlock>, id: BlockId): PlacedBlock? {
     for (block in blocks) {
