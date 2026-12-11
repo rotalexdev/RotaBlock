@@ -297,7 +297,7 @@ list view). RotaBlock now covers the canvas and palette-drag halves of that bar 
 
 | Capability | Bar set by | RotaBlock today | Direction |
 | --- | --- | --- | --- |
-| Editable text twin surface | Blocks/HTML toggle (Gutenberg), blocks/text toggle (MakeCode), the free-editing text surface of §5.1 | The text pane shows the committed document only (§9.7); typing in it is not an editing surface | `M-19` |
+| Editable text twin surface | Blocks/HTML toggle (Gutenberg), blocks/text toggle (MakeCode), the free-editing text surface of §5.1 | The text pane edits a draft and commits it whole on Apply (§9.7) | `M-19` |
 | Projects on disk | MakeCode projects, MPS modules/solutions | Session documents only: opening a file copies one file, there is no folder of documents (§9.11) | `M-20` |
 | Collapse a block subtree | Blockly collapse, Gutenberg list-view collapse | No collapsing; zoom (§9.10) is the only density control | `M-21` |
 | A note on a block | Blockly block comments, Scratch notes | Comments project as trivia blocks owned by the following sibling (§6.8) but no action creates one | `M-22` |
@@ -1248,8 +1248,10 @@ on, so one rule holds in a resized desktop window and on a phone that rotates.
 - From 840dp the outline sits beside the canvas and is 244dp wide.
 
 The blocks and the document text are the two content panes, and the switch offers both at every width. The
-text pane shows the committed document only, so a field being typed into reaches it when the field is
-committed, never while the draft is open.
+text pane shows the committed document and accepts free typing into a local draft; Apply commits the whole
+draft through the same reparse loop as a file open, Revert restores the committed text, and leaving the pane
+discards an unapplied draft. A field being typed into on the blocks pane reaches the text pane only when the
+field is committed, never while its draft is open.
 
 On a compact width the blocks pane carries an insert button over its bottom end. The button opens a sheet
 that lists the templates the current position accepts: a focused empty slot's own templates, the templates
@@ -1575,7 +1577,7 @@ text behaviour is unverified.
 | `M-16` | Block find | `Ctrl+F` searches block labels case-insensitively; matches are counted, `Enter`/`Shift+Enter` walk them wrapping around, and focusing a match scrolls it into view; an empty query matches nothing | Landed with the find bar in the host |
 | `M-17` | Canvas zoom | Pinch and `Ctrl`+`+`/`-`/`0` re-measure the layout grid within readable limits (§9.10); tap, drag, inputs and markers read the same layout | Landed: zoom re-measures the grid, pan stays on the two-axis scroll |
 | `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Java and Kotlin both landed by data only, with container slots and carve decomposition |
-| `M-19` | Editable text surface | The text pane accepts free typing and commits it through the same reparse loop as a file open (§5.1, §9.7): typing parses incrementally, malformed text projects as error blocks instead of being refused, and the blocks pane shows the result of the same document | Planned |
+| `M-19` | Editable text surface | The text pane accepts free typing and commits it through the same reparse loop as a file open (§5.1, §9.7): typing parses incrementally, malformed text projects as error blocks instead of being refused, and the blocks pane shows the result of the same document | Landed: Apply commits the draft as one undoable whole-text replacement, Revert restores it, malformed text reprojects instead of being refused |
 | `M-20` | Projects on disk | A project is a directory the host opens once: its documents are listed by the library (§9.11), opening one edits the file in place, creating one writes a new file inside the project, and removing a session document never deletes the file unless asked | Planned |
 | `M-21` | Collapse a block subtree | A block can be collapsed to its header on the canvas and in the outline, expanded back to the same subtree, and the collapsed state survives reprojection by block id (§6.4); collapsed blocks keep their fields reachable from the outline | Planned |
 | `M-22` | A note on a block | One menu action attaches a comment line to the focused block through §6.8 trivia ownership — the comment is real text before the block, moves and deletes with it by those rules, and edits as an opaque field — with no comment syntax invented for languages whose grammar has none | Planned |
