@@ -42,8 +42,13 @@ class EditorStoreBlockNoteTest {
             "class C {\n    int a;\n    int b;\n}\n",
             language = TreeSitterJava.id,
         )
-        val body = members(store.snapshot.tree).single().slots.flatMap { slot -> slot.children }
-            .single { it.kind.id.endsWith("class_body") }
+        val blocks = mutableListOf<dev.rotalex.rotablock.core.block.BlockNode>()
+        fun collect(block: dev.rotalex.rotablock.core.block.BlockNode) {
+            blocks += block
+            block.slots.forEach { slot -> slot.children.forEach(::collect) }
+        }
+        collect(store.snapshot.tree.root)
+        val body = blocks.single { it.kind.id.endsWith("class_body") }
         val block = body.slots.flatMap { slot -> slot.children }.last()
 
         store.addNote(block.id)
