@@ -1252,6 +1252,12 @@ surface pads its content by the safe drawing insets, so the top bar sits below t
 floating controls above the navigation bar; on a desktop window those insets are zero. The top bar names
 the open document and the format and block count of the projection, and carries the open and save actions.
 
+The host opens on a document library, not on the sample document: a Navigation3 back stack holds the
+library and one editor entry per open document. From the library the user creates a document (choosing
+its format), opens a file into a new session document, reopens any session document, or removes one.
+Leaving the editor commits its text back to the library entry, so reopening it in the same session
+shows the edits. The theme is Material3 Expressive over the host color scheme.
+
 ---
 
 ## 10. Testing and quality

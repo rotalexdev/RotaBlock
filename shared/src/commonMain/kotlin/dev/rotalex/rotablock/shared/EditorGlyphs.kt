@@ -104,6 +104,15 @@ internal fun OutlineGlyph(tint: Color) {
 }
 
 @Composable
+internal fun BackGlyph(tint: Color) {
+    Canvas(Modifier.size(16.dp)) {
+        val u = size.minDimension / 24f
+        drawLine(tint, Offset(14f * u, 5f * u), Offset(8f * u, 12f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+        drawLine(tint, Offset(8f * u, 12f * u), Offset(14f * u, 19f * u), strokeWidth = 1.9f * u, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
 internal fun CloseGlyph(tint: Color) {
     Canvas(Modifier.size(16.dp)) {
         val u = size.minDimension / 24f
