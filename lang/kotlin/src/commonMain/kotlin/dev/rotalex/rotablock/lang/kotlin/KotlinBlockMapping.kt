@@ -58,12 +58,13 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.CLASS_BODY, KotlinKinds.ENUM_CLASS_BODY -> {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         }
-        KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY -> bodyContainer(node, context)
+        KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY,
+        KotlinKinds.LAMBDA_LITERAL -> bodyContainer(node, context)
         KotlinKinds.IF_EXPRESSION, KotlinKinds.WHILE_STATEMENT -> conditional(node, context)
         KotlinKinds.PROPERTY_DECLARATION -> property(node, context)
         KotlinKinds.CALL_EXPRESSION, KotlinKinds.NAVIGATION_EXPRESSION -> collapsedCall(node, context)
         KotlinKinds.JUMP_EXPRESSION -> jump(node, context)
-        KotlinKinds.LAMBDA_LITERAL, KotlinKinds.STATEMENTS -> {
+        KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
         in KotlinKinds.literals -> context.block(
