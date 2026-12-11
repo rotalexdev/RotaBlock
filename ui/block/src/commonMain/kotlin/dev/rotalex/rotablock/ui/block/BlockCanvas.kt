@@ -162,6 +162,8 @@ fun BlockCanvas(
     onMove: (BlockEdit.Move) -> Unit = {},
     onClearSelection: () -> Unit = {},
     onSelectAll: () -> Unit = {},
+    onAddNote: (BlockId) -> Unit = {},
+    canAddNoteBlock: (BlockId) -> Boolean = { false },
     onPaletteDrop: (PalettePayload, SlotRef) -> Unit = { _, _ -> },
     paletteAccepts: (PalettePayload, SlotRef) -> Boolean = { _, _ -> false },
 ) {
@@ -872,6 +874,12 @@ fun BlockCanvas(
             canCut = canDeleteBlock(menuFor),
             canPaste = canPasteAfterBlock(menuFor),
             canCollapse = tree.block(menuFor)?.slots?.any { slot -> slot.children.isNotEmpty() } == true,
+            canNote = canAddNoteBlock(menuFor),
+            onAddNote = {
+                menuBlock = null
+                if (fieldFocus != null) commit()
+                onAddNote(menuFor)
+            },
             collapsed = menuFor in collapsedIds,
             onToggleCollapse = {
                 menuBlock = null
@@ -952,6 +960,8 @@ private fun BlockContextMenu(
     canCollapse: Boolean,
     collapsed: Boolean,
     onToggleCollapse: () -> Unit,
+    canNote: Boolean,
+    onAddNote: () -> Unit,
     rangeWrapTemplates: List<BlockTemplate>,
     canDeleteRange: Boolean,
     onDismiss: () -> Unit,
@@ -993,6 +1003,9 @@ private fun BlockContextMenu(
                         text = { Text(if (collapsed) "Expand" else "Collapse") },
                         onClick = onToggleCollapse,
                     )
+                }
+                if (canNote) {
+                    DropdownMenuItem(text = { Text("Add note") }, onClick = onAddNote)
                 }
                 if (canDeleteRange) {
                     DropdownMenuItem(text = { Text("Delete range") }, onClick = onDeleteRange)

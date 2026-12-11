@@ -171,6 +171,49 @@ class EditorStore(
     }
 
     /**
+     * Whether a note line can be attached before [block] as a comment in this document's syntax.
+     *
+     * A note needs two things: the language has a comment syntax, and the block starts its own line so
+     * the comment can own the line above it by the trivia rules.
+     */
+    fun canAddNote(block: BlockId): Boolean {
+        commentMarker() ?: return false
+        val target = snapshot.tree.block(block) ?: return false
+        val lineStart = lineStartOf(target.range.start)
+        return snapshot.text.substring(lineStart, target.range.start).all { character ->
+            character == ' ' || character == '\t'
+        }
+    }
+
+    /**
+     * Attaches a note line before [block] as one undoable interaction.
+     *
+     * The note is real comment text in the block's own indentation, so the trivia ownership rules move
+     * and delete it with the block. Nothing happens when [canAddNote] refuses.
+     */
+    fun addNote(block: BlockId) {
+        if (!canAddNote(block)) return
+        commit()
+        val marker = commentMarker() ?: return
+        val target = snapshot.tree.block(block) ?: return
+        val lineStart = lineStartOf(target.range.start)
+        val indent = snapshot.text.substring(lineStart, target.range.start)
+        val note = indent + marker + " Note\n"
+        replaceAllText(
+            snapshot.text.substring(0, lineStart) + note + snapshot.text.substring(lineStart),
+        )
+    }
+
+    private fun lineStartOf(offset: Int): Int =
+        if (offset == 0) 0 else snapshot.text.lastIndexOf('\n', offset - 1) + 1
+
+    private fun commentMarker(): String? = when (snapshot.tree.language) {
+        TreeSitterYaml.id -> "#"
+        TreeSitterJava.id, TreeSitterKotlin.id -> "//"
+        else -> null
+    }
+
+    /**
      * Replaces the whole committed document with [text] as one undoable interaction.
      *
      * This is the text surface's commit: whatever was typed into the text pane enters the document

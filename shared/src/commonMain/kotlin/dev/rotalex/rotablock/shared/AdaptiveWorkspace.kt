@@ -421,6 +421,8 @@ private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
         onEdit = { edit -> store.edit(edit) },
         onCommit = { store.commit() },
         onInsertAfter = { block -> store.insertAfter(block) },
+        onAddNote = { block -> store.addNote(block) },
+        canAddNoteBlock = { block -> store.canAddNote(block) },
         onPaletteDrop = { payload, reference ->
             when (payload) {
                 is PalettePayload.Template -> store.insertTemplateAt(reference, payload.template)
