@@ -53,7 +53,7 @@ class EditorStoreBlockNoteTest {
 
         store.addNote(block.id)
 
-        assertEquals("class C {\n    int a;\n    // Note\n    int b;\n}\n", store.snapshot.text)
+        assertEquals("class C {\n    int a;\n    " + "/" + "/ Note\n    int b;\n}\n", store.snapshot.text)
     }
 
     @Test
