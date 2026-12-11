@@ -63,6 +63,7 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.IF_EXPRESSION, KotlinKinds.WHILE_STATEMENT -> conditional(node, context)
         KotlinKinds.PROPERTY_DECLARATION -> property(node, context)
         KotlinKinds.CALL_EXPRESSION, KotlinKinds.NAVIGATION_EXPRESSION -> collapsedCall(node, context)
+        KotlinKinds.ANNOTATED_LAMBDA -> annotatedLambda(node, context)
         KotlinKinds.JUMP_EXPRESSION -> jump(node, context)
         KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
@@ -84,6 +85,21 @@ class KotlinBlockMapping : BlockMapping {
             context.carve(node),
             anchor = node,
             label = headerLabel(node.kind) ?: jumpLabel(node, context),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun annotatedLambda(node: DomNode, context: ProjectionContext): BlockNode {
+        val literal = node.children.singleOrNull { child -> child.kind == KotlinKinds.LAMBDA_LITERAL }
+        if (literal != null && literal.range.start == node.range.start) {
+            context.child(literal)?.let { return it }
+        }
+        return context.block(
+            node.kind,
+            node.range,
+            context.carve(node),
+            anchor = node,
+            label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
         )
     }
