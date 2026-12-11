@@ -17,9 +17,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.ui.block.PalettePayload
 import dev.rotalex.rotablock.ui.block.encodePalettePayload
@@ -57,6 +63,7 @@ internal fun InsertButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 internal fun InsertTray(
     templates: List<BlockTemplate>,
+    categories: Map<BlockTemplate, SlotCategory?>,
     onPick: (BlockTemplate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -84,7 +91,7 @@ internal fun InsertTray(
                 fontSize = 10.sp,
             )
             Spacer(Modifier.height(10.dp))
-            TemplateGrid(templates = templates, onPick = onPick)
+            TemplateGrid(templates = templates, categories = categories, onPick = onPick)
         }
     }
 }
@@ -94,6 +101,7 @@ private fun templateCount(count: Int): String = if (count == 1) "1 block" else "
 @Composable
 internal fun InsertSheet(
     templates: List<BlockTemplate>,
+    categories: Map<BlockTemplate, SlotCategory?>,
     onPick: (BlockTemplate) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -130,6 +138,7 @@ internal fun InsertSheet(
             )
             TemplateGrid(
                 templates = templates,
+                categories = categories,
                 onPick = onPick,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
             )
@@ -140,26 +149,86 @@ internal fun InsertSheet(
 @Composable
 private fun TemplateGrid(
     templates: List<BlockTemplate>,
+    categories: Map<BlockTemplate, SlotCategory?>,
     onPick: (BlockTemplate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var query by remember { mutableStateOf("") }
+    val groups = groupTemplates(templates, query, categories)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
-        for (row in templates.chunked(2)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                for (template in row) {
-                    TemplateChip(
-                        template = template,
-                        onClick = { onPick(template) },
-                        modifier = Modifier.weight(1f),
-                    )
+        OutlinedTextField(
+            value = query,
+            onValueChange = { next -> query = next },
+            label = { Text("Search templates") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (groups.isEmpty() && query.isNotBlank()) {
+            Text(
+                text = "No templates match \"$query\".",
+                color = RotaBlockColors.mutedInk,
+                fontSize = 11.sp,
+            )
+        }
+        groups.forEach { (category, grouped) ->
+            Text(
+                text = categoryLabel(category),
+                color = RotaBlockColors.mutedInk,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp,
+            )
+            for (row in grouped.chunked(2)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    for (template in row) {
+                        TemplateChip(
+                            template = template,
+                            onClick = { onPick(template) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
+}
+
+internal fun groupTemplates(
+    templates: List<BlockTemplate>,
+    query: String,
+    categories: Map<BlockTemplate, SlotCategory?>,
+): List<Pair<SlotCategory?, List<BlockTemplate>>> {
+    val needle = query.trim()
+    val filtered = if (needle.isEmpty()) {
+        templates
+    } else {
+        templates.filter { template ->
+            template.id.contains(needle, ignoreCase = true) ||
+                template.kind.id.contains(needle, ignoreCase = true) ||
+                template.insertionText.contains(needle, ignoreCase = true)
+        }
+    }
+    val grouped = filtered.groupBy { template -> categories[template] }
+    val known = grouped.entries.filter { entry -> entry.key != null }
+    val unknown = grouped[null]?.let { listOf(null to it) } ?: emptyList()
+    return known.map { entry -> entry.key to entry.value } + unknown
+}
+
+internal fun categoryLabel(category: SlotCategory?): String = when (category) {
+    SlotCategory.STATEMENT -> "Statements"
+    SlotCategory.EXPRESSION -> "Expressions"
+    SlotCategory.DECLARATION -> "Declarations"
+    SlotCategory.TYPE -> "Types"
+    SlotCategory.NAME -> "Names"
+    SlotCategory.MODIFIER -> "Modifiers"
+    SlotCategory.PARAMETER -> "Parameters"
+    SlotCategory.ARGUMENT -> "Arguments"
+    SlotCategory.OPAQUE -> "Values"
+    null -> "More"
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -198,6 +267,7 @@ private fun InsertSheetPreview() {
                 BlockTemplate("member", NodeKind("json.pair"), "\"key\": null", ""),
                 BlockTemplate("value", NodeKind("json.null"), "null", ""),
             ),
+            categories = emptyMap(),
             onPick = {},
             onDismiss = {},
         )
@@ -215,6 +285,7 @@ private fun InsertTrayPreview() {
                 BlockTemplate("array", NodeKind("json.array"), "[ ]", ""),
                 BlockTemplate("value", NodeKind("json.null"), "null", ""),
             ),
+            categories = emptyMap(),
             onPick = {},
         )
     }

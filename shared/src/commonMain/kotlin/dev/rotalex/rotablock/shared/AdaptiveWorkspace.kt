@@ -182,6 +182,7 @@ private fun SingleWorkspace(
         if (inserting && blocksShown && offer != null) {
             InsertSheet(
                 templates = offer.templates,
+                categories = offer.templates.associateWith { template -> store.templateCategory(template) },
                 onPick = { template ->
                     inserting = false
                     store.insertTemplate(offer, template)
@@ -261,6 +262,7 @@ private fun SideWorkspace(
             if (offer != null) {
                 InsertTray(
                     templates = offer.templates,
+                    categories = offer.templates.associateWith { template -> store.templateCategory(template) },
                     onPick = { template -> store.insertTemplate(offer, template) },
                 )
                 HorizontalHairline()
