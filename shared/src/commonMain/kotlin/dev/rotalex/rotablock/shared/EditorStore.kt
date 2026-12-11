@@ -667,6 +667,10 @@ class EditorStore(
         insert(reference, template)
     }
 
+    /** The category [template]'s kind satisfies in this document's language, when it declares one. */
+    internal fun templateCategory(template: BlockTemplate): SlotCategory? =
+        activeMapping().categories[template.kind]
+
     private fun activeMapping(): BlockMapping = mapping ?: when (snapshot.tree.language) {
         TreeSitterYaml.id -> JsonWorkspace.yamlMapping
         TreeSitterJava.id -> JsonWorkspace.javaMapping
