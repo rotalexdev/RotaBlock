@@ -171,6 +171,23 @@ class EditorStore(
     }
 
     /**
+     * Replaces the whole committed document with [text] as one undoable interaction.
+     *
+     * This is the text surface's commit: whatever was typed into the text pane enters the document
+     * here and is reprojected, errors included, exactly as a file opened with that content would be.
+     * Nothing happens when [text] is the committed text already.
+     */
+    fun replaceAllText(text: String) {
+        commit()
+        if (text == snapshot.text) return
+        remember(snapshot.text)
+        val version = snapshot.version + 1
+        val tree = project(text, version, snapshot.tree, language)
+        settle(Snapshot(text, version, tree))
+        focus = focus?.let { current -> reanchor(current, tree) }
+    }
+
+    /**
      * Splits the element under the focused field at [caret], which counts characters into that field.
      *
      * Called after a commit, so the tree and the focus already describe the committed text: the layout policy

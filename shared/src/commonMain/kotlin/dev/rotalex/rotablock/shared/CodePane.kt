@@ -2,23 +2,34 @@ package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -26,18 +37,41 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The document text as the parser reads it, in the reading column the prototypes define: a pinned
+ * The document text as an editing surface, in the reading column the prototypes define: a pinned
  * line-number gutter, a hairline, and a monospace body that scrolls on both axes instead of wrapping.
  *
- * @param text the committed document text.
+ * Typing edits a local draft only; nothing reaches the document until Apply commits it through
+ * [EditorStore.replaceAllText] as one undoable interaction, and Revert restores the committed text.
+ * Leaving the pane discards an unapplied draft.
+ *
+ * @param store the document store whose committed text is edited.
  * @param bottomInset extra room under the last line so a floating control never covers it.
  */
 @Composable
-internal fun CodePane(text: String, bottomInset: Dp = 0.dp, modifier: Modifier = Modifier) {
-    val lines = remember(text) { text.lines() }
+internal fun CodePane(store: EditorStore, bottomInset: Dp = 0.dp, modifier: Modifier = Modifier) {
+    var draft by remember(store) { mutableStateOf(TextFieldValue(store.snapshot.text)) }
+    val dirty = draft.text != store.snapshot.text
+    val lines = remember(draft.text) { draft.text.lines() }
     Surface(color = RotaBlockColors.codeSurface, modifier = modifier) {
-        SelectionContainer {
-            Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Button(
+                    onClick = { store.replaceAllText(draft.text) },
+                    enabled = dirty,
+                ) {
+                    Text("Apply")
+                }
+                OutlinedButton(
+                    onClick = { draft = TextFieldValue(store.snapshot.text) },
+                    enabled = dirty,
+                ) {
+                    Text("Revert")
+                }
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .padding(start = RULE_X)
@@ -60,25 +94,22 @@ internal fun CodePane(text: String, bottomInset: Dp = 0.dp, modifier: Modifier =
                                 lineHeight = 18.sp,
                                 fontFamily = FontFamily.Monospace,
                                 textAlign = TextAlign.End,
-                                modifier = Modifier.padding(vertical = 2.dp),
                             )
                         }
                     }
-                    Column(
-                        modifier = Modifier
-                            .horizontalScroll(rememberScrollState())
-                            .padding(start = 14.dp),
-                    ) {
-                        for (line in lines) {
-                            Text(
-                                text = line,
+                    Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        BasicTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            textStyle = TextStyle(
                                 fontSize = 12.sp,
                                 lineHeight = 18.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(vertical = 2.dp),
-                            )
-                        }
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp),
+                        )
                     }
                 }
             }
@@ -93,9 +124,12 @@ private val RULE_X = 51.dp
 @Composable
 private fun CodePanePreview() {
     RotaBlockTheme {
-        CodePane(
-            text = "{\n  \"path\": \"/greeting\",\n  \"cached\": true,\n  \"handler\": {\n    " +
-                "\"status\": 200,\n    \"body\": {\n      \"items\": [1, 2]\n    }\n  }\n}",
-        )
+        val store = remember {
+            EditorStore(
+                "{\n  \"path\": \"/greeting\",\n  \"cached\": true,\n  \"handler\": {\n    " +
+                    "\"status\": 200,\n    \"body\": {\n      \"items\": [1, 2]\n    }\n  }\n}",
+            )
+        }
+        CodePane(store = store)
     }
 }

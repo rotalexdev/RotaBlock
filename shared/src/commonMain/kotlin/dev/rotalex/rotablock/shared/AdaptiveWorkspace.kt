@@ -138,7 +138,7 @@ private fun SingleWorkspace(
                 modifier = Modifier.fillMaxSize(),
             )
             content == ContentPane.Code -> CodePane(
-                text = store.snapshot.text,
+                store = store,
                 bottomInset = FLOATING_CONTROLS_INSET,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -290,7 +290,7 @@ private fun SideWorkspace(
                     )
                 }
                 ContentPane.Code -> CodePane(
-                    text = store.snapshot.text,
+                    store = store,
                     bottomInset = FLOATING_CONTROLS_INSET,
                     modifier = Modifier.fillMaxSize(),
                 )
