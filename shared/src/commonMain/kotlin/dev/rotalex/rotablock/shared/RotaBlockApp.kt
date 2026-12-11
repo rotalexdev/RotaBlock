@@ -18,11 +18,20 @@ import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockFocus
+import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.extension
+import io.github.vinceglb.filekit.isRegularFile
+import io.github.vinceglb.filekit.list
 import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.path
 import io.github.vinceglb.filekit.readString
+import io.github.vinceglb.filekit.writeString
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The embeddable RotaBlock application surface: a document library in front of the block editor,
@@ -42,6 +51,8 @@ fun RotaBlockApp() {
             )
         }
         var nextId by remember { mutableStateOf(1) }
+        var projectFolder by remember { mutableStateOf<PlatformFile?>(null) }
+        var projectFiles by remember { mutableStateOf<List<PlatformFile>>(emptyList()) }
         val backStack = remember { mutableStateListOf<RotaBlockScreen>(RotaBlockScreen.Documents) }
         val scope = rememberCoroutineScope()
         val openLauncher = rememberFilePickerLauncher(
@@ -54,12 +65,71 @@ fun RotaBlockApp() {
                         name = file.name,
                         language = languageForFileName(file.name),
                         text = file.readString(),
+                        file = file,
                     )
                     documents = documents + document
                     backStack.add(RotaBlockScreen.Editor(document.id))
                 }
             }
         }
+        fun refreshProjectFiles(folder: PlatformFile) {
+            scope.launch {
+                projectFiles = withContext(Dispatchers.IO) {
+                    folder.list().filter { file ->
+                        file.isRegularFile() && file.extension.lowercase() in SUPPORTED_EXTENSIONS
+                    }.sortedBy { file -> file.name }
+                }
+            }
+        }
+        val directoryLauncher = rememberDirectoryPickerLauncher { folder ->
+            if (folder != null) {
+                projectFolder = folder
+                refreshProjectFiles(folder)
+            }
+        }
+        fun openProjectFile(file: PlatformFile) {
+            val existing = documents.firstOrNull { it.file?.path == file.path }
+            if (existing != null) {
+                backStack.add(RotaBlockScreen.Editor(existing.id))
+                return
+            }
+            scope.launch {
+                val document = SessionDocument(
+                    id = "doc-${nextId++}",
+                    name = file.name,
+                    language = languageForFileName(file.name),
+                    text = file.readString(),
+                    file = file,
+                )
+                documents = documents + document
+                backStack.add(RotaBlockScreen.Editor(document.id))
+            }
+        }
+        fun createDocument(language: LanguageId) {
+            val folder = projectFolder
+            if (folder == null) {
+                val document = newSessionDocument("doc-${nextId++}", language, documents)
+                documents = documents + document
+                backStack.add(RotaBlockScreen.Editor(document.id))
+                return
+            }
+            scope.launch {
+                val taken = documents.map { it.name }.toSet() + projectFiles.map { it.name }.toSet()
+                val file = PlatformFile(folder, uniqueDocumentName(language, taken))
+                file.writeString(starterText(language))
+                val document = SessionDocument(
+                    id = "doc-${nextId++}",
+                    name = file.name,
+                    language = language,
+                    text = starterText(language),
+                    file = file,
+                )
+                documents = documents + document
+                refreshProjectFiles(folder)
+                backStack.add(RotaBlockScreen.Editor(document.id))
+            }
+        }
+
         Surface(modifier = Modifier.fillMaxSize()) {
             NavDisplay(
                 backStack = backStack,
@@ -69,14 +139,18 @@ fun RotaBlockApp() {
                         is RotaBlockScreen.Documents -> NavEntry(key) {
                             DocumentsScreen(
                                 documents = documents,
+                                projectName = projectFolder?.name,
+                                projectFiles = projectFiles,
                                 onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
-                                onNew = { language ->
-                                    val document = newSessionDocument("doc-${nextId++}", language, documents)
-                                    documents = documents + document
-                                    backStack.add(RotaBlockScreen.Editor(document.id))
-                                },
+                                onNew = { language -> createDocument(language) },
                                 onOpenFile = { openLauncher.launch() },
                                 onRemove = { id -> documents = documents.filterNot { it.id == id } },
+                                onOpenProject = { directoryLauncher.launch() },
+                                onCloseProject = {
+                                    projectFolder = null
+                                    projectFiles = emptyList()
+                                },
+                                onOpenProjectFile = { file -> openProjectFile(file) },
                             )
                         }
                         is RotaBlockScreen.Editor -> NavEntry(key) {
@@ -84,14 +158,18 @@ fun RotaBlockApp() {
                             if (document == null) {
                                 DocumentsScreen(
                                     documents = documents,
+                                    projectName = projectFolder?.name,
+                                    projectFiles = projectFiles,
                                     onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
-                                    onNew = { language ->
-                                        val created = newSessionDocument("doc-${nextId++}", language, documents)
-                                        documents = documents + created
-                                        backStack.add(RotaBlockScreen.Editor(created.id))
-                                    },
+                                    onNew = { language -> createDocument(language) },
                                     onOpenFile = { openLauncher.launch() },
                                     onRemove = { id -> documents = documents.filterNot { it.id == id } },
+                                    onOpenProject = { directoryLauncher.launch() },
+                                    onCloseProject = {
+                                        projectFolder = null
+                                        projectFiles = emptyList()
+                                    },
+                                    onOpenProjectFile = { file -> openProjectFile(file) },
                                 )
                             } else {
                                 DocumentEditorScreen(
@@ -102,9 +180,13 @@ fun RotaBlockApp() {
                                             if (entry.id == document.id) entry.copy(text = text) else entry
                                         }
                                     },
-                                    onRename = { name ->
+                                    onSavedFile = { file ->
                                         documents = documents.map { entry ->
-                                            if (entry.id == document.id) entry.copy(name = name) else entry
+                                            if (entry.id == document.id) {
+                                                entry.copy(name = file.name, file = file)
+                                            } else {
+                                                entry
+                                            }
                                         }
                                     },
                                 )
@@ -117,18 +199,14 @@ fun RotaBlockApp() {
     }
 }
 
+private val SUPPORTED_EXTENSIONS = setOf("json", "yaml", "yml", "java", "kt", "kts")
+
 private fun newSessionDocument(
     id: String,
     language: LanguageId,
     existing: List<SessionDocument>,
 ): SessionDocument {
-    val extension = fileExtension(language)
-    var name = "Untitled.$extension"
-    var counter = 2
-    while (existing.any { it.name == name }) {
-        name = "Untitled $counter.$extension"
-        counter++
-    }
+    val name = uniqueDocumentName(language, existing.map { it.name }.toSet())
     return SessionDocument(id, name, language, starterText(language))
 }
 

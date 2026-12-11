@@ -42,6 +42,7 @@ import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import dev.rotalex.rotablock.ui.block.outlineRows
+import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.name
@@ -63,7 +64,20 @@ data class SessionDocument(
     val name: String,
     val language: LanguageId,
     val text: String,
+    val file: PlatformFile? = null,
 )
+
+/** The file name a new document in [language] gets without colliding with [taken]. */
+internal fun uniqueDocumentName(language: LanguageId, taken: Set<String>): String {
+    val extension = fileExtension(language)
+    var name = "Untitled.$extension"
+    var counter = 2
+    while (name in taken) {
+        name = "Untitled $counter.$extension"
+        counter++
+    }
+    return name
+}
 
 internal val documentFormats: List<LanguageId> = listOf(
     TreeSitterJson.id,
@@ -97,10 +111,15 @@ internal fun starterText(language: LanguageId): String = when (language) {
 @Composable
 internal fun DocumentsScreen(
     documents: List<SessionDocument>,
+    projectName: String?,
+    projectFiles: List<PlatformFile>,
     onOpen: (String) -> Unit,
     onNew: (LanguageId) -> Unit,
     onOpenFile: () -> Unit,
     onRemove: (String) -> Unit,
+    onOpenProject: () -> Unit,
+    onCloseProject: () -> Unit,
+    onOpenProjectFile: (PlatformFile) -> Unit,
 ) {
     var format by remember { mutableStateOf(TreeSitterJson.id) }
     Column(
@@ -138,6 +157,49 @@ internal fun DocumentsScreen(
             OutlinedButton(onClick = onOpenFile) { Text("Open file") }
         }
         Spacer(Modifier.height(20.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (projectName != null) "Project · $projectName" else "Project",
+                style = MaterialTheme.typography.titleMedium,
+                color = RotaBlockColors.strongInk,
+                modifier = Modifier.weight(1f),
+            )
+            if (projectName != null) {
+                TextButton(onClick = onCloseProject) { Text("Close project") }
+            } else {
+                TextButton(onClick = onOpenProject) { Text("Open project") }
+            }
+        }
+        if (projectName != null) {
+            if (projectFiles.isEmpty()) {
+                Text(
+                    text = "No supported documents in this folder yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RotaBlockColors.mutedInk,
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    projectFiles.forEach { file ->
+                        Surface(
+                            color = RotaBlockColors.outlineSurface,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenProjectFile(file) },
+                        ) {
+                            Text(
+                                text = file.name,
+                                color = RotaBlockColors.strongInk,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
         Text(
             text = "Documents",
             style = MaterialTheme.typography.titleMedium,
@@ -196,7 +258,7 @@ internal fun DocumentEditorScreen(
     document: SessionDocument,
     onBack: () -> Unit,
     onPersist: (String) -> Unit,
-    onRename: (String) -> Unit,
+    onSavedFile: (PlatformFile) -> Unit,
 ) {
     val store = remember(document.id) { EditorStore(document.text, language = document.language) }
     DisposableEffect(store) {
@@ -207,7 +269,7 @@ internal fun DocumentEditorScreen(
         if (file != null) {
             scope.launch {
                 file.writeString(store.snapshot.text)
-                onRename(file.name)
+                onSavedFile(file)
             }
         }
     }
@@ -221,10 +283,18 @@ internal fun DocumentEditorScreen(
                 detail = "${formatLabel(document.language)} · $blockCount blocks",
                 onBack = onBack,
                 onSave = {
-                    saveLauncher.launch(
-                        suggestedName = document.name.substringBeforeLast('.'),
-                        defaultExtension = fileExtension(document.language),
-                    )
+                    val backing = document.file
+                    if (backing != null) {
+                        scope.launch {
+                            backing.writeString(store.snapshot.text)
+                            onSavedFile(backing)
+                        }
+                    } else {
+                        saveLauncher.launch(
+                            suggestedName = document.name.substringBeforeLast('.'),
+                            defaultExtension = fileExtension(document.language),
+                        )
+                    }
                 },
             )
             AdaptiveWorkspace(
