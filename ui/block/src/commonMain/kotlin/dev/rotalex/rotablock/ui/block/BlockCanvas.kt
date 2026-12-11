@@ -149,6 +149,7 @@ fun BlockCanvas(
     onPasteInto: (BlockId, Int) -> Unit = { _, _ -> },
     onExtendSelection: (Boolean) -> Unit = {},
     onDeleteRange: () -> Unit = {},
+    onMoveRange: (Pair<BlockId, Int>, SlotRef) -> Unit = { _, _ -> },
     onPark: (BlockId) -> Unit = {},
     onWrapRange: (BlockTemplate) -> Unit = { _ -> },
     selectionRangeOffer: () -> Pair<BlockId, Int>? = { null },
@@ -203,6 +204,7 @@ fun BlockCanvas(
     var menuOffer by remember { mutableStateOf<List<BlockTemplate>>(emptyList()) }
     var menuAnchor by remember { mutableStateOf(Offset.Zero) }
     var dragged by remember { mutableStateOf<BlockId?>(null) }
+    var draggingRange by remember { mutableStateOf<Pair<BlockId, Int>?>(null) }
     var dragPoint by remember { mutableStateOf(Offset.Zero) }
     var dragOrigin by remember { mutableStateOf(Offset.Zero) }
     var canvasOrigin by remember { mutableStateOf(Offset.Zero) }
@@ -273,6 +275,10 @@ fun BlockCanvas(
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
     var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
+    fun draggingSkipIds(): Set<BlockId> {
+        val range = draggingRange ?: return dragged?.let { setOf(it) } ?: emptySet()
+        return placedRange(layout.blocks, range).map { placed -> placed.block.id }.toSet()
+    }
     val verticalScroll = rememberScrollState()
     val horizontalScroll = rememberScrollState()
     LaunchedEffect(layout, focus?.id) {
@@ -683,7 +689,15 @@ fun BlockCanvas(
                     .pointerInput(layout) {
                         detectDragGestures(
                             onDragStart = { point ->
-                                dragged = focusAt(layout, point)?.id
+                                val picked = focusAt(layout, point)?.id
+                                val range = selectionRangeOffer()
+                                draggingRange = range?.takeIf { candidate ->
+                                    picked != null &&
+                                        placedRange(layout.blocks, candidate).any { placed ->
+                                            placed.block.id == picked
+                                        }
+                                }
+                                dragged = draggingRange?.first ?: picked
                                 dragOrigin = point
                                 dragPoint = point
                                 isDragging = true
@@ -695,10 +709,24 @@ fun BlockCanvas(
                             },
                             onDragEnd = {
                                 val id = dragged
+                                val range = draggingRange
                                 val over = trashRect?.contains(dragPoint + canvasOrigin) == true
                                 isDragging = false
                                 dragged = null
-                                if (id != null && over) {
+                                draggingRange = null
+                                if (range != null) {
+                                    if (over) {
+                                        onDeleteRange()
+                                    } else {
+                                        val target = dropTargetAt(layout, tree, dragPoint, metrics)
+                                        if (target != null && acceptsDrop(tree, target, range.first)) {
+                                            onMoveRange(
+                                                range,
+                                                SlotRef(BlockRef(target.ownerId), target.slotIndex, target.index),
+                                            )
+                                        }
+                                    }
+                                } else if (id != null && over) {
                                     onDelete(id)
                                 } else {
                                     val target = dropTargetAt(layout, tree, dragPoint, metrics)
@@ -712,6 +740,7 @@ fun BlockCanvas(
                             onDragCancel = {
                                 isDragging = false
                                 dragged = null
+                                draggingRange = null
                             },
                         )
                     }
@@ -730,7 +759,7 @@ fun BlockCanvas(
                         measurer,
                         textStyle,
                         metrics,
-                        skipId = if (isDragging) dragged else null,
+                        skipIds = if (isDragging) draggingSkipIds() else emptySet(),
                     )
                 }
                 val keyboardTarget = liftedTarget
@@ -774,7 +803,14 @@ fun BlockCanvas(
                 }
                 if (isDragging && draggedPlaced != null) {
                     translate(left = dragOffset.x, top = dragOffset.y) {
-                        paintDragged(draggedPlaced!!, palette, measurer, textStyle, metrics)
+                        val range = draggingRange
+                        if (range != null) {
+                            placedRange(layout.blocks, range).forEach { placed ->
+                                paintDragged(placed, palette, measurer, textStyle, metrics)
+                            }
+                        } else {
+                            paintDragged(draggedPlaced!!, palette, measurer, textStyle, metrics)
+                        }
                     }
                 }
                 val selected = selection?.let { blocksInSelection(layout, it).toSet() }.orEmpty()
@@ -1060,9 +1096,9 @@ private fun DrawScope.paintBlock(
     measurer: TextMeasurer,
     textStyle: TextStyle,
     metrics: BlockMetrics,
-    skipId: BlockId? = null,
+    skipIds: Set<BlockId> = emptySet(),
 ) {
-    if (skipId != null && block.block.id == skipId) return
+    if (block.block.id in skipIds) return
     val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
     if (focus == BlockFocus.Block(block.block.id)) {
@@ -1082,7 +1118,7 @@ private fun DrawScope.paintBlock(
         paintGhost(ghost, focused, palette, measurer, textStyle, metrics)
     }
     block.children.forEach { child ->
-        paintBlock(child, focus, editing, palette, measurer, textStyle, metrics, skipId = skipId)
+        paintBlock(child, focus, editing, palette, measurer, textStyle, metrics, skipIds = skipIds)
     }
 }
 
@@ -1320,6 +1356,18 @@ private fun SlotInput(
 
 private fun BlockNode.containsBlock(target: BlockId): Boolean =
     id == target || slots.any { slot -> slot.children.any { child -> child.containsBlock(target) } }
+
+private fun placedRange(blocks: List<PlacedBlock>, range: Pair<BlockId, Int>): List<PlacedBlock> {
+    for (block in blocks) {
+        val index = block.children.indexOfFirst { child -> child.block.id == range.first }
+        if (index >= 0) {
+            return block.children.subList(index, minOf(index + range.second, block.children.size))
+        }
+        val nested = placedRange(block.children, range)
+        if (nested.isNotEmpty()) return nested
+    }
+    return emptyList()
+}
 
 private fun findPlaced(blocks: List<PlacedBlock>, id: BlockId): PlacedBlock? {
     for (block in blocks) {
