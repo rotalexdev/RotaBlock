@@ -119,12 +119,14 @@ class BlockLayout(
  * meet at a notch and never at whitespace, so a stack is one shape and not a list.
  *
  * The result is a pure function of the tree, the [sizer] and the [metrics]: the geometry is verified
- * without Compose running, and the painter draws only the shape it is given.
+ * without Compose running, and the painter draws only the shape it is given. A block whose id is in
+ * [collapsed] lays out as its opening bar only, marked with an ellipsis, with no mouth below it.
  */
 fun layoutBlocks(
     tree: BlockTree,
     sizer: TextSizer,
     metrics: BlockMetrics = BlockMetrics(),
+    collapsed: Set<BlockId> = emptySet(),
 ): BlockLayout {
     val top = tree.root.slots.flatMap { slot -> slot.children }
     if (top.isEmpty()) {
@@ -145,7 +147,7 @@ fun layoutBlocks(
         }
         return BlockLayout(emptyList(), ghost?.rect?.right ?: 0f, ghost?.rect?.bottom ?: 0f, ghost)
     }
-    val forms = top.map { block -> formOf(block, sizer, metrics) }
+    val forms = top.map { block -> formOf(block, sizer, metrics, collapsed) }
     val measured = forms.map { form -> measure(form, metrics) }
     var y = metrics.hatControl * 0.75f
     var right = 0f
@@ -225,25 +227,55 @@ private fun tokensOf(
     tokenOf(field, block.valueKind, pointed, sizer, metrics, block.id, fieldIndex)
 }
 
-private fun formOf(block: BlockNode, sizer: TextSizer, metrics: BlockMetrics): Form {
+private fun formOf(
+    block: BlockNode,
+    sizer: TextSizer,
+    metrics: BlockMetrics,
+    collapsed: Set<BlockId> = emptySet(),
+): Form {
     val open = mutableListOf<TokenSpec>()
     val closing = mutableListOf<TokenSpec>()
     val mouth = mutableListOf<Form>()
     var ghost: GhostSpec? = null
     var seenSlot = false
+    var stopped = false
+    fun collapse() {
+        open += TokenSpec(
+            text = "…",
+            style = BlockTextStyle.TOKEN,
+            chip = false,
+            valueKind = ValueKind.UNKNOWN,
+            blockId = block.id,
+            fieldIndex = -1,
+            role = "collapsed",
+            lead = 0f,
+            width = sizer.width("…", BlockTextStyle.TOKEN),
+            spacing = FieldSpacing.Normal,
+        )
+        stopped = true
+    }
     linesOf(block).forEach { line ->
+        if (stopped) return@forEach
         when (line) {
             is BlockLine.Tokens -> {
                 val specs = tokensOf(block, line.fields, sizer, metrics)
                 if (seenSlot) closing += specs else open += specs
             }
             is BlockLine.Hole -> {
+                if (block.id in collapsed) {
+                    collapse()
+                    return@forEach
+                }
                 seenSlot = true
                 val width = sizer.width(line.ghost.label, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
                     if (line.ghost.boolean) metrics.hexCut * 2 else 0f
                 ghost = GhostSpec(line.ghost.label, width, line.ghost.boolean, block.id, line.slotIndex)
             }
             is BlockLine.Children -> {
+                if (block.id in collapsed) {
+                    collapse()
+                    return@forEach
+                }
                 seenSlot = true
                 val singular = block.slots.getOrNull(line.slotIndex)?.multiple == false
                 val inline = line.blocks.singleOrNull()?.takeIf { child -> singular && child.slots.isEmpty() }
@@ -256,7 +288,7 @@ private fun formOf(block: BlockNode, sizer: TextSizer, metrics: BlockMetrics): F
                         pointed = inline.valueKind == ValueKind.BOOLEAN,
                     )
                 } else {
-                    mouth += line.blocks.map { child -> formOf(child, sizer, metrics) }
+                    mouth += line.blocks.map { child -> formOf(child, sizer, metrics, collapsed) }
                 }
             }
         }
