@@ -1,13 +1,15 @@
 package dev.rotalex.rotablock.shared
 
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun RotaBlockTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = RotaBlockColorScheme, content = content)
+    MaterialExpressiveTheme(colorScheme = RotaBlockColorScheme, content = content)
 }
 
 internal object RotaBlockColors {

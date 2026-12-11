@@ -1,146 +1,134 @@
 package dev.rotalex.rotablock.shared
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.font.FontWeight
-import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readString
-import io.github.vinceglb.filekit.writeString
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.entry
+import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.TextRange
-import dev.rotalex.rotablock.lang.java.TreeSitterJava
-import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
-import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
+import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.BlockFocus
-import dev.rotalex.rotablock.ui.block.outlineRows
-import androidx.compose.ui.tooling.preview.Preview
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readString
+import kotlinx.coroutines.launch
 
 /**
- * The embeddable RotaBlock application surface: the document's outline and the blocks it projects,
+ * The embeddable RotaBlock application surface: a document library in front of the block editor,
  * arranged for the width the host gives it.
  *
- * A host renders this composable inside its own window or activity; everything the framework needs is
- * composed behind it. It never parses source text itself. Open and save go through the platform's native
- * document dialogs, and the document shown is the one the user picked or the sample document.
+ * A host renders this composable inside its own window or activity; navigation between the library
+ * and an open document is a back stack the host back press pops. Documents live for the session:
+ * opening a file copies its text into a session document, creating one starts from a blank template
+ * in the chosen format, and leaving the editor commits its text back to the library entry.
  */
 @Composable
 fun RotaBlockApp() {
     RotaBlockTheme {
-        var document by remember { mutableStateOf(SAMPLE_DOCUMENT) }
-        var documentLanguage by remember { mutableStateOf(languageForFileName(null)) }
-        var documentName by remember { mutableStateOf(UNTITLED) }
-        val store = remember(document, documentLanguage) { EditorStore(document, language = documentLanguage) }
+        var documents by remember {
+            mutableStateOf(
+                listOf(SessionDocument("sample", "sample.json", TreeSitterJson.id, SAMPLE_DOCUMENT)),
+            )
+        }
+        var nextId by remember { mutableStateOf(1) }
+        val backStack = rememberNavBackStack(RotaBlockScreen.Documents)
         val scope = rememberCoroutineScope()
-        val openLauncher = rememberFilePickerLauncher(type = FileKitType.File("json", "yaml", "yml", "java", "kt", "kts")) { file ->
+        val openLauncher = rememberFilePickerLauncher(
+            type = FileKitType.File("json", "yaml", "yml", "java", "kt", "kts"),
+        ) { file ->
             if (file != null) {
                 scope.launch {
-                    documentLanguage = languageForFileName(file.name)
-                    documentName = file.name
-                    document = file.readString()
+                    val document = SessionDocument(
+                        id = "doc-${nextId++}",
+                        name = file.name,
+                        language = languageForFileName(file.name),
+                        text = file.readString(),
+                    )
+                    documents = documents + document
+                    backStack.add(RotaBlockScreen.Editor(document.id))
                 }
             }
         }
-        val saveLauncher = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
-            if (file != null) {
-                scope.launch {
-                    file.writeString(store.snapshot.text)
-                    documentName = file.name
-                }
-            }
-        }
-        val blockCount = remember(store.snapshot.tree) {
-            outlineRows(store.snapshot.tree.root).sumOf { row -> row.descendantCount }
-        }
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                DocumentToolbar(
-                    name = documentName,
-                    detail = "${when (documentLanguage) {
-                        TreeSitterYaml.id -> "YAML"
-                        TreeSitterJava.id -> "Java"
-                        TreeSitterKotlin.id -> "Kotlin"
-                        else -> "JSON"
-                    }} · $blockCount blocks",
-                    onOpen = { openLauncher.launch() },
-                    onSave = {
-                        saveLauncher.launch(
-                            suggestedName = "document",
-                            defaultExtension = when (documentLanguage) {
-                                TreeSitterYaml.id -> "yaml"
-                                TreeSitterJava.id -> "java"
-                                TreeSitterKotlin.id -> "kt"
-                                else -> "json"
+        Surface(modifier = Modifier.fillMaxSize()) {
+            NavDisplay(
+                backStack = backStack,
+                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                entryProvider = {
+                    entry<RotaBlockScreen.Documents> {
+                        DocumentsScreen(
+                            documents = documents,
+                            onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
+                            onNew = { language ->
+                                val document = newSessionDocument("doc-${nextId++}", language, documents)
+                                documents = documents + document
+                                backStack.add(RotaBlockScreen.Editor(document.id))
                             },
+                            onOpenFile = { openLauncher.launch() },
+                            onRemove = { id -> documents = documents.filterNot { it.id == id } },
                         )
-                    },
-                )
-                AdaptiveWorkspace(
-                    store = store,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                )
-            }
+                    }
+                    entry<RotaBlockScreen.Editor> { key ->
+                        val document = documents.firstOrNull { it.id == key.documentId }
+                        if (document == null) {
+                            DocumentsScreen(
+                                documents = documents,
+                                onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
+                                onNew = { language ->
+                                    val created = newSessionDocument("doc-${nextId++}", language, documents)
+                                    documents = documents + created
+                                    backStack.add(RotaBlockScreen.Editor(created.id))
+                                },
+                                onOpenFile = { openLauncher.launch() },
+                                onRemove = { id -> documents = documents.filterNot { it.id == id } },
+                            )
+                        } else {
+                            DocumentEditorScreen(
+                                document = document,
+                                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                                onPersist = { text ->
+                                    documents = documents.map { entry ->
+                                        if (entry.id == document.id) entry.copy(text = text) else entry
+                                    }
+                                },
+                                onRename = { name ->
+                                    documents = documents.map { entry ->
+                                        if (entry.id == document.id) entry.copy(name = name) else entry
+                                    }
+                                },
+                            )
+                        }
+                    }
+                },
+            )
         }
     }
 }
 
-@Composable
-private fun DocumentToolbar(name: String, detail: String, onOpen: () -> Unit, onSave: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(start = 18.dp, end = 10.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                color = RotaBlockColors.strongInk,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = detail,
-                color = RotaBlockColors.mutedInk,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        EditorIconAction(label = "Open", onClick = onOpen) { tint -> FolderOpenGlyph(tint) }
-        EditorIconAction(label = "Save", onClick = onSave) { tint -> SaveGlyph(tint) }
+private fun newSessionDocument(
+    id: String,
+    language: LanguageId,
+    existing: List<SessionDocument>,
+): SessionDocument {
+    val extension = fileExtension(language)
+    var name = "Untitled.$extension"
+    var counter = 2
+    while (existing.any { it.name == name }) {
+        name = "Untitled $counter.$extension"
+        counter++
     }
+    return SessionDocument(id, name, language, starterText(language))
 }
-
-private const val UNTITLED = "Untitled"
 
 private val SAMPLE_DOCUMENT = """
     {
