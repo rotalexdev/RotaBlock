@@ -105,23 +105,32 @@ fun RotaBlockApp() {
                 backStack.add(RotaBlockScreen.Editor(document.id))
             }
         }
-        fun createDocument(language: LanguageId) {
+        fun createDocument(
+            language: LanguageId,
+            baseName: String = "Untitled",
+            text: String = starterText(language),
+        ) {
             val folder = projectFolder
             if (folder == null) {
-                val document = newSessionDocument("doc-${nextId++}", language, documents)
+                val document = SessionDocument(
+                    id = "doc-${nextId++}",
+                    name = uniqueDocumentName(language, documents.map { it.name }.toSet(), baseName),
+                    language = language,
+                    text = text,
+                )
                 documents = documents + document
                 backStack.add(RotaBlockScreen.Editor(document.id))
                 return
             }
             scope.launch {
                 val taken = documents.map { it.name }.toSet() + projectFiles.map { it.name }.toSet()
-                val file = PlatformFile(folder, uniqueDocumentName(language, taken))
-                file.writeString(starterText(language))
+                val file = PlatformFile(folder, uniqueDocumentName(language, taken, baseName))
+                file.writeString(text)
                 val document = SessionDocument(
                     id = "doc-${nextId++}",
                     name = file.name,
                     language = language,
-                    text = starterText(language),
+                    text = text,
                     file = file,
                 )
                 documents = documents + document
@@ -151,6 +160,7 @@ fun RotaBlockApp() {
                                     projectFiles = emptyList()
                                 },
                                 onOpenProjectFile = { file -> openProjectFile(file) },
+                                onNewPattern = { pattern -> createDocument(pattern.language, pattern.name, pattern.text) },
                             )
                         }
                         is RotaBlockScreen.Editor -> NavEntry(key) {
@@ -170,6 +180,7 @@ fun RotaBlockApp() {
                                         projectFiles = emptyList()
                                     },
                                     onOpenProjectFile = { file -> openProjectFile(file) },
+                                    onNewPattern = { pattern -> createDocument(pattern.language, pattern.name, pattern.text) },
                                 )
                             } else {
                                 DocumentEditorScreen(
@@ -200,15 +211,6 @@ fun RotaBlockApp() {
 }
 
 private val SUPPORTED_EXTENSIONS = setOf("json", "yaml", "yml", "java", "kt", "kts")
-
-private fun newSessionDocument(
-    id: String,
-    language: LanguageId,
-    existing: List<SessionDocument>,
-): SessionDocument {
-    val name = uniqueDocumentName(language, existing.map { it.name }.toSet())
-    return SessionDocument(id, name, language, starterText(language))
-}
 
 private val SAMPLE_DOCUMENT = """
     {
