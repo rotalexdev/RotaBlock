@@ -25,4 +25,17 @@ class KotlinLambdaBodyTest {
             child.kind.id.substringAfter('.') == "statements"
         })
     }
+
+    @Test
+    fun aTrailingLambdaExposesItsStatementsDirectly() {
+        val fixture = KotlinFixture("val a = list.map { it * 2 }\n")
+        val blocks = mutableListOf<BlockNode>()
+        collect(fixture.tree.root, blocks)
+        val lambda = blocks.single { block -> block.kind.id.substringAfter('.') == "lambda_literal" }
+
+        assertTrue(blocks.none { block -> block.kind.id.substringAfter('.') == "annotated_lambda" })
+        assertTrue(lambda.slots.first().children.any { child ->
+            child.kind.id.substringAfter('.') == "multiplicative_expression"
+        })
+    }
 }
