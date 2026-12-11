@@ -262,8 +262,8 @@ palette half:
 
 | Capability | Bar set by | RotaBlock today | Direction |
 | --- | --- | --- | --- |
-| Create from palette | Drag with insertion marker (Blockly, Scratch) | Tap a template in the tray or sheet (§9.11) | `M-10` |
-| Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Block menu by long-press or `Shift+F10` (§9.4): duplicate, wrap, delete | `M-11` |
+| Create from palette | Drag with insertion marker (Blockly, Scratch) | Drag from the palette or tap in the tray or sheet (§9.8, §9.11) | `M-10` |
+| Contextual actions on a block | Duplicate, surround, collapse (Blockly menu, MPS intentions) | Block menu by long-press or `Shift+F10` (§9.4): duplicate, wrap, delete | `M-11`; collapse itself is `M-21` |
 | Clipboard for blocks | Copy, cut and paste (Blockly shortcuts and menu) | Clipboard inside the document's store (§9.4) | `M-12` |
 | Find a block | Search (Blockly, JSON/YAML block editors) | `Ctrl+F` over block labels with next/previous navigation (§9.4) | `M-16` |
 | Navigate from an outline | Node explorer, go-to-definition (MPS) | Activating a row focuses its block (§9.11) | Covered by §9.11 |
@@ -285,6 +285,27 @@ contracts, so it is used as a transfer list, never as a port. What is taken, ada
 | Re-indentation of moved statements to their new depth (`reindent`, `indentAt`, `indentUnit`) | **Rejected for the engine**: whitespace is a per-language layout policy here (§6.7, D-21). A language whose layout needs re-indentation declares it in its policy; the compiler never guesses indentation. |
 | Counter-based block ids (`b0`, `b1`, …) | **Rejected**: ids are stable parse paths here (§6.4, D-19), because a counter invalidates focus, selection and drag state on every edit that precedes a block. |
 | Scratch stacks beside the file (`.platform/blocks/`), palette seeded from real projected blocks and symbols, outline pages per function, pan/zoom canvas | **Product surface, not contracts**: recorded as directions for the host (§9.11) only where they fit a document-per-file editor; nothing here enters `:core:*`. |
+
+### 4.8 Competitor pass, 2026-12: what is still missing
+
+A second pass over the editors people already know, measured against the landed surface. Blockly and
+MakeCode set the product bar (categorized toolbox, drag creation, cross-project block copy/paste,
+custom blocks), MPS sets the professional bar (intentions, editor actions, generators, dataflow), and
+Gutenberg sets the document bar (inserter with categories and patterns, block transforms, a collapsible
+list view). RotaBlock now covers the canvas and palette-drag halves of that bar (§9.8, §9.11, `M-10` to
+`M-18`); the gaps that remain are product surface, not contracts:
+
+| Capability | Bar set by | RotaBlock today | Direction |
+| --- | --- | --- | --- |
+| Editable text twin surface | Blocks/HTML toggle (Gutenberg), blocks/text toggle (MakeCode), the free-editing text surface of §5.1 | The text pane shows the committed document only (§9.7); typing in it is not an editing surface | `M-19` |
+| Projects on disk | MakeCode projects, MPS modules/solutions | Session documents only: opening a file copies one file, there is no folder of documents (§9.11) | `M-20` |
+| Collapse a block subtree | Blockly collapse, Gutenberg list-view collapse | No collapsing; zoom (§9.10) is the only density control | `M-21` |
+| A note on a block | Blockly block comments, Scratch notes | Comments project as trivia blocks owned by the following sibling (§6.8) but no action creates one | `M-22` |
+| Drag a sibling range as a group | Multi-select drag (Blockly), list-view drag (Gutenberg) | Ranges act from the menu and keyboard (`M-14`); pointer drag moves one block | `M-23` |
+| Palette search and categories | Category toolbox (Blockly), inserter search and categories (Gutenberg) | The palette lists only the focused slot's templates, flat (§9.11) | `M-24` |
+| Copy blocks across documents | Blocks copy/paste across projects (MakeCode, 2025) | Clipboard inside one document's store (§9.4) | `M-25` |
+| Patterns and samples | Block patterns (Gutenberg), tutorials and home projects (MakeCode) | One hardcoded sample document | `M-26` |
+| Generators and simulators | Model-to-code generators (MPS), target simulator (MakeCode) | Text is the truth and edits are minimal (§5.1); there is no generated artifact to run | Rejected by design: no generator layer enters `:core:*`; a simulator is a host product, not an editor contract |
 
 ---
 
@@ -1554,6 +1575,14 @@ text behaviour is unverified.
 | `M-16` | Block find | `Ctrl+F` searches block labels case-insensitively; matches are counted, `Enter`/`Shift+Enter` walk them wrapping around, and focusing a match scrolls it into view; an empty query matches nothing | Landed with the find bar in the host |
 | `M-17` | Canvas zoom | Pinch and `Ctrl`+`+`/`-`/`0` re-measure the layout grid within readable limits (§9.10); tap, drag, inputs and markers read the same layout | Landed: zoom re-measures the grid, pan stays on the two-axis scroll |
 | `M-15` | Java, then Kotlin | `:lang:java` and `:lang:kotlin` added by data only (§8.5, §8.8): dialect reading, container slots, call collapse and argument holes per language, all three conformance suites green | Java and Kotlin both landed by data only, with container slots and carve decomposition |
+| `M-19` | Editable text surface | The text pane accepts free typing and commits it through the same reparse loop as a file open (§5.1, §9.7): typing parses incrementally, malformed text projects as error blocks instead of being refused, and the blocks pane shows the result of the same document | Planned |
+| `M-20` | Projects on disk | A project is a directory the host opens once: its documents are listed by the library (§9.11), opening one edits the file in place, creating one writes a new file inside the project, and removing a session document never deletes the file unless asked | Planned |
+| `M-21` | Collapse a block subtree | A block can be collapsed to its header on the canvas and in the outline, expanded back to the same subtree, and the collapsed state survives reprojection by block id (§6.4); collapsed blocks keep their fields reachable from the outline | Planned |
+| `M-22` | A note on a block | One menu action attaches a comment line to the focused block through §6.8 trivia ownership — the comment is real text before the block, moves and deletes with it by those rules, and edits as an opaque field — with no comment syntax invented for languages whose grammar has none | Planned |
+| `M-23` | Drag a sibling range | A selected sibling range (§9.4, `M-14`) can be dragged as one piece with the same insertion marker and acceptance rules as a single block (§9.8), emitting one `MoveRange` | Planned |
+| `M-24` | Palette search and categories | The tray and sheet group their templates by the category the slot accepts and filter by typing, without changing what the focused slot offers (§9.11): search narrows the offer, it never widens it | Planned |
+| `M-25` | Blocks across documents | Copy and cut also offer their block's text to the platform clipboard, and paste accepts a clipboard payload in the block format from another document, validated exactly like the internal clipboard paste (`M-12`) | Planned |
+| `M-26` | Patterns and samples | The library opens with starter patterns per format — small, valid, editable documents that demonstrate nesting, holes and errors — and a template can grow into a pattern: a named subtree inserted whole through the same insert path as a template | Planned |
 | `M-18` | Scratch lane | Dropping a block outside an accepted position parks its text in the store's lane (outside the snapshot, never compiled or saved); parking is one undoable interaction, and a parked block can be taken back out by hand | Lane landed; a parked block goes back in at the focus with the paste validation, is discarded by hand, or is dragged back onto the canvas through the same palette drag substrate (M-10) |
 
 ---
