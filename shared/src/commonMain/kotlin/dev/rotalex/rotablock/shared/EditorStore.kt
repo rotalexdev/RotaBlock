@@ -947,6 +947,9 @@ class EditorStore(
  */
 internal class InsertOffer(val reference: SlotRef, val templates: List<BlockTemplate>)
 
+/** Whether a slot of [category] may take an inserted symbol assignment. */
+internal fun symbolSetSlotAccepts(category: SlotCategory): Boolean = category == SlotCategory.STATEMENT
+
 /** Whether a slot of [category] may take an inserted symbol name. */
 internal fun symbolSlotAccepts(category: SlotCategory): Boolean =
     category == SlotCategory.NAME ||
