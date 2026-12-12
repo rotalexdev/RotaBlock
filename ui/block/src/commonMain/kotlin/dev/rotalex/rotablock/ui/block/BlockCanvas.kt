@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
@@ -812,12 +813,10 @@ fun BlockCanvas(
                 } else if (keyboardTarget != null) {
                     val marker = insertionRectFor(layout, tree, keyboardTarget, metrics)
                     if (marker != null) {
-                        drawRoundRect(
-                            color = palette.focusRing,
-                            topLeft = marker.topLeft,
-                            size = marker.size,
-                            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
-                        )
+                        val liftedHeight = liftedBlock?.let { id ->
+                            findPlaced(layout.blocks, id)?.rect?.height
+                        } ?: metrics.barHeight * 2
+                        drawInsertionSilhouette(marker, liftedHeight, palette, metrics)
                     }
                 } else if (paletteReference != null) {
                     val reference = paletteReference!!
@@ -828,21 +827,16 @@ fun BlockCanvas(
                         metrics,
                     )
                     if (marker != null) {
-                        drawRoundRect(
-                            color = palette.focusRing,
-                            topLeft = marker.topLeft,
-                            size = marker.size,
-                            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
-                        )
+                        drawInsertionSilhouette(marker, metrics.barHeight * 2, palette, metrics)
                     }
                 } else if (isDragging && dragged != null && dropTarget != null && dropAccepted) {
                     val marker = insertionRectFor(layout, tree, dropTarget!!, metrics)
                     if (marker != null) {
-                        drawRoundRect(
-                            color = palette.focusRing,
-                            topLeft = marker.topLeft,
-                            size = marker.size,
-                            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+                        drawInsertionSilhouette(
+                            marker,
+                            draggedPlaced?.rect?.height ?: metrics.barHeight * 2,
+                            palette,
+                            metrics,
                         )
                     }
                 }
@@ -1351,6 +1345,34 @@ private fun DrawScope.paintToken(
     )
 }
 
+internal fun silhouetteRect(line: Rect, height: Float): Rect {
+    val grown = maxOf(height, line.height)
+    val centerY = line.center.y
+    return Rect(line.left, centerY - grown / 2f, line.right, centerY + grown / 2f)
+}
+
+private fun DrawScope.drawInsertionSilhouette(rect: Rect, height: Float, palette: BlockPalette, metrics: BlockMetrics) {
+    val box = silhouetteRect(rect, height)
+    drawRoundRect(
+        color = Color.Black.copy(alpha = 0.22f),
+        topLeft = box.topLeft,
+        size = box.size,
+        cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+    )
+    drawRoundRect(
+        color = palette.focusRing,
+        topLeft = box.topLeft,
+        size = box.size,
+        cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+        style = Stroke(
+            width = metrics.grid / 2f,
+            pathEffect = PathEffect.dashPathEffect(
+                floatArrayOf(metrics.grid * 2f, metrics.grid * 1.5f),
+            ),
+        ),
+    )
+}
+
 private fun DrawScope.paintGhost(
     ghost: PlacedGhost,
     focused: Boolean,
@@ -1359,11 +1381,31 @@ private fun DrawScope.paintGhost(
     textStyle: TextStyle,
     metrics: BlockMetrics,
 ) {
-    val stroke = Stroke(width = metrics.grid / 2f)
-    if (focused) {
-        if (ghost.boolean) {
+    val stroke = Stroke(
+        width = metrics.grid / 2f,
+        pathEffect = PathEffect.dashPathEffect(
+            floatArrayOf(metrics.grid * 2f, metrics.grid * 1.5f),
+        ),
+    )
+    val shadow = Color.Black.copy(alpha = 0.18f)
+    if (ghost.boolean) {
+        drawPath(hexagonOf(ghost.rect, metrics), shadow)
+        if (focused) {
             drawPath(hexagonOf(ghost.rect, metrics), palette.focusGhost)
-        } else {
+        }
+        drawPath(
+            hexagonOf(ghost.rect, metrics),
+            if (focused) palette.focusRing else palette.ghostBorder,
+            style = stroke,
+        )
+    } else {
+        drawRoundRect(
+            color = shadow,
+            topLeft = ghost.rect.topLeft,
+            size = ghost.rect.size,
+            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+        )
+        if (focused) {
             drawRoundRect(
                 color = palette.focusGhost,
                 topLeft = ghost.rect.topLeft,
@@ -1371,12 +1413,8 @@ private fun DrawScope.paintGhost(
                 cornerRadius = CornerRadius(metrics.corner, metrics.corner),
             )
         }
-    }
-    if (ghost.boolean) {
-        drawPath(hexagonOf(ghost.rect, metrics), palette.ghostBorder, style = stroke)
-    } else {
         drawRoundRect(
-            color = palette.ghostBorder,
+            color = if (focused) palette.focusRing else palette.ghostBorder,
             topLeft = ghost.rect.topLeft,
             size = ghost.rect.size,
             cornerRadius = CornerRadius(metrics.corner, metrics.corner),
