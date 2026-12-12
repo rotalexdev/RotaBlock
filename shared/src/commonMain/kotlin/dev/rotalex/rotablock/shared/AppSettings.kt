@@ -2,6 +2,7 @@ package dev.rotalex.rotablock.shared
 
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.rotalex.rotablock.ui.block.CanvasBackground
 
 /** How the app picks its color scheme: with the device, or forced either way. */
 internal enum class ThemeMode {
@@ -29,3 +30,16 @@ internal fun decodeThemeMode(value: String?): ThemeMode =
 
 /** The theme mode these preferences hold. */
 internal fun Preferences.themeMode(): ThemeMode = decodeThemeMode(this[THEME_MODE_KEY])
+
+/** The preferences key the canvas background is stored under. */
+internal val CANVAS_BACKGROUND_KEY = stringPreferencesKey("canvas_background")
+
+/** The stored form of [background]. */
+internal fun encodeCanvasBackground(background: CanvasBackground): String = background.name
+
+/** The canvas background [value] names, or none when it names nothing. */
+internal fun decodeCanvasBackground(value: String?): CanvasBackground =
+    CanvasBackground.entries.firstOrNull { entry -> entry.name == value } ?: CanvasBackground.None
+
+/** The canvas background these preferences hold. */
+internal fun Preferences.canvasBackground(): CanvasBackground = decodeCanvasBackground(this[CANVAS_BACKGROUND_KEY])

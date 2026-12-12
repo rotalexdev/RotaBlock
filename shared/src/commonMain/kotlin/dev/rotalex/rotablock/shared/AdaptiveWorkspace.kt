@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.ui.block.BlockCanvas
+import dev.rotalex.rotablock.ui.block.CanvasBackground
 import dev.rotalex.rotablock.ui.block.PalettePayload
 import dev.rotalex.rotablock.ui.block.encodePalettePayload
 import dev.rotalex.rotablock.ui.block.templateTransferData
@@ -53,7 +54,11 @@ import dev.rotalex.rotablock.ui.block.outlineRows
 import dev.rotalex.rotablock.ui.block.searchBlocks
 
 @Composable
-internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier) {
+internal fun AdaptiveWorkspace(
+    store: EditorStore,
+    canvasBackground: CanvasBackground = CanvasBackground.None,
+    modifier: Modifier = Modifier,
+) {
     BoxWithConstraints(modifier) {
         val rows = remember(store.snapshot.tree) { outlineRows(store.snapshot.tree.root) }
         val offer = store.insertOffer()
@@ -62,6 +67,7 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
         when (val layout = workspaceLayout(maxWidth.value.toInt())) {
             WorkspaceLayout.Single -> SingleWorkspace(
                 store = store,
+                canvasBackground = canvasBackground,
                 rows = rows,
                 offer = offer,
                 content = content,
@@ -75,6 +81,7 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
             )
             is WorkspaceLayout.Side -> SideWorkspace(
                 store = store,
+                canvasBackground = canvasBackground,
                 rows = rows,
                 offer = offer,
                 outlineWidthDp = layout.outlineWidthDp,
@@ -121,6 +128,7 @@ private val CompactPane.content: ContentPane
 @Composable
 private fun SingleWorkspace(
     store: EditorStore,
+    canvasBackground: CanvasBackground,
     rows: List<OutlineRow>,
     offer: InsertOffer?,
     content: ContentPane,
@@ -168,6 +176,7 @@ private fun SingleWorkspace(
                 ScratchLane(store)
                 EditorCanvas(
                     store = store,
+                    canvasBackground = canvasBackground,
                     modifier = Modifier.fillMaxSize().padding(
                         start = COMPACT_CANVAS_ORIGIN_START,
                         top = COMPACT_CANVAS_ORIGIN_TOP,
@@ -228,6 +237,7 @@ private fun <T> PaneSegmentStrip(
 @Composable
 private fun SideWorkspace(
     store: EditorStore,
+    canvasBackground: CanvasBackground,
     rows: List<OutlineRow>,
     offer: InsertOffer?,
     outlineWidthDp: Int,
@@ -271,6 +281,7 @@ private fun SideWorkspace(
                 ) {
                     EditorCanvas(
                         store = store,
+                        canvasBackground = canvasBackground,
                         modifier = Modifier.fillMaxSize().padding(
                             start = SIDE_CANVAS_ORIGIN_START,
                             top = SIDE_CANVAS_ORIGIN_TOP,
@@ -389,9 +400,14 @@ private fun ScratchLane(store: EditorStore) {
 }
 
 @Composable
-private fun EditorCanvas(store: EditorStore, modifier: Modifier = Modifier) {
+private fun EditorCanvas(
+    store: EditorStore,
+    canvasBackground: CanvasBackground,
+    modifier: Modifier = Modifier,
+) {
     BlockCanvas(
         tree = store.snapshot.tree,
+        background = canvasBackground,
         focus = store.focus,
         selection = store.selection,
         onFocus = { next -> store.focusOn(next) },

@@ -18,6 +18,7 @@ import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.ui.block.BlockCanvas
+import dev.rotalex.rotablock.ui.block.CanvasBackground
 import androidx.datastore.preferences.core.edit
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import io.github.vinceglb.filekit.PlatformFile
@@ -47,6 +48,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun RotaBlockApp() {
     var themeMode by remember { mutableStateOf(ThemeMode.System) }
+    var canvasBackground by remember { mutableStateOf(CanvasBackground.None) }
     RotaBlockTheme(themeMode = themeMode) {
         var documents by remember {
             mutableStateOf(
@@ -60,7 +62,18 @@ fun RotaBlockApp() {
         val scope = rememberCoroutineScope()
         val settingsDataStore = rememberSettingsDataStore()
         LaunchedEffect(settingsDataStore) {
-            settingsDataStore.data.collect { preferences -> themeMode = preferences.themeMode() }
+            settingsDataStore.data.collect { preferences ->
+                themeMode = preferences.themeMode()
+                canvasBackground = preferences.canvasBackground()
+            }
+        }
+        fun updateCanvasBackground(background: CanvasBackground) {
+            canvasBackground = background
+            scope.launch {
+                settingsDataStore.edit { preferences ->
+                    preferences[CANVAS_BACKGROUND_KEY] = encodeCanvasBackground(background)
+                }
+            }
         }
         fun updateThemeMode(mode: ThemeMode) {
             themeMode = mode
@@ -192,6 +205,8 @@ fun RotaBlockApp() {
                             SettingsScreen(
                                 themeMode = themeMode,
                                 onThemeMode = { mode -> updateThemeMode(mode) },
+                                canvasBackground = canvasBackground,
+                                onCanvasBackground = { background -> updateCanvasBackground(background) },
                                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                                 onSettings = { },
                                 onAbout = { backStack.add(RotaBlockScreen.About) },
@@ -221,6 +236,7 @@ fun RotaBlockApp() {
                             } else {
                                 DocumentEditorScreen(
                                     document = document,
+                                    canvasBackground = canvasBackground,
                                     onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                                     onSettings = { backStack.add(RotaBlockScreen.Settings) },
                                     onAbout = { backStack.add(RotaBlockScreen.About) },

@@ -18,6 +18,7 @@ import dev.rotalex.rotablock.core.block.ValueKind
  * @property focusRing the ring that marks the focused block or field, which is the one hue no family uses.
  * @property focusGhost the emphasis an empty slot carries while it holds the focus.
  * @property error the fill of a block whose text the parser could not read, which no family may reuse.
+ * @property canvasGuide the colour of the dot or line guides painted behind the blocks.
  */
 class BlockPalette(
     val declaration: Color = Color(0xFFC2185B),
@@ -31,6 +32,7 @@ class BlockPalette(
     val focusRing: Color = Color(0xFF7C4DFF),
     val focusGhost: Color = Color(0x337C4DFF),
     val error: Color = Color(0xFFB3261E),
+    val canvasGuide: Color = Color(0xFF9E9E9E).copy(alpha = 0.35f),
 ) {
     /**
      * The fill of a block with [category] holding a value of [valueKind].
