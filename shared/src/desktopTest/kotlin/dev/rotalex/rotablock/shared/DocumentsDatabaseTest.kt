@@ -25,7 +25,7 @@ class DocumentsDatabaseTest {
             dao.upsert(first.copy(text = "{\"a\": 1}"))
 
             assertEquals(
-                listOf(first.copy(text = "{\"a\": 1}"), second),
+                listOf(second, first.copy(text = "{\"a\": 1}")),
                 dao.observeAll().first(),
             )
 
