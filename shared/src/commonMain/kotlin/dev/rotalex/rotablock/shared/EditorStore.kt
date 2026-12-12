@@ -68,8 +68,6 @@ data class Snapshot(
  * the previous tree where it can.
  * @property apply resolves one edit against the text and the tree it was projected from.
  */
-private val FILE_CONTAINER_KINDS = setOf("java.program", "kotlin.source_file")
-
 class EditorStore(
     text: String,
     private val mapping: BlockMapping? = null,
@@ -821,11 +819,6 @@ class EditorStore(
     }
 
     private fun deletable(block: BlockId): BlockId? {
-        val target = snapshot.tree.block(block) ?: return null
-        if (target.kind.id in FILE_CONTAINER_KINDS &&
-            positionOf(block)?.owner == snapshot.tree.root.id) {
-            return null
-        }
         var current = block
         while (true) {
             val position = positionOf(current) ?: return null

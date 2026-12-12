@@ -57,8 +57,8 @@ class JavaBlockMapping : BlockMapping {
     }
 
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
-        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
-        JavaKinds.PROGRAM -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE), label = "Java file")
+        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE), label = "Java file")
+        JavaKinds.PROGRAM -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         JavaKinds.CLASS_BODY, JavaKinds.INTERFACE_BODY, JavaKinds.ENUM_BODY -> {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         }

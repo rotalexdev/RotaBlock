@@ -25,7 +25,7 @@ class EditorStoreFileHeaderTest {
     @Test
     fun theJavaFileContainerIsTheStaticHeader() {
         val store = EditorStore("class C {\n    int x;\n}\n", language = TreeSitterJava.id)
-        val file = blocksOfKind(store.snapshot.tree, "program").single()
+        val file = store.snapshot.tree.root
 
         assertEquals("Java file", file.label)
         assertFalse(store.canDelete(file.id))
@@ -34,7 +34,7 @@ class EditorStoreFileHeaderTest {
     @Test
     fun theKotlinFileContainerIsTheStaticHeader() {
         val store = EditorStore("class C {\n    val x: Int = 1\n}\n", language = TreeSitterKotlin.id)
-        val file = blocksOfKind(store.snapshot.tree, "source_file").single()
+        val file = store.snapshot.tree.root
 
         assertEquals("Kotlin file", file.label)
         assertFalse(store.canDelete(file.id))

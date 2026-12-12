@@ -53,8 +53,8 @@ class KotlinBlockMapping : BlockMapping {
     }
 
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
-        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
-        KotlinKinds.SOURCE_FILE -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE), label = "Kotlin file")
+        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE), label = "Kotlin file")
+        KotlinKinds.SOURCE_FILE -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         KotlinKinds.CLASS_BODY, KotlinKinds.ENUM_CLASS_BODY -> {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         }

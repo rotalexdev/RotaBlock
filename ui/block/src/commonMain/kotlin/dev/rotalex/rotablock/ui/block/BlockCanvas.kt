@@ -721,12 +721,7 @@ fun BlockCanvas(
                         detectDragGestures(
                             onDragStart = { point ->
                                 val picked = focusAt(layout, point)?.id
-                                val pickedBlock = picked?.let { id -> tree.block(id) }
-                                val isFileHeader = pickedBlock != null &&
-                                    pickedBlock.kind.id in FILE_CONTAINER_KINDS &&
-                                    tree.root.slots.any { slot ->
-                                        slot.children.any { child -> child.id == picked }
-                                    }
+                                val isFileHeader = picked != null && picked == tree.root.id
                                 val range = selectionRangeOffer()
                                 draggingRange = if (isFileHeader) {
                                     null
@@ -1613,7 +1608,6 @@ class FindBarState(
 
 private val CULL_MARGIN = 256f
 
-private val FILE_CONTAINER_KINDS = setOf("java.program", "kotlin.source_file")
 
 internal fun visibleContentRect(
     scrollX: Int,
