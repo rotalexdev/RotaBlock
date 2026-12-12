@@ -1,5 +1,6 @@
 plugins {
     alias(rootLibs.plugins.convention.kotlin.multiplatform.library.compose)
+    alias(rootLibs.plugins.ksp)
 }
 
 kotlin {
@@ -21,6 +22,9 @@ kotlin {
             implementation(rootLibs.jetbrains.androidx.navigation3.ui)
             implementation(rootLibs.jetbrains.compose.material.icons.extended)
             implementation(rootLibs.androidx.datastore.preferences)
+            implementation(rootLibs.androidx.room.runtime)
+            implementation(rootLibs.androidx.room.ktx)
+            implementation(libs.androidx.sqlite.bundled)
             implementation(rootLibs.kotlinx.coroutines.core)
             implementation(rootLibs.jetbrains.compose.ui.tooling.preview)
         }
@@ -28,4 +32,9 @@ kotlin {
             implementation(kotlin("test"))
         }
     }
+}
+
+dependencies {
+    add("kspAndroid", rootLibs.androidx.room.compiler)
+    add("kspDesktop", rootLibs.androidx.room.compiler)
 }
