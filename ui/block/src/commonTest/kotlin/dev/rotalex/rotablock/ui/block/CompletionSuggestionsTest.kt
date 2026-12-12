@@ -15,7 +15,7 @@ class CompletionSuggestionsTest {
 
     @Test
     fun anExactNameIsNotSuggestedBack() {
-        assertEquals(listOf("counter"), completionSuggestions(symbols, "count"))
+        assertEquals(listOf("counter", "Count2"), completionSuggestions(symbols, "count"))
         assertTrue(completionSuggestions(symbols, "sum").isEmpty())
     }
 
