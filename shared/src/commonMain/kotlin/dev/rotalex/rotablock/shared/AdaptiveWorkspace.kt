@@ -67,6 +67,7 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
                 showOutline = showOutline,
                 selected = if (showOutline) CompactPane.Outline else content.compact,
                 onSelect = { picked ->
+                    store.commit()
                     showOutline = picked == CompactPane.Outline
                     if (picked != CompactPane.Outline) content = picked.content
                 },
@@ -77,7 +78,10 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
                 offer = offer,
                 outlineWidthDp = layout.outlineWidthDp,
                 content = content,
-                onSelect = { picked -> content = picked },
+                onSelect = { picked ->
+                    store.commit()
+                    content = picked
+                },
             )
         }
     }
@@ -361,7 +365,7 @@ private fun ScratchLane(store: EditorStore) {
     Surface(color = RotaBlockColors.outlineSurface, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
-                text = "SCRATCH · ${store.scratchBlocks.size} parked",
+                text = "SCRATCH · ${store.scratchBlocks.size} parked here — drag one back or press Add",
                 color = RotaBlockColors.mutedInk,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,

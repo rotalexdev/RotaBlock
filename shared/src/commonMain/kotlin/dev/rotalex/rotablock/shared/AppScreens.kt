@@ -352,6 +352,8 @@ internal fun DocumentEditorScreen(
                 name = document.name,
                 detail = "${formatLabel(document.language)} · $blockCount blocks",
                 onBack = onBack,
+                onUndo = { store.undo() },
+                onRedo = { store.redo() },
                 onSave = {
                     val backing = document.file
                     if (backing != null) {
@@ -381,6 +383,8 @@ private fun DocumentToolbar(
     detail: String,
     onBack: () -> Unit,
     onSave: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -404,6 +408,8 @@ private fun DocumentToolbar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        EditorIconAction(label = "Undo", onClick = onUndo) { tint -> UndoGlyph(tint) }
+        EditorIconAction(label = "Redo", onClick = onRedo) { tint -> RedoGlyph(tint) }
         EditorIconAction(label = "Save", onClick = onSave) { tint -> SaveGlyph(tint) }
     }
 }
