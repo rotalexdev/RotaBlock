@@ -40,8 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.core.block.ValueKind
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.language.NodeKind
+import dev.rotalex.rotablock.ui.block.BlockPalette
 import dev.rotalex.rotablock.ui.block.PalettePayload
 import dev.rotalex.rotablock.ui.block.encodePalettePayload
 import dev.rotalex.rotablock.ui.block.templateTransferData
@@ -258,6 +260,7 @@ private fun TemplateGrid(
                     for (template in row) {
                         TemplateChip(
                             template = template,
+                            category = category,
                             onClick = { onPick(template) },
                             modifier = Modifier.weight(1f),
                         )
@@ -305,11 +308,18 @@ internal fun categoryLabel(category: SlotCategory?): String = when (category) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TemplateChip(template: BlockTemplate, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun TemplateChip(
+    template: BlockTemplate,
+    category: SlotCategory?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = remember { BlockPalette() }
+    val fill = category?.let { candidate -> palette.fill(candidate, ValueKind.UNKNOWN) }
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        color = fill ?: MaterialTheme.colorScheme.primaryContainer,
+        contentColor = fill?.let { palette.onBlock } ?: MaterialTheme.colorScheme.onPrimaryContainer,
         shape = RoundedCornerShape(7.dp),
         modifier = modifier
             .dragAndDropSource(transferData = {

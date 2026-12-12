@@ -1268,7 +1268,9 @@ container, or, with nothing focused, the document container's own templates at i
 it at that position. A position that cannot take another child offers no button, and a document never takes
 a sibling. Above the templates, the tray and the sheet also seed the names the document itself declares and
 uses, when the slot takes a value-like insert; picking or dragging one inserts that name at the position,
-and keys of JSON and YAML documents never appear there.
+and keys of JSON and YAML documents never appear there. A template chip takes the block-family colour of
+the category it declares, like the block it creates; a chip whose category no mapping declares keeps the
+container tone.
 
 On a side width the sidebar carries the insert tray above the outline, listing the same templates the sheet
 would offer, so nothing covers the canvas to insert.
