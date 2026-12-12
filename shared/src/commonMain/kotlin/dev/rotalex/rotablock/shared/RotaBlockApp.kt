@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -17,6 +18,7 @@ import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.TextRange
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.ui.block.BlockCanvas
+import androidx.datastore.preferences.core.edit
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -56,6 +58,18 @@ fun RotaBlockApp() {
         var projectFiles by remember { mutableStateOf<List<PlatformFile>>(emptyList()) }
         val backStack = remember { mutableStateListOf<RotaBlockScreen>(RotaBlockScreen.Documents) }
         val scope = rememberCoroutineScope()
+        val settingsDataStore = rememberSettingsDataStore()
+        LaunchedEffect(settingsDataStore) {
+            settingsDataStore.data.collect { preferences -> themeMode = preferences.themeMode() }
+        }
+        fun updateThemeMode(mode: ThemeMode) {
+            themeMode = mode
+            scope.launch {
+                settingsDataStore.edit { preferences ->
+                    preferences[THEME_MODE_KEY] = encodeThemeMode(mode)
+                }
+            }
+        }
         val openLauncher = rememberFilePickerLauncher(
             type = FileKitType.File("json", "yaml", "yml", "java", "kt", "kts"),
         ) { file ->
@@ -177,7 +191,7 @@ fun RotaBlockApp() {
                         is RotaBlockScreen.Settings -> NavEntry(key) {
                             SettingsScreen(
                                 themeMode = themeMode,
-                                onThemeMode = { mode -> themeMode = mode },
+                                onThemeMode = { mode -> updateThemeMode(mode) },
                                 onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                                 onSettings = { },
                                 onAbout = { backStack.add(RotaBlockScreen.About) },
