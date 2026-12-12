@@ -23,15 +23,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -125,6 +131,7 @@ private val CompactPane.content: ContentPane
         CompactPane.Code -> ContentPane.Code
     }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SingleWorkspace(
     store: EditorStore,
@@ -138,72 +145,93 @@ private fun SingleWorkspace(
 ) {
     var inserting by remember { mutableStateOf(false) }
     val blocksShown = !showOutline && content == ContentPane.Blocks
-    Column(modifier = Modifier.fillMaxSize()) {
-    PaneSegmentStrip(
-        options = CompactPane.entries,
-        selected = selected,
-        icon = { pane ->
-            when (pane) {
-                CompactPane.Blocks -> Icons.Filled.ViewModule
-                CompactPane.Code -> Icons.Filled.Code
-                CompactPane.Outline -> Icons.Filled.List
-            }
-        },
-        label = { pane -> pane.label },
-        onSelect = { picked ->
-            inserting = false
-            onSelect(picked)
-        },
+    val sheetState = rememberBottomSheetScaffoldState(
+        bottomSheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden),
     )
-    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-        when {
-            showOutline -> OutlinePane(
-                rows = rows,
-                selected = store.focus?.id,
-                onSelect = { id ->
-                    store.focusOn(BlockFocus.Block(id))
-                    onSelect(CompactPane.Blocks)
-                },
-                bottomInset = CONTENT_BOTTOM_INSET,
-                modifier = Modifier.fillMaxSize(),
-            )
-            content == ContentPane.Code -> CodePane(
-                store = store,
-                bottomInset = CONTENT_BOTTOM_INSET,
-                modifier = Modifier.fillMaxSize(),
-            )
-            else -> Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                ScratchLane(store)
-                EditorCanvas(
-                    store = store,
-                    canvasBackground = canvasBackground,
-                    modifier = Modifier.fillMaxSize().padding(
-                        start = COMPACT_CANVAS_ORIGIN_START,
-                        top = COMPACT_CANVAS_ORIGIN_TOP,
-                        bottom = CONTENT_BOTTOM_INSET,
-                    ),
-                )
-            }
-        }
-        if (blocksShown && offer != null && !inserting) {
-            InsertButton(
-                onClick = { inserting = true },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
-            )
-        }
-        if (inserting && blocksShown && offer != null) {
-            InsertSheet(
-                templates = offer.templates,
-                categories = offer.templates.associateWith { template -> store.templateCategory(template) },
-                onPick = { template ->
-                    inserting = false
-                    store.insertTemplate(offer, template)
-                },
-                onDismiss = { inserting = false },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+    LaunchedEffect(offer) {
+        if (offer == null) inserting = false
+    }
+    LaunchedEffect(inserting, offer) {
+        if (inserting && offer != null) {
+            sheetState.bottomSheetState.expand()
+        } else {
+            sheetState.bottomSheetState.hide()
         }
     }
+    BottomSheetScaffold(
+        scaffoldState = sheetState,
+        sheetContent = {
+            if (offer != null) {
+                InsertSheet(
+                    templates = offer.templates,
+                    categories = offer.templates.associateWith { template -> store.templateCategory(template) },
+                    onPick = { template ->
+                        inserting = false
+                        store.insertTemplate(offer, template)
+                    },
+                    onDismiss = { inserting = false },
+                )
+            }
+        },
+        sheetDragHandle = { BottomSheetDefaults.DragHandle() },
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            PaneSegmentStrip(
+                options = CompactPane.entries,
+                selected = selected,
+                icon = { pane ->
+                    when (pane) {
+                        CompactPane.Blocks -> Icons.Filled.ViewModule
+                        CompactPane.Code -> Icons.Filled.Code
+                        CompactPane.Outline -> Icons.Filled.List
+                    }
+                },
+                label = { pane -> pane.label },
+                onSelect = { picked ->
+                    inserting = false
+                    onSelect(picked)
+                },
+            )
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    showOutline -> OutlinePane(
+                        rows = rows,
+                        selected = store.focus?.id,
+                        onSelect = { id ->
+                            store.focusOn(BlockFocus.Block(id))
+                            onSelect(CompactPane.Blocks)
+                        },
+                        bottomInset = CONTENT_BOTTOM_INSET,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    content == ContentPane.Code -> CodePane(
+                        store = store,
+                        bottomInset = CONTENT_BOTTOM_INSET,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    else -> Column(
+                        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+                    ) {
+                        ScratchLane(store)
+                        EditorCanvas(
+                            store = store,
+                            canvasBackground = canvasBackground,
+                            modifier = Modifier.fillMaxSize().padding(
+                                start = COMPACT_CANVAS_ORIGIN_START,
+                                top = COMPACT_CANVAS_ORIGIN_TOP,
+                                bottom = CONTENT_BOTTOM_INSET,
+                            ),
+                        )
+                    }
+                }
+                if (blocksShown && offer != null && !inserting) {
+                    InsertButton(
+                        onClick = { inserting = true },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
