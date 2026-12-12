@@ -721,14 +721,19 @@ fun BlockCanvas(
                         detectDragGestures(
                             onDragStart = { point ->
                                 val picked = focusAt(layout, point)?.id
+                                val isFileHeader = picked != null && picked == tree.root.id
                                 val range = selectionRangeOffer()
-                                draggingRange = range?.takeIf { candidate ->
-                                    picked != null &&
-                                        placedRange(layout.blocks, candidate).any { placed ->
-                                            placed.block.id == picked
-                                        }
+                                draggingRange = if (isFileHeader) {
+                                    null
+                                } else {
+                                    range?.takeIf { candidate ->
+                                        picked != null &&
+                                            placedRange(layout.blocks, candidate).any { placed ->
+                                                placed.block.id == picked
+                                            }
+                                    }
                                 }
-                                dragged = draggingRange?.first ?: picked
+                                dragged = if (isFileHeader) null else draggingRange?.first ?: picked
                                 dragOrigin = point
                                 dragPoint = point
                                 isDragging = true
@@ -1602,6 +1607,7 @@ class FindBarState(
 )
 
 private val CULL_MARGIN = 256f
+
 
 internal fun visibleContentRect(
     scrollX: Int,

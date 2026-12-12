@@ -7,6 +7,7 @@ import dev.rotalex.rotablock.core.block.BlockField
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.block.FieldSpacing
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
@@ -147,7 +148,11 @@ fun layoutBlocks(
         }
         return BlockLayout(emptyList(), ghost?.rect?.right ?: 0f, ghost?.rect?.bottom ?: 0f, ghost)
     }
-    val forms = top.map { block -> formOf(block, sizer, metrics, collapsed) }
+    val forms = if (tree.root.label != null) {
+        listOf(formOf(tree.root, sizer, metrics, collapsed))
+    } else {
+        top.map { block -> formOf(block, sizer, metrics, collapsed) }
+    }
     val measured = forms.map { form -> measure(form, metrics) }
     var y = metrics.hatControl * 0.75f
     var right = 0f
@@ -292,6 +297,23 @@ private fun formOf(
                 }
             }
         }
+    }
+    if (block.kind == NodeKind.ROOT && block.label != null) {
+        open.add(
+            0,
+            TokenSpec(
+                text = block.label!!,
+                style = BlockTextStyle.TOKEN,
+                chip = false,
+                valueKind = ValueKind.UNKNOWN,
+                blockId = block.id,
+                fieldIndex = -1,
+                role = "file",
+                lead = 0f,
+                width = sizer.width(block.label!!, BlockTextStyle.TOKEN),
+                spacing = FieldSpacing.Normal,
+            ),
+        )
     }
     return reduce(Form(block, open, closing, mouth, ghost))
 }

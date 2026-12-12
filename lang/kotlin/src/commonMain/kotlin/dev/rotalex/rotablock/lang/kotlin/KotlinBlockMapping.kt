@@ -53,7 +53,7 @@ class KotlinBlockMapping : BlockMapping {
     }
 
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
-        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
+        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE), label = "Kotlin file")
         KotlinKinds.SOURCE_FILE -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         KotlinKinds.CLASS_BODY, KotlinKinds.ENUM_CLASS_BODY -> {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
@@ -65,6 +65,7 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.CALL_EXPRESSION, KotlinKinds.NAVIGATION_EXPRESSION -> collapsedCall(node, context)
         KotlinKinds.ANNOTATED_LAMBDA -> annotatedLambda(node, context)
         KotlinKinds.JUMP_EXPRESSION -> jump(node, context)
+        KotlinKinds.IMPORT_LIST -> container(node, context, SlotCategory.DECLARATION, emptyList())
         KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
@@ -610,6 +611,7 @@ class KotlinBlockMapping : BlockMapping {
         category: SlotCategory,
         templates: List<BlockTemplate>,
         members: List<DomNode> = node.children,
+        label: String? = null,
     ): BlockNode {
         val children = members
         val start = node.range.start
@@ -627,7 +629,7 @@ class KotlinBlockMapping : BlockMapping {
                     ),
                 ),
             )
-            return context.block(node.kind, node.range, parts, anchor = node)
+            return context.block(node.kind, node.range, parts, anchor = node, label = label)
         }
         val first = children.first()
         val last = children.last()
@@ -644,7 +646,7 @@ class KotlinBlockMapping : BlockMapping {
             ),
             BlockPart.Field(context.field("close", slice(context, last.range.end, end), editable = false)),
         )
-        return context.block(node.kind, node.range, parts, anchor = node)
+        return context.block(node.kind, node.range, parts, anchor = node, label = label)
     }
 
     private fun slice(context: ProjectionContext, start: Int, end: Int): String =

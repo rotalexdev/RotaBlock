@@ -12,6 +12,8 @@ internal object KotlinKinds {
     val PROPERTY_DECLARATION: NodeKind = NodeKind("kotlin.property_declaration")
     val SECONDARY_CONSTRUCTOR: NodeKind = NodeKind("kotlin.secondary_constructor")
     val VARIABLE_DECLARATION: NodeKind = NodeKind("kotlin.variable_declaration")
+    val IMPORT_HEADER: NodeKind = NodeKind("kotlin.import_header")
+    val IMPORT_LIST: NodeKind = NodeKind("kotlin.import_list")
     val TYPE_ALIAS: NodeKind = NodeKind("kotlin.type_alias")
     val CLASS_BODY: NodeKind = NodeKind("kotlin.class_body")
     val ENUM_CLASS_BODY: NodeKind = NodeKind("kotlin.enum_class_body")
@@ -79,6 +81,7 @@ internal object KotlinKinds {
     )
 
     val declarations: Set<NodeKind> = setOf(
+        IMPORT_HEADER, IMPORT_LIST,
         CLASS_DECLARATION, OBJECT_DECLARATION, COMPANION_OBJECT, FUNCTION_DECLARATION,
         PROPERTY_DECLARATION, SECONDARY_CONSTRUCTOR, TYPE_ALIAS,
     )
