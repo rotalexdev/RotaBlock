@@ -1290,8 +1290,9 @@ stack holds one of those destinations as its root and pushes the editor, Setting
 it; opening the editor leaves the navigation bar behind entirely. From the library the user creates
 a document (choosing its format), opens a file into a new session document, reopens any session
 document, or removes one; from Projects the user opens a folder once, lists its supported files and
-creates inside it. Leaving the editor commits its text back to the library entry, so reopening it in
-the same session shows the edits. The theme is Material3 Expressive over the host color scheme, and
+creates inside it. Leaving the editor commits its text back to the library entry, and session documents
+are stored in a Room database, so they survive relaunches; a document backed by a file keeps
+saving in place. The theme is Material3 Expressive over the host color scheme, and
 Settings can force it light or dark instead of following the device.
 
 ---

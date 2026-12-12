@@ -83,6 +83,32 @@ fun RotaBlockApp() {
                 }
             }
         }
+        val database = rememberDocumentsDatabase()
+        val documentDao = database.documentDao()
+        var documentsLoaded by remember { mutableStateOf(false) }
+        LaunchedEffect(documentDao) {
+            documentDao.observeAll().collect { stored ->
+                if (!documentsLoaded) {
+                    documentsLoaded = true
+                    nextId = stored.fold(nextId) { current, storedDocument ->
+                        val number = storedDocument.id.removePrefix("doc-").toIntOrNull()
+                        if (number == null) current else maxOf(current, number + 1)
+                    }
+                    if (stored.isEmpty()) {
+                        documentDao.upsert(
+                            SessionDocument("sample", "sample.json", TreeSitterJson.id, SAMPLE_DOCUMENT).toStored(),
+                        )
+                    } else {
+                        documents = stored.map { storedDocument -> storedDocument.toSession() }
+                    }
+                } else {
+                    documents = stored.map { storedDocument -> storedDocument.toSession() }
+                }
+            }
+        }
+        fun persist(document: SessionDocument) {
+            scope.launch { documentDao.upsert(document.toStored()) }
+        }
         val openLauncher = rememberFilePickerLauncher(
             type = FileKitType.File("json", "yaml", "yml", "java", "kt", "kts"),
         ) { file ->
@@ -96,6 +122,7 @@ fun RotaBlockApp() {
                         file = file,
                     )
                     documents = documents + document
+                    persist(document)
                     backStack.add(RotaBlockScreen.Editor(document.id))
                 }
             }
@@ -130,6 +157,7 @@ fun RotaBlockApp() {
                     file = file,
                 )
                 documents = documents + document
+                persist(document)
                 backStack.add(RotaBlockScreen.Editor(document.id))
             }
         }
@@ -147,6 +175,7 @@ fun RotaBlockApp() {
                     text = text,
                 )
                 documents = documents + document
+                persist(document)
                 backStack.add(RotaBlockScreen.Editor(document.id))
                 return
             }
@@ -162,6 +191,7 @@ fun RotaBlockApp() {
                     file = file,
                 )
                 documents = documents + document
+                persist(document)
                 refreshProjectFiles(folder)
                 backStack.add(RotaBlockScreen.Editor(document.id))
             }
@@ -179,7 +209,10 @@ fun RotaBlockApp() {
                                 onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
                                 onNew = { language -> createDocument(language) },
                                 onOpenFile = { openLauncher.launch() },
-                                onRemove = { id -> documents = documents.filterNot { it.id == id } },
+                                onRemove = { id ->
+                                    documents = documents.filterNot { it.id == id }
+                                    scope.launch { documentDao.deleteById(id) }
+                                },
                                 onNewPattern = { pattern -> createDocument(pattern.language, pattern.name, pattern.text) },
                                 onSelectTab = { tab -> selectTab(backStack, tab) },
                                 onSettings = { backStack.add(RotaBlockScreen.Settings) },
@@ -227,7 +260,10 @@ fun RotaBlockApp() {
                                     onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
                                     onNew = { language -> createDocument(language) },
                                     onOpenFile = { openLauncher.launch() },
-                                    onRemove = { id -> documents = documents.filterNot { it.id == id } },
+                                    onRemove = { id ->
+                                    documents = documents.filterNot { it.id == id }
+                                    scope.launch { documentDao.deleteById(id) }
+                                },
                                     onNewPattern = { pattern -> createDocument(pattern.language, pattern.name, pattern.text) },
                                     onSelectTab = { tab -> selectTab(backStack, tab) },
                                     onSettings = { backStack.add(RotaBlockScreen.Settings) },
@@ -244,6 +280,8 @@ fun RotaBlockApp() {
                                         documents = documents.map { entry ->
                                             if (entry.id == document.id) entry.copy(text = text) else entry
                                         }
+                                        documents.firstOrNull { entry -> entry.id == document.id }
+                                            ?.let { persist(it) }
                                     },
                                     onSavedFile = { file ->
                                         documents = documents.map { entry ->
@@ -253,6 +291,8 @@ fun RotaBlockApp() {
                                                 entry
                                             }
                                         }
+                                        documents.firstOrNull { entry -> entry.id == document.id }
+                                            ?.let { persist(it) }
                                     },
                                 )
                             }
