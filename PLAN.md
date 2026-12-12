@@ -1246,8 +1246,8 @@ The workspace decides its pane arrangement from the width it is given, never fro
 on, so one rule holds in a resized desktop window and on a phone that rotates.
 
 - Below 600dp the workspace shows one pane at a time, the blocks, the document text or the outline, and
-  an integrated navigation bar at the bottom of the workspace selects which. The blocks are the pane a
-  compact width shows first.
+  a segmented control under the editor top bar selects which, in the layout so it never covers the
+  canvas. The blocks are the pane a compact width shows first.
 - From 600dp to 839dp the outline sits beside the canvas and is 200dp wide.
 - From 840dp the outline sits beside the canvas and is 244dp wide.
 
@@ -1276,7 +1276,7 @@ the accessibility tree (§9.9), so the same navigation works without a pointer.
 
 The surface draws edge to edge on every platform. The host enables edge-to-edge on Android and the
 surface pads its content by the safe drawing insets, so the top bar sits below the status bar and the
-navigation bars consume the bottom inset; on a desktop window those insets are zero. The editor top bar
+library navigation bar consumes the bottom inset; on a desktop window those insets are zero. The editor top bar
 names the open document and the format and block count of the projection, and carries the undo, redo
 and save actions beside a menu of its own.
 

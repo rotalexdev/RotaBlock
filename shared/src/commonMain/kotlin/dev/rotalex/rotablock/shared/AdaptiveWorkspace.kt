@@ -23,10 +23,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,7 +88,7 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
     }
 }
 
-private val CONTENT_BOTTOM_INSET = 0.dp
+private val CONTENT_BOTTOM_INSET = 64.dp
 
 private val COMPACT_CANVAS_ORIGIN_START = 8.dp
 private val COMPACT_CANVAS_ORIGIN_TOP = 8.dp
@@ -129,6 +131,22 @@ private fun SingleWorkspace(
     var inserting by remember { mutableStateOf(false) }
     val blocksShown = !showOutline && content == ContentPane.Blocks
     Column(modifier = Modifier.fillMaxSize()) {
+    PaneSegmentStrip(
+        options = CompactPane.entries,
+        selected = selected,
+        icon = { pane ->
+            when (pane) {
+                CompactPane.Blocks -> Icons.Filled.ViewModule
+                CompactPane.Code -> Icons.Filled.Code
+                CompactPane.Outline -> Icons.Filled.List
+            }
+        },
+        label = { pane -> pane.label },
+        onSelect = { picked ->
+            inserting = false
+            onSelect(picked)
+        },
+    )
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         when {
             showOutline -> OutlinePane(
@@ -177,41 +195,33 @@ private fun SingleWorkspace(
             )
         }
     }
-    PaneNavigationBar(
-        options = CompactPane.entries,
-        selected = selected,
-        icon = { pane ->
-            when (pane) {
-                CompactPane.Blocks -> Icons.Filled.ViewModule
-                CompactPane.Code -> Icons.Filled.Code
-                CompactPane.Outline -> Icons.Filled.List
-            }
-        },
-        label = { pane -> pane.label },
-        onSelect = { picked ->
-            inserting = false
-            onSelect(picked)
-        },
-    )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> PaneNavigationBar(
+private fun <T> PaneSegmentStrip(
     options: List<T>,
     selected: T,
     icon: (T) -> ImageVector,
     label: (T) -> String,
     onSelect: (T) -> Unit,
 ) {
-    NavigationBar {
-        options.forEach { option ->
-            NavigationBarItem(
-                selected = selected == option,
-                onClick = { onSelect(option) },
-                icon = { Icon(icon(option), contentDescription = label(option)) },
-                label = { Text(label(option)) },
-            )
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        SingleSegmentedButtonRow(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            options.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = selected == option,
+                    onClick = { onSelect(option) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    icon = { Icon(icon(option), contentDescription = label(option)) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(label(option))
+                }
+            }
         }
     }
 }
@@ -225,7 +235,17 @@ private fun SideWorkspace(
     content: ContentPane,
     onSelect: (ContentPane) -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        PaneSegmentStrip(
+            options = ContentPane.entries,
+            selected = content,
+            icon = { pane ->
+                if (pane == ContentPane.Blocks) Icons.Filled.ViewModule else Icons.Filled.Code
+            },
+            label = { pane -> pane.label },
+            onSelect = onSelect,
+        )
+    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
         Column(modifier = Modifier.width(outlineWidthDp.dp).fillMaxHeight()) {
             if (offer != null) {
                 InsertTray(
@@ -266,15 +286,7 @@ private fun SideWorkspace(
                 )
             }
             }
-            PaneNavigationBar(
-                options = ContentPane.entries,
-                selected = content,
-                icon = { pane ->
-                    if (pane == ContentPane.Blocks) Icons.Filled.ViewModule else Icons.Filled.Code
-                },
-                label = { pane -> pane.label },
-                onSelect = onSelect,
-            )
+        }
         }
     }
 }
