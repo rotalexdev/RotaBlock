@@ -6,6 +6,8 @@ import androidx.compose.ui.geometry.Size
 import dev.rotalex.rotablock.core.block.BlockField
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockPart
+import dev.rotalex.rotablock.core.block.BlockSlot
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.block.FieldSpacing
@@ -188,6 +190,35 @@ fun layoutBlocks(
     }
     val height = placed.last().rect.bottom + endGap
     return BlockLayout(placed, right, height, null)
+}
+
+/**
+ * The page tree for [blockId] inside [tree]: a synthetic root holding that one block, so the block
+ * paints as the single top block under its own hat while every edit still addresses the document tree.
+ *
+ * Returns `null` when [tree] holds no block with that id.
+ */
+fun subtreeTree(tree: BlockTree, blockId: BlockId): BlockTree? {
+    val block = tree.block(blockId) ?: return null
+    val root = BlockNode(
+        id = BlockId("page"),
+        kind = NodeKind.ROOT,
+        category = SlotCategory.OPAQUE,
+        anchor = null,
+        range = block.range,
+        parts = listOf(
+            BlockPart.Slot(
+                BlockSlot(
+                    category = SlotCategory.OPAQUE,
+                    children = listOf(block),
+                    multiple = true,
+                    range = null,
+                    valueKind = ValueKind.UNKNOWN,
+                ),
+            ),
+        ),
+    )
+    return BlockTree(root, tree.version, tree.language)
 }
 
 private class TokenSpec(

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.ViewModule
@@ -27,6 +28,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -49,6 +51,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.SlotCategory
+import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.CanvasBackground
 import dev.rotalex.rotablock.ui.block.PalettePayload
@@ -58,7 +62,9 @@ import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.BlockOutline
 import dev.rotalex.rotablock.ui.block.OutlineRow
 import dev.rotalex.rotablock.ui.block.outlineRows
+import dev.rotalex.rotablock.ui.block.displayLabel
 import dev.rotalex.rotablock.ui.block.searchBlocks
+import dev.rotalex.rotablock.ui.block.subtreeTree
 
 @Composable
 internal fun AdaptiveWorkspace(
@@ -94,6 +100,14 @@ internal fun AdaptiveWorkspace(
         }
         var content by remember { mutableStateOf(ContentPane.Blocks) }
         var showOutline by remember { mutableStateOf(false) }
+        var pageId by remember(store) { mutableStateOf<BlockId?>(null) }
+        val pageBlock = pageId?.let { id -> store.snapshot.tree.block(id) }
+        val pageTree = pageId?.let { id -> subtreeTree(store.snapshot.tree, id) }
+        fun activateRow(id: BlockId) {
+            val block = store.snapshot.tree.block(id)
+            store.focusOn(BlockFocus.Block(id))
+            pageId = if (block != null && isPageBlock(block)) id else null
+        }
         when (val layout = workspaceLayout(maxWidth.value.toInt())) {
             WorkspaceLayout.Single -> SingleWorkspace(
                 store = store,
@@ -101,6 +115,10 @@ internal fun AdaptiveWorkspace(
                 symbols = symbols,
                 symbolCategory = symbolCategory,
                 setSymbols = setSymbols,
+                pageTree = pageTree,
+                pageLabel = pageBlock?.let { block -> displayLabel(block) },
+                onActivateRow = { id -> activateRow(id) },
+                onClosePage = { pageId = null },
                 rows = rows,
                 offer = offer,
                 content = content,
@@ -118,6 +136,10 @@ internal fun AdaptiveWorkspace(
                 symbols = symbols,
                 symbolCategory = symbolCategory,
                 setSymbols = setSymbols,
+                pageTree = pageTree,
+                pageLabel = pageBlock?.let { block -> displayLabel(block) },
+                onActivateRow = { id -> activateRow(id) },
+                onClosePage = { pageId = null },
                 rows = rows,
                 offer = offer,
                 outlineWidthDp = layout.outlineWidthDp,
@@ -161,6 +183,43 @@ private val CompactPane.content: ContentPane
         CompactPane.Code -> ContentPane.Code
     }
 
+/** Whether [block] opens as its own page from the outline: a function or constructor declaration. */
+internal fun isPageBlock(block: BlockNode): Boolean {
+    val kind = block.kind.id
+    return kind.endsWith("method_declaration") ||
+        kind.endsWith("constructor_declaration") ||
+        kind.endsWith("function_declaration") ||
+        kind.endsWith("secondary_constructor")
+}
+
+@Composable
+private fun PageHeader(label: String, onClose: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(end = 8.dp),
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(Icons.Filled.ArrowBack, contentDescription = "Back to outline")
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "Page",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SingleWorkspace(
@@ -169,6 +228,10 @@ private fun SingleWorkspace(
     symbols: List<String>,
     symbolCategory: SlotCategory,
     setSymbols: List<String>,
+    pageTree: BlockTree?,
+    pageLabel: String?,
+    onActivateRow: (BlockId) -> Unit,
+    onClosePage: () -> Unit,
     rows: List<OutlineRow>,
     offer: InsertOffer?,
     content: ContentPane,
@@ -242,7 +305,7 @@ private fun SingleWorkspace(
                         rows = rows,
                         selected = store.focus?.id,
                         onSelect = { id ->
-                            store.focusOn(BlockFocus.Block(id))
+                            onActivateRow(id)
                             onSelect(CompactPane.Blocks)
                         },
                         bottomInset = CONTENT_BOTTOM_INSET,
@@ -256,10 +319,14 @@ private fun SingleWorkspace(
                     else -> Column(
                         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
                     ) {
+                        if (pageTree != null) {
+                            PageHeader(label = pageLabel.orEmpty(), onClose = onClosePage)
+                        }
                         ScratchLane(store)
                         EditorCanvas(
                             store = store,
                             canvasBackground = canvasBackground,
+                            pageTree = pageTree,
                             modifier = Modifier.fillMaxSize().padding(
                                 start = COMPACT_CANVAS_ORIGIN_START,
                                 top = COMPACT_CANVAS_ORIGIN_TOP,
@@ -313,6 +380,10 @@ private fun SideWorkspace(
     symbols: List<String>,
     symbolCategory: SlotCategory,
     setSymbols: List<String>,
+    pageTree: BlockTree?,
+    pageLabel: String?,
+    onActivateRow: (BlockId) -> Unit,
+    onClosePage: () -> Unit,
     rows: List<OutlineRow>,
     offer: InsertOffer?,
     outlineWidthDp: Int,
@@ -347,12 +418,15 @@ private fun SideWorkspace(
             OutlinePane(
                 rows = rows,
                 selected = store.focus?.id,
-                onSelect = { id -> store.focusOn(BlockFocus.Block(id)) },
+                onSelect = onActivateRow,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
         Hairline()
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            if (pageTree != null) {
+                PageHeader(label = pageLabel.orEmpty(), onClose = onClosePage)
+            }
             ScratchLane(store)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (content) {
@@ -362,6 +436,7 @@ private fun SideWorkspace(
                     EditorCanvas(
                         store = store,
                         canvasBackground = canvasBackground,
+                        pageTree = pageTree,
                         modifier = Modifier.fillMaxSize().padding(
                             start = SIDE_CANVAS_ORIGIN_START,
                             top = SIDE_CANVAS_ORIGIN_TOP,
@@ -483,10 +558,11 @@ private fun ScratchLane(store: EditorStore) {
 private fun EditorCanvas(
     store: EditorStore,
     canvasBackground: CanvasBackground,
+    pageTree: BlockTree? = null,
     modifier: Modifier = Modifier,
 ) {
     BlockCanvas(
-        tree = store.snapshot.tree,
+        tree = pageTree ?: store.snapshot.tree,
         background = canvasBackground,
         completionSymbols = store.symbols(),
         focus = store.focus,

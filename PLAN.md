@@ -1284,9 +1284,12 @@ would offer, so nothing covers the canvas to insert.
 
 The outline is never hidden on a width that can show it beside the canvas.
 
-Activating an outline row focuses that row's block on the canvas. On a compact width activation also
-shows the blocks pane, because the outline and the canvas are never on screen together there: the
-outline is a way to get to a block, not a second place to read one. The row activation is a button in
+Activating an outline row focuses that row's block on the canvas. Activating a function or
+constructor row instead opens that declaration as its own page: the canvas shows its stack under its
+hat, keeping every edit on the document ids, until the page header's back action returns to the whole
+document; activating any other row leaves the page, and documents without functions have no pages. On a
+compact width activation also shows the blocks pane, because the outline and the canvas are never on
+screen together there: the outline is a way to get to a block, not a second place to read one. The row activation is a button in
 the accessibility tree (§9.9), so the same navigation works without a pointer.
 
 The surface draws edge to edge on every platform. The host enables edge-to-edge on Android and the
