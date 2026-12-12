@@ -232,6 +232,29 @@ fun acceptsDrop(tree: BlockTree, target: DropTarget, dragged: BlockId): Boolean 
     return !contains(block, target.ownerId)
 }
 
+/** Whether the empty slot [ghost] stands for may take [dragged] while dragging. */
+internal fun ghostAccepts(tree: BlockTree, ghost: PlacedGhost, dragged: BlockId): Boolean {
+    val owner = tree.block(ghost.blockId) ?: return false
+    val slot = owner.slots.getOrNull(ghost.slotIndex) ?: return false
+    if (!slot.multiple && slot.children.isNotEmpty()) return false
+    val block = tree.block(dragged) ?: return false
+    if (!slot.category.accepts(block.category)) return false
+    if (targetFor(tree, dragged) == DropTarget(ghost.blockId, ghost.slotIndex, 0)) return false
+    return !contains(block, ghost.blockId)
+}
+
+/** Every empty slot of [layout] that [accepts] names, in document order. */
+internal fun compatibleGhosts(layout: BlockLayout, accepts: (PlacedGhost) -> Boolean): List<PlacedGhost> {
+    val found = mutableListOf<PlacedGhost>()
+    fun visit(block: PlacedBlock) {
+        block.ghost?.takeIf(accepts)?.let { ghost -> found.add(ghost) }
+        block.children.forEach(::visit)
+    }
+    layout.blocks.forEach(::visit)
+    layout.ghost?.takeIf(accepts)?.let { ghost -> found.add(ghost) }
+    return found
+}
+
 /** The single edit a drop emits. */
 fun moveFor(target: DropTarget, dragged: BlockId): BlockEdit.Move =
     BlockEdit.Move(BlockRef(dragged), SlotRef(BlockRef(target.ownerId), target.slotIndex, target.index))

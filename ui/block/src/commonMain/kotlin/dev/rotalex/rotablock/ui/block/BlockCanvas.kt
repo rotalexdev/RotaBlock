@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
@@ -294,6 +295,32 @@ fun BlockCanvas(
             origin.x + trashSize.width + pad,
             origin.y + trashSize.height + pad,
         )
+    }
+    val gapTarget: DropTarget? = when {
+        isDragging && dragged != null && dropAccepted -> dropTarget
+        paletteReference != null -> DropTarget(
+            paletteReference!!.owner.id,
+            paletteReference!!.slotIndex,
+            paletteReference!!.index,
+        )
+        liftedBlock != null -> liftedTarget
+        else -> null
+    }
+    val gapHeight: Float = when {
+        gapTarget == null -> 0f
+        liftedBlock != null -> liftedBlock!!.let { id ->
+            findPlaced(layout.blocks, id)?.rect?.height
+        } ?: metrics.barHeight * 2
+
+        paletteReference != null -> metrics.barHeight * 2
+        else -> draggedPlaced?.rect?.height ?: metrics.barHeight * 2
+    }
+    val paintLayout = remember(layout, gapTarget, gapHeight) {
+        if (gapTarget == null || gapHeight <= 0f) {
+            layout
+        } else {
+            layoutBlocks(tree, sizer, metrics, collapsedIds, gapTarget, gapHeight)
+        }
     }
     val overTrash = isDragging && dragged != null && trashRect?.contains(dragPoint + canvasOrigin) == true
     val slotFocus = focus as? BlockFocus.Slot
@@ -706,8 +733,8 @@ fun BlockCanvas(
             .horizontalScroll(horizontalScroll)
             .padding(16.dp),
     ) {
-        val width = with(density) { layout.width.toDp().coerceAtLeast(1.dp) }
-        val height = with(density) { layout.height.toDp().coerceAtLeast(1.dp) }
+        val width = with(density) { paintLayout.width.toDp().coerceAtLeast(1.dp) }
+        val height = with(density) { paintLayout.height.toDp().coerceAtLeast(1.dp) }
         Box {
             Canvas(
                 modifier = Modifier
@@ -827,7 +854,19 @@ fun BlockCanvas(
                 if (background != CanvasBackground.None) {
                     paintCanvasGuides(background, visible, palette, metrics)
                 }
-                layout.blocks.forEach { block ->
+                val compatible = compatibleGhosts(paintLayout) { ghost ->
+                    when {
+                        dragged != null -> ghostAccepts(tree, ghost, dragged!!)
+                        palettePayload != null -> paletteAccepts(
+                            palettePayload!!,
+                            SlotRef(BlockRef(ghost.blockId), ghost.slotIndex, 0),
+                        )
+
+                        else -> false
+                    }
+                }
+                val compatibleSet = compatible.toSet()
+                paintLayout.blocks.forEach { block ->
                     paintBlock(
                         block,
                         focus,
@@ -838,6 +877,7 @@ fun BlockCanvas(
                         metrics,
                         skipIds = if (isDragging) draggingSkipIds() else emptySet(),
                         visible = visible,
+                        highlightedGhosts = compatibleSet,
                     )
                 }
                 val keyboardTarget = liftedTarget
@@ -888,8 +928,10 @@ fun BlockCanvas(
                 if (selected.isNotEmpty()) {
                     layout.blocks.forEach { block -> tintSelection(block, selected, palette, metrics, visible) }
                 }
-                layout.ghost?.let { ghost ->
-                    paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
+                paintLayout.ghost?.let { ghost ->
+                    val highlighted = focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true ||
+                        ghost in compatibleSet
+                    paintGhost(ghost, highlighted, palette, measurer, textStyle, metrics)
                 }
             }
             SemanticOverlay(
@@ -1254,6 +1296,7 @@ private fun DrawScope.paintBlock(
     metrics: BlockMetrics,
     skipIds: Set<BlockId> = emptySet(),
     visible: Rect = Rect.Zero,
+    highlightedGhosts: Set<PlacedGhost> = emptySet(),
 ) {
     if (block.block.id in skipIds) return
     if (!visible.overlaps(block.rect)) return
@@ -1272,11 +1315,22 @@ private fun DrawScope.paintBlock(
         paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyle, metrics)
     }
     block.ghost?.let { ghost ->
-        val focused = focus == BlockFocus.Slot(ghost.blockId, ghost.slotIndex)
+        val focused = focus == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) || ghost in highlightedGhosts
         paintGhost(ghost, focused, palette, measurer, textStyle, metrics)
     }
     block.children.forEach { child ->
-        paintBlock(child, focus, editing, palette, measurer, textStyle, metrics, skipIds = skipIds, visible = visible)
+        paintBlock(
+            child,
+            focus,
+            editing,
+            palette,
+            measurer,
+            textStyle,
+            metrics,
+            skipIds = skipIds,
+            visible = visible,
+            highlightedGhosts = highlightedGhosts,
+        )
     }
 }
 
@@ -1618,6 +1672,9 @@ private fun DrawScope.paintDragged(
 ) {
     val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
+    withTransform({ translate(0f, metrics.grid * 1.5f) }) {
+        drawPath(silhouette, Color.Black.copy(alpha = 0.18f))
+    }
     drawPath(silhouette, fill.copy(alpha = 0.85f))
     drawPath(silhouette, palette.stroke(fill).copy(alpha = 0.55f), style = Stroke(width = metrics.grid * 0.5f))
     val pointedChip = !block.boolean

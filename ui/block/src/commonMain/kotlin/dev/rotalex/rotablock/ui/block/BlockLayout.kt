@@ -122,12 +122,17 @@ class BlockLayout(
  * The result is a pure function of the tree, the [sizer] and the [metrics]: the geometry is verified
  * without Compose running, and the painter draws only the shape it is given. A block whose id is in
  * [collapsed] lays out as its opening bar only, marked with an ellipsis, with no mouth below it.
+ *
+ * While a drag hovers an accepted [gapTarget], the layout may open [gapHeight] of air at that insertion
+ * point, pushing the following siblings down: the list opens up where the block would land.
  */
 fun layoutBlocks(
     tree: BlockTree,
     sizer: TextSizer,
     metrics: BlockMetrics = BlockMetrics(),
     collapsed: Set<BlockId> = emptySet(),
+    gapTarget: DropTarget? = null,
+    gapHeight: Float = 0f,
 ): BlockLayout {
     val top = tree.root.slots.flatMap { slot -> slot.children }
     if (top.isEmpty()) {
@@ -148,10 +153,26 @@ fun layoutBlocks(
         }
         return BlockLayout(emptyList(), ghost?.rect?.right ?: 0f, ghost?.rect?.bottom ?: 0f, ghost)
     }
+    var endGap = 0f
     val forms = if (tree.root.label != null) {
-        listOf(formOf(tree.root, sizer, metrics, collapsed))
+        listOf(formOf(tree.root, sizer, metrics, collapsed, gapTarget, gapHeight))
     } else {
-        top.map { block -> formOf(block, sizer, metrics, collapsed) }
+        val collected = mutableListOf<Form>()
+        tree.root.slots.forEachIndexed { slotIndex, slot ->
+            slot.children.forEachIndexed { childIndex, child ->
+                collected += formOf(child, sizer, metrics, collapsed, gapTarget, gapHeight).also { form ->
+                    if (gapTarget != null && tree.root.id == gapTarget.ownerId &&
+                        slotIndex == gapTarget.slotIndex && childIndex == gapTarget.index) {
+                        form.gapBefore = gapHeight
+                    }
+                }
+            }
+            if (gapTarget != null && tree.root.id == gapTarget.ownerId &&
+                slotIndex == gapTarget.slotIndex && gapTarget.index >= slot.children.size) {
+                endGap = gapHeight
+            }
+        }
+        collected
     }
     val measured = forms.map { form -> measure(form, metrics) }
     var y = metrics.hatControl * 0.75f
@@ -159,12 +180,13 @@ fun layoutBlocks(
     val placed = measured.mapIndexed { index, node ->
         val last = index == measured.lastIndex
         val boolean = node.lead > 0f
+        y += node.form.gapBefore
         val block = place(node, 0f, y, metrics, notch = index > 0 && !boolean, tab = !last && !boolean, hat = index == 0 && !boolean)
         y = block.rect.bottom
         right = maxOf(right, block.rect.right)
         block
     }
-    val height = placed.last().rect.bottom
+    val height = placed.last().rect.bottom + endGap
     return BlockLayout(placed, right, height, null)
 }
 
@@ -196,6 +218,8 @@ private class Form(
     val mouth: List<Form>,
     val ghost: GhostSpec?,
 ) {
+    var gapBefore: Float = 0f
+    var mouthExtra: Float = 0f
     val hasMouth: Boolean get() = mouth.isNotEmpty() || closing.isNotEmpty()
 }
 
@@ -237,11 +261,14 @@ private fun formOf(
     sizer: TextSizer,
     metrics: BlockMetrics,
     collapsed: Set<BlockId> = emptySet(),
+    gapTarget: DropTarget? = null,
+    gapHeight: Float = 0f,
 ): Form {
     val open = mutableListOf<TokenSpec>()
     val closing = mutableListOf<TokenSpec>()
     val mouth = mutableListOf<Form>()
     var ghost: GhostSpec? = null
+    var extraMouth = 0f
     var seenSlot = false
     var stopped = false
     fun collapse() {
@@ -293,7 +320,18 @@ private fun formOf(
                         pointed = inline.valueKind == ValueKind.BOOLEAN,
                     )
                 } else {
-                    mouth += line.blocks.map { child -> formOf(child, sizer, metrics, collapsed) }
+                    val targetHere = gapTarget != null && block.id == gapTarget.ownerId &&
+                        line.slotIndex == gapTarget.slotIndex
+                    mouth += line.blocks.mapIndexed { childIndex, child ->
+                        formOf(child, sizer, metrics, collapsed, gapTarget, gapHeight).also { form ->
+                            if (targetHere && childIndex == gapTarget!!.index) {
+                                form.gapBefore = gapHeight
+                            }
+                        }
+                    }
+                    if (targetHere && gapTarget!!.index >= line.blocks.size) {
+                        extraMouth += gapHeight
+                    }
                 }
             }
         }
@@ -315,7 +353,13 @@ private fun formOf(
             ),
         )
     }
-    return reduce(Form(block, open, closing, mouth, ghost))
+    val form = Form(block, open, closing, mouth, ghost)
+    form.mouthExtra = extraMouth
+    val reduced = reduce(form)
+    if (reduced !== form) {
+        reduced.mouthExtra += form.mouthExtra
+    }
+    return reduced
 }
 
 private fun reduce(start: Form): Form {
@@ -329,7 +373,10 @@ private fun reduce(start: Form): Form {
         if (child != null && form.open.isNotEmpty() && form.closing.isEmpty() && form.ghost == null &&
             form.block.category == SlotCategory.DECLARATION && (child.hasMouth || child.ghost != null)
         ) {
-            form = Form(child.block, form.open + child.open, child.closing, child.mouth, child.ghost)
+            form = Form(child.block, form.open + child.open, child.closing, child.mouth, child.ghost).also { merged ->
+                merged.gapBefore = child.gapBefore
+                merged.mouthExtra = child.mouthExtra + form.mouthExtra
+            }
             continue
         }
         return form
@@ -369,9 +416,9 @@ private fun measure(form: Form, metrics: BlockMetrics): Measured {
     val closeHeight = if (!form.hasMouth) 0f else metrics.barHeight
     val kids = form.mouth.map { child -> measure(child, metrics) }
     val mouthHeight = if (kids.isEmpty()) {
-        0f
+        form.mouthExtra
     } else {
-        kids.fold(0f) { acc, child -> acc + child.body }
+        kids.fold(form.mouthExtra) { acc, child -> acc + child.body + child.form.gapBefore }
     }
     val ghostWidth = form.ghost?.let { spec ->
         spec.width + if (form.open.isEmpty()) 0f else gapAfter(form.open.last(), metrics)
@@ -415,6 +462,7 @@ private fun place(
     var childY = y + node.openHeight
     node.form.mouth.forEachIndexed { index, child ->
         val last = index == node.form.mouth.lastIndex
+        childY += child.gapBefore
         val placed = place(
             measure(child, metrics),
             x + metrics.mouthIndent,
