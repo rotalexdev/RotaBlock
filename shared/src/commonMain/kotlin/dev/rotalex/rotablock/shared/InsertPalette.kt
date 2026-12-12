@@ -70,6 +70,8 @@ internal fun InsertTray(
     symbols: List<String> = emptyList(),
     symbolCategory: SlotCategory = SlotCategory.NAME,
     onPickSymbol: (String) -> Unit = {},
+    setSymbols: List<String> = emptyList(),
+    onPickSetSymbol: (String) -> Unit = {},
 ) {
     Surface(color = RotaBlockColors.outlineSurface, modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp)) {
@@ -98,6 +100,10 @@ internal fun InsertTray(
                 SymbolGrid(symbols = symbols, category = symbolCategory, onPick = onPickSymbol)
                 Spacer(Modifier.height(10.dp))
             }
+            if (setSymbols.isNotEmpty()) {
+                SetSymbolGrid(symbols = setSymbols, onPick = onPickSetSymbol)
+                Spacer(Modifier.height(10.dp))
+            }
             TemplateGrid(templates = templates, categories = categories, onPick = onPick)
         }
     }
@@ -115,6 +121,8 @@ internal fun InsertSheet(
     symbols: List<String> = emptyList(),
     symbolCategory: SlotCategory = SlotCategory.NAME,
     onPickSymbol: (String) -> Unit = {},
+    setSymbols: List<String> = emptyList(),
+    onPickSetSymbol: (String) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -145,6 +153,13 @@ internal fun InsertSheet(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
         }
+        if (setSymbols.isNotEmpty()) {
+            SetSymbolGrid(
+                symbols = setSymbols,
+                onPick = onPickSetSymbol,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+        }
         TemplateGrid(
             templates = templates,
             categories = categories,
@@ -161,24 +176,57 @@ private fun SymbolGrid(
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    SymbolSection(
+        heading = "Symbols",
+        entries = symbols.map { name -> name to name },
+        category = category,
+        onPick = onPick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SetSymbolGrid(
+    symbols: List<String>,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SymbolSection(
+        heading = "Assign",
+        entries = symbols.map { name -> "set $name" to "$name = " },
+        category = SlotCategory.STATEMENT,
+        onPick = onPick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SymbolSection(
+    heading: String,
+    entries: List<Pair<String, String>>,
+    category: SlotCategory,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
         Text(
-            text = "Symbols",
+            text = heading,
             color = RotaBlockColors.mutedInk,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.sp,
         )
-        for (row in symbols.chunked(2)) {
+        for (row in entries.chunked(2)) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                for (name in row) {
+                for ((label, payload) in row) {
                     SymbolChip(
-                        name = name,
+                        label = label,
+                        payload = payload,
                         category = category,
-                        onClick = { onPick(name) },
+                        onClick = { onPick(payload) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -191,7 +239,8 @@ private fun SymbolGrid(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SymbolChip(
-    name: String,
+    label: String,
+    payload: String,
     category: SlotCategory,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -203,13 +252,13 @@ private fun SymbolChip(
         shape = RoundedCornerShape(7.dp),
         modifier = modifier
             .dragAndDropSource(transferData = {
-                templateTransferData(encodePalettePayload(PalettePayload.Parked(name, category)))
+                templateTransferData(encodePalettePayload(PalettePayload.Parked(payload, category)))
             })
             .height(34.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
             Text(
-                text = name,
+                text = label,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,

@@ -70,6 +70,41 @@ class EditorStoreSymbolsTest {
     }
 
     @Test
+    fun anAssignmentPrefixInsertsAtTheOfferAndUndoTakesItBack() {
+        val original = "class C {\n    int count;\n\n    void m() {\n    }\n}\n"
+        val store = EditorStore(original, language = TreeSitterJava.id)
+        val owner = emptyBodyOwner(store)
+        store.focusOn(BlockFocus.Slot(owner.id, 0))
+        val offer = store.insertOffer()
+        assertNotNull(offer)
+
+        store.insertSymbolAt(offer.reference, "count = ")
+
+        assertTrue(store.snapshot.text.contains("count = "))
+        store.undo()
+        assertEquals(original, store.snapshot.text)
+    }
+
+    @Test
+    fun onlyStatementSlotsAcceptSymbolAssignments() {
+        assertTrue(symbolSetSlotAccepts(SlotCategory.STATEMENT))
+        assertFalse(symbolSetSlotAccepts(SlotCategory.EXPRESSION))
+        assertFalse(symbolSetSlotAccepts(SlotCategory.NAME))
+        assertFalse(symbolSetSlotAccepts(SlotCategory.OPAQUE))
+    }
+
+    private fun emptyBodyOwner(store: EditorStore): BlockNode {
+        val found = mutableListOf<BlockNode>()
+        fun collect(block: BlockNode) {
+            block.slots.forEach { slot -> slot.children.forEach { child -> found.add(child); collect(child) } }
+        }
+        collect(store.snapshot.tree.root)
+        return found.first { candidate ->
+            candidate.kind.id.endsWith("block") && candidate.slots.firstOrNull()?.children?.isEmpty() == true
+        }
+    }
+
+    @Test
     fun onlyValueLikeSlotsAcceptSymbols() {
         assertTrue(symbolSlotAccepts(SlotCategory.NAME))
         assertTrue(symbolSlotAccepts(SlotCategory.EXPRESSION))

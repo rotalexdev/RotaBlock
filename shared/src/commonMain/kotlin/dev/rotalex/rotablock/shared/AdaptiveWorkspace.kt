@@ -85,6 +85,13 @@ internal fun AdaptiveWorkspace(
         } else {
             slotCategory
         }
+        val setSymbols = remember(store.snapshot.tree, offer, slotCategory) {
+            if (offer != null && slotCategory != null && symbolSetSlotAccepts(slotCategory)) {
+                store.symbols()
+            } else {
+                emptyList()
+            }
+        }
         var content by remember { mutableStateOf(ContentPane.Blocks) }
         var showOutline by remember { mutableStateOf(false) }
         when (val layout = workspaceLayout(maxWidth.value.toInt())) {
@@ -93,6 +100,7 @@ internal fun AdaptiveWorkspace(
                 canvasBackground = canvasBackground,
                 symbols = symbols,
                 symbolCategory = symbolCategory,
+                setSymbols = setSymbols,
                 rows = rows,
                 offer = offer,
                 content = content,
@@ -109,6 +117,7 @@ internal fun AdaptiveWorkspace(
                 canvasBackground = canvasBackground,
                 symbols = symbols,
                 symbolCategory = symbolCategory,
+                setSymbols = setSymbols,
                 rows = rows,
                 offer = offer,
                 outlineWidthDp = layout.outlineWidthDp,
@@ -159,6 +168,7 @@ private fun SingleWorkspace(
     canvasBackground: CanvasBackground,
     symbols: List<String>,
     symbolCategory: SlotCategory,
+    setSymbols: List<String>,
     rows: List<OutlineRow>,
     offer: InsertOffer?,
     content: ContentPane,
@@ -198,6 +208,11 @@ private fun SingleWorkspace(
                     onPickSymbol = { name ->
                         inserting = false
                         store.insertSymbolAt(offer.reference, name)
+                    },
+                    setSymbols = setSymbols,
+                    onPickSetSymbol = { text ->
+                        inserting = false
+                        store.insertSymbolAt(offer.reference, text)
                     },
                 )
             }
@@ -297,6 +312,7 @@ private fun SideWorkspace(
     canvasBackground: CanvasBackground,
     symbols: List<String>,
     symbolCategory: SlotCategory,
+    setSymbols: List<String>,
     rows: List<OutlineRow>,
     offer: InsertOffer?,
     outlineWidthDp: Int,
@@ -323,6 +339,8 @@ private fun SideWorkspace(
                     symbols = symbols,
                     symbolCategory = symbolCategory,
                     onPickSymbol = { name -> store.insertSymbolAt(offer.reference, name) },
+                    setSymbols = setSymbols,
+                    onPickSetSymbol = { text -> store.insertSymbolAt(offer.reference, text) },
                 )
                 HorizontalHairline()
             }
