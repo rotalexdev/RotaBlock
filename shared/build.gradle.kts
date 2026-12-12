@@ -20,6 +20,7 @@ kotlin {
             implementation(libs.filekit.dialogs.compose)
             implementation(rootLibs.jetbrains.androidx.navigation3.ui)
             implementation(rootLibs.jetbrains.compose.material.icons.extended)
+            implementation(rootLibs.androidx.datastore.preferences)
             implementation(rootLibs.kotlinx.coroutines.core)
             implementation(rootLibs.jetbrains.compose.ui.tooling.preview)
         }
