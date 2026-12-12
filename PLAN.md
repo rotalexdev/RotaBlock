@@ -1280,6 +1280,10 @@ library navigation bar consumes the bottom inset; on a desktop window those inse
 names the open document and the format and block count of the projection, and carries the undo, redo
 and save actions beside a menu of its own.
 
+The canvas can paint a guide pattern behind the blocks, a dot grid or ruled lines over the visible
+region only, and a block being dragged paints a lightened silhouette with a thin outline. Settings
+chooses the theme and the canvas background, and both persist across sessions.
+
 The host opens on a navigation bar with two destinations, the document library and the project
 folder, each under a top app bar whose overflow menu reaches Settings and About. A Navigation3 back
 stack holds one of those destinations as its root and pushes the editor, Settings and About above

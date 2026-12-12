@@ -61,6 +61,7 @@ import dev.rotalex.rotablock.lang.java.TreeSitterJava
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
+import dev.rotalex.rotablock.ui.block.CanvasBackground
 import dev.rotalex.rotablock.ui.block.outlineRows
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
@@ -483,6 +484,8 @@ internal fun ProjectsScreen(
 internal fun SettingsScreen(
     themeMode: ThemeMode,
     onThemeMode: (ThemeMode) -> Unit,
+    canvasBackground: CanvasBackground,
+    onCanvasBackground: (CanvasBackground) -> Unit,
     onBack: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
@@ -507,23 +510,65 @@ internal fun SettingsScreen(
             )
             Spacer(Modifier.height(12.dp))
             ThemeMode.entries.forEach { mode ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { onThemeMode(mode) }.padding(vertical = 6.dp),
-                ) {
-                    RadioButton(selected = themeMode == mode, onClick = { onThemeMode(mode) })
-                    Column {
-                        Text(text = themeModeLabel(mode), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            text = themeModeDescription(mode),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                SettingChoiceRow(
+                    title = themeModeLabel(mode),
+                    description = themeModeDescription(mode),
+                    selected = themeMode == mode,
+                    onClick = { onThemeMode(mode) },
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Canvas background",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "The guide pattern behind the blocks while editing.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            CanvasBackground.entries.forEach { background ->
+                SettingChoiceRow(
+                    title = canvasBackgroundLabel(background),
+                    description = canvasBackgroundDescription(background),
+                    selected = canvasBackground == background,
+                    onClick = { onCanvasBackground(background) },
+                )
             }
         }
     }
+}
+
+@Composable
+private fun SettingChoiceRow(title: String, description: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Column {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+internal fun canvasBackgroundLabel(background: CanvasBackground): String = when (background) {
+    CanvasBackground.None -> "None"
+    CanvasBackground.Dots -> "Dots"
+    CanvasBackground.Lines -> "Lines"
+}
+
+internal fun canvasBackgroundDescription(background: CanvasBackground): String = when (background) {
+    CanvasBackground.None -> "Plain canvas"
+    CanvasBackground.Dots -> "Dot grid behind the blocks"
+    CanvasBackground.Lines -> "Ruled lines behind the blocks"
 }
 
 internal fun themeModeLabel(mode: ThemeMode): String = when (mode) {
@@ -591,6 +636,7 @@ internal fun AboutScreen(
 @Composable
 internal fun DocumentEditorScreen(
     document: SessionDocument,
+    canvasBackground: CanvasBackground,
     onBack: () -> Unit,
     onPersist: (String) -> Unit,
     onSavedFile: (PlatformFile) -> Unit,
@@ -640,6 +686,7 @@ internal fun DocumentEditorScreen(
             )
             AdaptiveWorkspace(
                 store = store,
+                canvasBackground = canvasBackground,
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
         }

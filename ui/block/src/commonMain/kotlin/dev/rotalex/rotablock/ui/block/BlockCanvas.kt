@@ -105,6 +105,13 @@ import dev.rotalex.rotablock.ui.block.DeleteIntent
 import dev.rotalex.rotablock.ui.block.EnterIntent
 import kotlin.math.roundToInt
 
+/** The guide pattern painted behind the blocks, drawn over the visible region only. */
+enum class CanvasBackground {
+    None,
+    Dots,
+    Lines,
+}
+
 /**
  * The projected document painted as a stack of blocks.
  *
@@ -126,6 +133,7 @@ import kotlin.math.roundToInt
  * @property tree the projection to paint.
  * @property modifier the layout modifier of the scrolling surface.
  * @property palette the three tones and the focus colours.
+ * @property background the guide pattern painted behind the blocks.
  * @property focus where the user is, or `null` when nothing is focused.
  * @property onFocus receives every focus the surface resolves, including `null` when it is cleared.
  * @property onEdit receives the intent a typed field asks for.
@@ -142,6 +150,7 @@ fun BlockCanvas(
     tree: BlockTree,
     modifier: Modifier = Modifier,
     palette: BlockPalette = BlockPalette(),
+    background: CanvasBackground = CanvasBackground.None,
     focus: BlockFocus? = null,
     selection: TextRange? = null,
     onFocus: (BlockFocus?) -> Unit = {},
@@ -815,6 +824,9 @@ fun BlockCanvas(
                     with(density) { 16.dp.toPx() },
                     CULL_MARGIN,
                 )
+                if (background != CanvasBackground.None) {
+                    paintCanvasGuides(background, visible, palette, metrics)
+                }
                 layout.blocks.forEach { block ->
                     paintBlock(
                         block,
@@ -1607,7 +1619,7 @@ private fun DrawScope.paintDragged(
     val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
     drawPath(silhouette, fill.copy(alpha = 0.85f))
-    drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid * 1.5f))
+    drawPath(silhouette, palette.stroke(fill).copy(alpha = 0.55f), style = Stroke(width = metrics.grid * 0.5f))
     val pointedChip = !block.boolean
     block.tokens.forEach { token ->
         paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyle, metrics)
@@ -1673,6 +1685,52 @@ class FindBarState(
 
 private val CULL_MARGIN = 256f
 
+
+/** The guide positions inside [start]..[end]: the multiples of [spacing] the range covers. */
+internal fun guidePositions(start: Float, end: Float, spacing: Float): List<Float> {
+    if (spacing <= 0f || end <= start) return emptyList()
+    val first = kotlin.math.ceil(start / spacing) * spacing
+    return buildList {
+        var value = first
+        while (value <= end) {
+            add(value)
+            value += spacing
+        }
+    }
+}
+
+private fun DrawScope.paintCanvasGuides(
+    background: CanvasBackground,
+    visible: Rect,
+    palette: BlockPalette,
+    metrics: BlockMetrics,
+) {
+    val spacing = metrics.grid * 6f
+    when (background) {
+        CanvasBackground.None -> Unit
+        CanvasBackground.Dots -> {
+            guidePositions(visible.left, visible.right, spacing).forEach { x ->
+                guidePositions(visible.top, visible.bottom, spacing).forEach { y ->
+                    drawCircle(
+                        color = palette.canvasGuide,
+                        radius = metrics.grid * 0.6f,
+                        center = Offset(x, y),
+                    )
+                }
+            }
+        }
+        CanvasBackground.Lines -> {
+            guidePositions(visible.top, visible.bottom, spacing).forEach { y ->
+                drawLine(
+                    color = palette.canvasGuide,
+                    start = Offset(visible.left, y),
+                    end = Offset(visible.right, y),
+                    strokeWidth = metrics.grid / 4f,
+                )
+            }
+        }
+    }
+}
 
 internal fun visibleContentRect(
     scrollX: Int,
