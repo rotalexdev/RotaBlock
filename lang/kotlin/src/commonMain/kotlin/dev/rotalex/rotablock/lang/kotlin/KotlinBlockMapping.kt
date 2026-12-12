@@ -65,6 +65,7 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.CALL_EXPRESSION, KotlinKinds.NAVIGATION_EXPRESSION -> collapsedCall(node, context)
         KotlinKinds.ANNOTATED_LAMBDA -> annotatedLambda(node, context)
         KotlinKinds.JUMP_EXPRESSION -> jump(node, context)
+        KotlinKinds.IMPORT_LIST -> container(node, context, SlotCategory.DECLARATION, emptyList())
         KotlinKinds.STATEMENTS -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
         }
