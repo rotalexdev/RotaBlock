@@ -16,10 +16,11 @@ class EditingInputTest {
             testMetrics,
         )
         val offset = Offset(30f, 40f)
+        val dragged = listOf(layout.blocks.single())
 
-        assertEquals(offset, inputDragOffset(layout.blocks, BlockId("owner"), offset))
-        assertEquals(offset, inputDragOffset(layout.blocks, BlockId("a"), offset))
-        assertEquals(offset, inputDragOffset(layout.blocks, BlockId("b"), offset))
+        assertEquals(offset, inputDragOffset(dragged, BlockId("owner"), offset))
+        assertEquals(offset, inputDragOffset(dragged, BlockId("a"), offset))
+        assertEquals(offset, inputDragOffset(dragged, BlockId("b"), offset))
     }
 
     @Test
@@ -30,9 +31,10 @@ class EditingInputTest {
             testMetrics,
         )
         val offset = Offset(30f, 40f)
+        val dragged = listOf(layout.blocks.first())
 
-        assertEquals(Offset.Zero, inputDragOffset(layout.blocks, BlockId("z"), offset))
-        assertEquals(Offset.Zero, inputDragOffset(layout.blocks, BlockId("a"), Offset.Zero))
+        assertEquals(Offset.Zero, inputDragOffset(dragged, BlockId("z"), offset))
+        assertEquals(Offset.Zero, inputDragOffset(dragged, BlockId("a"), Offset.Zero))
         assertEquals(Offset.Zero, inputDragOffset(emptyList(), BlockId("a"), offset))
     }
 
