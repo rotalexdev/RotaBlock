@@ -1,28 +1,42 @@
 package dev.rotalex.rotablock.shared
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun RotaBlockTheme(content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(colorScheme = RotaBlockColorScheme, content = content)
+internal fun RotaBlockTheme(themeMode: ThemeMode = ThemeMode.System, content: @Composable () -> Unit) {
+    val dark = resolveDark(themeMode, isSystemInDarkTheme())
+    MaterialExpressiveTheme(
+        colorScheme = if (dark) RotaBlockDarkColorScheme else RotaBlockLightColorScheme,
+        content = content,
+    )
 }
 
 internal object RotaBlockColors {
-    val outlineSurface = Color(0xFFEEF4F4)
-    val codeSurface = Color(0xFFFCFEFE)
-    val hairline = Color(0xFFDCE5E5)
-    val actionInk = Color(0xFF3D4A49)
-    val mutedInk = Color(0xFF687473)
-    val strongInk = Color(0xFF1B2423)
-    val selectionTint = Color(0xFFD6EDEF)
+    val outlineSurface: Color
+        @Composable get() = MaterialTheme.colorScheme.surfaceContainer
+    val codeSurface: Color
+        @Composable get() = MaterialTheme.colorScheme.surface
+    val hairline: Color
+        @Composable get() = MaterialTheme.colorScheme.outlineVariant
+    val actionInk: Color
+        @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val mutedInk: Color
+        @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val strongInk: Color
+        @Composable get() = MaterialTheme.colorScheme.onSurface
+    val selectionTint: Color
+        @Composable get() = MaterialTheme.colorScheme.secondaryContainer
 }
 
-private val RotaBlockColorScheme = lightColorScheme(
+private val RotaBlockLightColorScheme = lightColorScheme(
     primary = Color(0xFF006A70),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFF9CF1F7),
@@ -42,4 +56,28 @@ private val RotaBlockColorScheme = lightColorScheme(
     outline = Color(0xFF6F7978),
     outlineVariant = Color(0xFFD2DEDE),
     error = Color(0xFFBA1A1A),
+)
+
+private val RotaBlockDarkColorScheme = darkColorScheme(
+    primary = Color(0xFF7ED3D9),
+    onPrimary = Color(0xFF00363A),
+    primaryContainer = Color(0xFF005458),
+    onPrimaryContainer = Color(0xFF9CF1F7),
+    secondary = Color(0xFFB4CCCE),
+    onSecondary = Color(0xFF1F3335),
+    secondaryContainer = Color(0xFF35494B),
+    onSecondaryContainer = Color(0xFFD0E8EA),
+    tertiary = Color(0xFFBAC8DD),
+    onTertiary = Color(0xFF243144),
+    tertiaryContainer = Color(0xFF3B485C),
+    onTertiaryContainer = Color(0xFFD6E3F7),
+    background = Color(0xFF0F1515),
+    onBackground = Color(0xFFDFE8E8),
+    surface = Color(0xFF111817),
+    onSurface = Color(0xFFDFE8E8),
+    surfaceVariant = Color(0xFF2A3737),
+    onSurfaceVariant = Color(0xFFC0CDCC),
+    outline = Color(0xFF8A9A98),
+    outlineVariant = Color(0xFF3E4D4C),
+    error = Color(0xFFFFB4AB),
 )

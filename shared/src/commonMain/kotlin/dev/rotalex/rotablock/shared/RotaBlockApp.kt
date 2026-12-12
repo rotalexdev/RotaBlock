@@ -44,7 +44,8 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun RotaBlockApp() {
-    RotaBlockTheme {
+    var themeMode by remember { mutableStateOf(ThemeMode.System) }
+    RotaBlockTheme(themeMode = themeMode) {
         var documents by remember {
             mutableStateOf(
                 listOf(SessionDocument("sample", "sample.json", TreeSitterJson.id, SAMPLE_DOCUMENT)),
@@ -148,19 +149,45 @@ fun RotaBlockApp() {
                         is RotaBlockScreen.Documents -> NavEntry(key) {
                             DocumentsScreen(
                                 documents = documents,
-                                projectName = projectFolder?.name,
-                                projectFiles = projectFiles,
                                 onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
                                 onNew = { language -> createDocument(language) },
                                 onOpenFile = { openLauncher.launch() },
                                 onRemove = { id -> documents = documents.filterNot { it.id == id } },
+                                onNewPattern = { pattern -> createDocument(pattern.language, pattern.name, pattern.text) },
+                                onSelectTab = { tab -> selectTab(backStack, tab) },
+                                onSettings = { backStack.add(RotaBlockScreen.Settings) },
+                                onAbout = { backStack.add(RotaBlockScreen.About) },
+                            )
+                        }
+                        is RotaBlockScreen.Projects -> NavEntry(key) {
+                            ProjectsScreen(
+                                projectName = projectFolder?.name,
+                                projectFiles = projectFiles,
                                 onOpenProject = { directoryLauncher.launch() },
                                 onCloseProject = {
                                     projectFolder = null
                                     projectFiles = emptyList()
                                 },
                                 onOpenProjectFile = { file -> openProjectFile(file) },
-                                onNewPattern = { pattern -> createDocument(pattern.language, pattern.name, pattern.text) },
+                                onSelectTab = { tab -> selectTab(backStack, tab) },
+                                onSettings = { backStack.add(RotaBlockScreen.Settings) },
+                                onAbout = { backStack.add(RotaBlockScreen.About) },
+                            )
+                        }
+                        is RotaBlockScreen.Settings -> NavEntry(key) {
+                            SettingsScreen(
+                                themeMode = themeMode,
+                                onThemeMode = { mode -> themeMode = mode },
+                                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                                onSettings = { },
+                                onAbout = { backStack.add(RotaBlockScreen.About) },
+                            )
+                        }
+                        is RotaBlockScreen.About -> NavEntry(key) {
+                            AboutScreen(
+                                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                                onSettings = { backStack.add(RotaBlockScreen.Settings) },
+                                onAbout = { },
                             )
                         }
                         is RotaBlockScreen.Editor -> NavEntry(key) {
@@ -168,24 +195,21 @@ fun RotaBlockApp() {
                             if (document == null) {
                                 DocumentsScreen(
                                     documents = documents,
-                                    projectName = projectFolder?.name,
-                                    projectFiles = projectFiles,
                                     onOpen = { id -> backStack.add(RotaBlockScreen.Editor(id)) },
                                     onNew = { language -> createDocument(language) },
                                     onOpenFile = { openLauncher.launch() },
                                     onRemove = { id -> documents = documents.filterNot { it.id == id } },
-                                    onOpenProject = { directoryLauncher.launch() },
-                                    onCloseProject = {
-                                        projectFolder = null
-                                        projectFiles = emptyList()
-                                    },
-                                    onOpenProjectFile = { file -> openProjectFile(file) },
                                     onNewPattern = { pattern -> createDocument(pattern.language, pattern.name, pattern.text) },
+                                    onSelectTab = { tab -> selectTab(backStack, tab) },
+                                    onSettings = { backStack.add(RotaBlockScreen.Settings) },
+                                    onAbout = { backStack.add(RotaBlockScreen.About) },
                                 )
                             } else {
                                 DocumentEditorScreen(
                                     document = document,
                                     onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                                    onSettings = { backStack.add(RotaBlockScreen.Settings) },
+                                    onAbout = { backStack.add(RotaBlockScreen.About) },
                                     onPersist = { text ->
                                         documents = documents.map { entry ->
                                             if (entry.id == document.id) entry.copy(text = text) else entry

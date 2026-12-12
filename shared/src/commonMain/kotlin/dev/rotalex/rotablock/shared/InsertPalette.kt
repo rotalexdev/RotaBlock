@@ -1,6 +1,5 @@
 package dev.rotalex.rotablock.shared
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -27,8 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,19 +46,14 @@ import dev.rotalex.rotablock.ui.block.templateTransferData
 
 @Composable
 internal fun InsertButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.colorScheme.onPrimaryContainer
     FloatingActionButton(
         onClick = onClick,
         shape = CircleShape,
         containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = ink,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         modifier = modifier.size(52.dp),
     ) {
-        Canvas(Modifier.size(18.dp)) {
-            val stroke = 2.dp.toPx()
-            drawLine(ink, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), stroke, StrokeCap.Round)
-            drawLine(ink, Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), stroke, StrokeCap.Round)
-        }
+        Icon(Icons.Filled.Add, contentDescription = "Insert block")
     }
 }
 
@@ -129,7 +126,9 @@ internal fun InsertSheet(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                EditorIconAction(label = "Close", onClick = onDismiss) { tint -> CloseGlyph(tint) }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close")
+                }
             }
             Text(
                 text = "Tap a shape to insert it at the focused position.",
