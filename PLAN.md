@@ -1379,9 +1379,10 @@ machine, and a benchmark that cannot run in CI is recorded with its manual proce
 
 The CI probes record, without asserting, the parse-excluded full and incremental projection medians for
 a 2,000-member JSON document in the `:lang:json` test output (`JSON_BUDGET` lines) and the byte/char
-conversion index build for 2,000 lines in `:core:language` (`LANGUAGE_BUDGET` lines). The incremental
-parse row has no probe yet: the adapter parses in full on every version, so there is no incremental
-parse to measure until reuse lands there. The device probe is
+conversion index build for 2,000 lines in `:core:language` (`LANGUAGE_BUDGET` lines), and full vs
+incremental parse medians for a one-character edit in `:lang:json` (`JSON_PARSE_BUDGET` lines; the
+adapter edits its previous tree with the exact text diff and reuses the untouched ranges, falling back
+to a full parse on any doubt). The device probe is
 `DeviceBudgetProbeTest` in `:androidApp`, run on the reference device with `connectedAndroidTest`: it
 records, without asserting, the cold-start and keystroke median-of-five timings through the document
 store as `DEVICE_BUDGET` lines in the test log and in the app cache file `device-budget.txt`, to be
