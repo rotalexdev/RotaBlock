@@ -48,7 +48,7 @@ class YamlBlockMapping : BlockMapping {
     }
 
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
-        NodeKind.ROOT -> container(node, context, SlotCategory.OPAQUE, ValueKind.UNKNOWN, listOf(VALUE_TEMPLATE))
+        NodeKind.ROOT -> container(node, context, SlotCategory.OPAQUE, ValueKind.UNKNOWN, listOf(VALUE_TEMPLATE), label = "YAML file")
         YamlKinds.DOCUMENT, YamlKinds.BLOCK_NODE, YamlKinds.FLOW_NODE -> transparent(node, context)
         YamlKinds.BLOCK_MAPPING -> lined(node, context, SlotCategory.DECLARATION, ValueKind.OBJECT, listOf(PAIR_TEMPLATE))
         YamlKinds.BLOCK_SEQUENCE -> lined(node, context, SlotCategory.EXPRESSION, ValueKind.ARRAY, emptyList())
@@ -75,6 +75,7 @@ class YamlBlockMapping : BlockMapping {
         category: SlotCategory,
         valueKind: ValueKind,
         templates: List<BlockTemplate>,
+        label: String? = null,
     ): BlockNode {
         if (node.children.isEmpty()) {
             val parts = listOf(
@@ -89,7 +90,7 @@ class YamlBlockMapping : BlockMapping {
                     ),
                 ),
             )
-            return context.block(node.kind, node.range, parts, anchor = node, valueKind = valueKind)
+            return context.block(node.kind, node.range, parts, anchor = node, label = label, valueKind = valueKind)
         }
         val first = node.children.first()
         val last = node.children.last()
@@ -106,7 +107,7 @@ class YamlBlockMapping : BlockMapping {
             ),
             BlockPart.Field(context.field("close", slice(context, last.range.end, node.range.end), editable = false)),
         )
-        return context.block(node.kind, node.range, parts, anchor = node, valueKind = valueKind)
+        return context.block(node.kind, node.range, parts, anchor = node, label = label, valueKind = valueKind)
     }
 
     private fun lined(

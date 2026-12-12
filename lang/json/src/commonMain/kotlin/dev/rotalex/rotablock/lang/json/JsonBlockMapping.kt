@@ -53,7 +53,7 @@ class JsonBlockMapping : BlockMapping {
     }
 
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
-        NodeKind.ROOT -> container(node, context, SlotCategory.OPAQUE, ValueKind.UNKNOWN, listOf(VALUE_TEMPLATE))
+        NodeKind.ROOT -> container(node, context, SlotCategory.OPAQUE, ValueKind.UNKNOWN, listOf(VALUE_TEMPLATE), label = "JSON file")
         JsonKinds.OBJECT -> container(node, context, SlotCategory.DECLARATION, ValueKind.OBJECT, listOf(MEMBER_TEMPLATE))
         JsonKinds.ARRAY -> container(node, context, SlotCategory.EXPRESSION, ValueKind.ARRAY, listOf(ELEMENT_TEMPLATE))
         JsonKinds.PAIR -> member(node, context)
@@ -66,6 +66,7 @@ class JsonBlockMapping : BlockMapping {
         category: SlotCategory,
         valueKind: ValueKind,
         templates: List<BlockTemplate>,
+        label: String? = null,
     ): BlockNode {
         val children = node.children.filterNot(::isStraySeparator)
         val start = node.range.start
@@ -83,7 +84,7 @@ class JsonBlockMapping : BlockMapping {
                     ),
                 ),
             )
-            return context.block(node.kind, node.range, parts, anchor = node, valueKind = valueKind)
+            return context.block(node.kind, node.range, parts, anchor = node, label = label, valueKind = valueKind)
         }
         val first = children.first()
         val last = children.last()
@@ -100,7 +101,7 @@ class JsonBlockMapping : BlockMapping {
             ),
             BlockPart.Field(context.field("close", slice(context, last.range.end, end), editable = false)),
         )
-        return context.block(node.kind, node.range, parts, anchor = node, valueKind = valueKind)
+        return context.block(node.kind, node.range, parts, anchor = node, label = label, valueKind = valueKind)
     }
 
     private fun member(node: DomNode, context: ProjectionContext): BlockNode {

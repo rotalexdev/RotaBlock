@@ -5,6 +5,7 @@ import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.lang.java.TreeSitterJava
 import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
+import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,6 +38,24 @@ class EditorStoreFileHeaderTest {
         val file = store.snapshot.tree.root
 
         assertEquals("Kotlin file", file.label)
+        assertFalse(store.canDelete(file.id))
+    }
+
+    @Test
+    fun theJsonFileContainerIsTheStaticHeader() {
+        val store = EditorStore("""{"a": 1}""")
+        val file = store.snapshot.tree.root
+
+        assertEquals("JSON file", file.label)
+        assertFalse(store.canDelete(file.id))
+    }
+
+    @Test
+    fun theYamlFileContainerIsTheStaticHeader() {
+        val store = EditorStore("a: 1\n", language = TreeSitterYaml.id)
+        val file = store.snapshot.tree.root
+
+        assertEquals("YAML file", file.label)
         assertFalse(store.canDelete(file.id))
     }
 
