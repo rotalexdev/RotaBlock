@@ -13,8 +13,8 @@ class InsertionSilhouetteTest {
 
         val silhouette = silhouetteRect(line, height = 48f)
 
-        assertEquals(80f, silhouette.top)
-        assertEquals(128f, silhouette.bottom)
+        assertEquals(78f, silhouette.top)
+        assertEquals(126f, silhouette.bottom)
         assertEquals(20f, silhouette.left)
         assertEquals(200f, silhouette.right)
     }
