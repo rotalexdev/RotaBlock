@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -135,6 +136,7 @@ enum class CanvasBackground {
  * @property modifier the layout modifier of the scrolling surface.
  * @property palette the three tones and the focus colours.
  * @property background the guide pattern painted behind the blocks.
+ * @property completionSymbols the document symbol names offered while a field or slot is typed into.
  * @property focus where the user is, or `null` when nothing is focused.
  * @property onFocus receives every focus the surface resolves, including `null` when it is cleared.
  * @property onEdit receives the intent a typed field asks for.
@@ -152,6 +154,7 @@ fun BlockCanvas(
     modifier: Modifier = Modifier,
     palette: BlockPalette = BlockPalette(),
     background: CanvasBackground = CanvasBackground.None,
+    completionSymbols: List<String> = emptyList(),
     focus: BlockFocus? = null,
     selection: TextRange? = null,
     onFocus: (BlockFocus?) -> Unit = {},
@@ -398,6 +401,33 @@ fun BlockCanvas(
         onCommit()
         return true
     }
+    var completionIndex by remember { mutableIntStateOf(0) }
+    var completionArmed by remember { mutableStateOf(false) }
+    LaunchedEffect(slotValue.text, value.text) {
+        completionIndex = 0
+        completionArmed = false
+    }
+    val slotSuggestions = if (slotInputOpen) {
+        completionSuggestions(completionSymbols, slotValue.text)
+    } else {
+        emptyList()
+    }
+    val fieldSuggestions = if (fieldFocus != null) {
+        completionSuggestions(completionSymbols, value.text)
+    } else {
+        emptyList()
+    }
+    fun acceptSlotCompletion(name: String) {
+        val target = slotFocus ?: return
+        slotEditingFor = null
+        completionArmed = false
+        onReplaceWithText(target.id, target.index, name)
+    }
+    fun acceptFieldCompletion(name: String) {
+        completionArmed = false
+        value = TextFieldValue(name)
+        commit()
+    }
     fun arrow(direction: ArrowDirection): Boolean {
         val selection = value.selection
         val atStart = selection.collapsed && selection.start == 0
@@ -484,7 +514,13 @@ fun BlockCanvas(
                         else -> when (val intent = enterIntent(focus)) {
                         EnterIntent.None -> false
                         EnterIntent.Commit -> {
-                            if (commit()) onSplit(value.selection.start)
+                            if (completionArmed && fieldSuggestions.isNotEmpty()) {
+                                acceptFieldCompletion(
+                                    fieldSuggestions[completionIndex.coerceIn(0, fieldSuggestions.lastIndex)],
+                                )
+                            } else if (commit()) {
+                                onSplit(value.selection.start)
+                            }
                             true
                         }
                         is EnterIntent.InsertAfter -> {
@@ -493,6 +529,10 @@ fun BlockCanvas(
                         }
                         is EnterIntent.InsertInto -> {
                             when {
+                                completionArmed && slotInputOpen && slotSuggestions.isNotEmpty() ->
+                                    acceptSlotCompletion(
+                                        slotSuggestions[completionIndex.coerceIn(0, slotSuggestions.lastIndex)],
+                                    )
                                 !slotInputOpen -> slotFocus?.let { slotEditingFor = it }
                                 commitWaitsForComposition(slotValue) -> Unit
                                 slotFocus != null && slotValue.text.isNotEmpty() -> {
@@ -556,6 +596,14 @@ fun BlockCanvas(
                     } else if (liftedBlock != null) {
                         liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = true)
                         true
+                    } else if (slotInputOpen && slotSuggestions.isNotEmpty()) {
+                        completionArmed = true
+                        completionIndex = (completionIndex + 1) % slotSuggestions.size
+                        true
+                    } else if (fieldFocus != null && fieldSuggestions.isNotEmpty()) {
+                        completionArmed = true
+                        completionIndex = (completionIndex + 1) % fieldSuggestions.size
+                        true
                     } else {
                         arrow(ArrowDirection.Down)
                     }
@@ -565,6 +613,14 @@ fun BlockCanvas(
                         true
                     } else if (liftedBlock != null) {
                         liftedTarget = stepDropTarget(liftedTargets, liftedTarget, forward = false)
+                        true
+                    } else if (slotInputOpen && slotSuggestions.isNotEmpty()) {
+                        completionArmed = true
+                        completionIndex = (completionIndex - 1 + slotSuggestions.size) % slotSuggestions.size
+                        true
+                    } else if (fieldFocus != null && fieldSuggestions.isNotEmpty()) {
+                        completionArmed = true
+                        completionIndex = (completionIndex - 1 + fieldSuggestions.size) % fieldSuggestions.size
                         true
                     } else {
                         arrow(ArrowDirection.Up)
@@ -705,6 +761,10 @@ fun BlockCanvas(
                         liftedBlock = null
                         liftedTargets = emptyList()
                         liftedTarget = null
+                        true
+                    } else if (completionArmed) {
+                        completionArmed = false
+                        completionIndex = 0
                         true
                     } else when (escapeIntent(focus, selection != null)) {
                         EscapeIntent.RevertField -> {
@@ -967,6 +1027,9 @@ fun BlockCanvas(
                     palette = palette,
                     metrics = metrics,
                     textStyle = textStyle,
+                    suggestions = slotSuggestions,
+                    selectedSuggestion = completionIndex.coerceIn(0, (slotSuggestions.size - 1).coerceAtLeast(0)),
+                    onPickSuggestion = { name -> acceptSlotCompletion(name) },
                 )
             }
             if (fieldFocus != null && fieldToken != null) {
@@ -990,6 +1053,9 @@ fun BlockCanvas(
                     palette = palette,
                     metrics = metrics,
                     textStyle = textStyle,
+                    suggestions = fieldSuggestions,
+                    selectedSuggestion = completionIndex.coerceIn(0, (fieldSuggestions.size - 1).coerceAtLeast(0)),
+                    onPickSuggestion = { name -> acceptFieldCompletion(name) },
                 )
             }
         }
@@ -1566,6 +1632,9 @@ private fun FieldInput(
     palette: BlockPalette,
     metrics: BlockMetrics,
     textStyle: TextStyle,
+    suggestions: List<String> = emptyList(),
+    selectedSuggestion: Int = 0,
+    onPickSuggestion: (String) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val requester = remember { FocusRequester() }
@@ -1573,18 +1642,24 @@ private fun FieldInput(
     val left = token.rect.left + inset + translation.x
     val top = token.rect.top + (token.rect.height - textHeight) / 2f + translation.y
     val width = (token.rect.width - inset * 2f).coerceAtLeast(metrics.minWidth)
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = textStyle.copy(color = palette.onBlock),
-        cursorBrush = SolidColor(palette.focusRing),
-        modifier = Modifier
-            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
-            .width(with(density) { width.toDp() })
-            .height(with(density) { textHeight.toDp() })
-            .focusRequester(requester),
-    )
+    Column(
+        modifier = Modifier.offset { IntOffset(left.roundToInt(), top.roundToInt()) },
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = textStyle.copy(color = palette.onBlock),
+            cursorBrush = SolidColor(palette.focusRing),
+            modifier = Modifier
+                .width(with(density) { width.toDp() })
+                .height(with(density) { textHeight.toDp() })
+                .focusRequester(requester),
+        )
+        if (suggestions.isNotEmpty()) {
+            CompletionStrip(suggestions, selectedSuggestion, onPickSuggestion)
+        }
+    }
     LaunchedEffect(target) { requester.requestFocus() }
 }
 
@@ -1598,25 +1673,74 @@ private fun SlotInput(
     palette: BlockPalette,
     metrics: BlockMetrics,
     textStyle: TextStyle,
+    suggestions: List<String> = emptyList(),
+    selectedSuggestion: Int = 0,
+    onPickSuggestion: (String) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val requester = remember { FocusRequester() }
     val left = ghost.rect.left + metrics.chipPaddingX + translation.x
     val top = ghost.rect.top + (ghost.rect.height - textHeight) / 2f + translation.y
     val width = (ghost.rect.width - metrics.chipPaddingX * 2f).coerceAtLeast(metrics.minWidth)
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = textStyle.copy(color = palette.onBlock),
-        cursorBrush = SolidColor(palette.focusRing),
-        modifier = Modifier
-            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
-            .width(with(density) { width.toDp() })
-            .height(with(density) { textHeight.toDp() })
-            .focusRequester(requester),
-    )
+    Column(
+        modifier = Modifier.offset { IntOffset(left.roundToInt(), top.roundToInt()) },
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = textStyle.copy(color = palette.onBlock),
+            cursorBrush = SolidColor(palette.focusRing),
+            modifier = Modifier
+                .width(with(density) { width.toDp() })
+                .height(with(density) { textHeight.toDp() })
+                .focusRequester(requester),
+        )
+        if (suggestions.isNotEmpty()) {
+            CompletionStrip(suggestions, selectedSuggestion, onPickSuggestion)
+        }
+    }
     LaunchedEffect(ghost) { requester.requestFocus() }
+}
+
+@Composable
+private fun CompletionStrip(suggestions: List<String>, selected: Int, onPick: (String) -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(12.dp),
+        shadowElevation = 4.dp,
+        modifier = Modifier.padding(top = 4.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(6.dp),
+        ) {
+            suggestions.forEachIndexed { index, name ->
+                val picked = index == selected
+                Surface(
+                    onClick = { onPick(name) },
+                    color = if (picked) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    contentColor = if (picked) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun blockText(block: BlockNode): String = buildString {

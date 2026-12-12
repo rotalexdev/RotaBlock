@@ -1121,6 +1121,12 @@ override it (that is a variation the plan refuses on purpose, `§4.1`).
 A field is a single line, so a vertical arrow always leaves it and a horizontal one leaves only when the caret
 already sits at that end.
 
+While a field or an explicitly opened slot input holds typed text, the document's own symbols matching
+that text are offered under the input: prefix matches first, then substring matches, in document order.
+Tapping one accepts it into the field or slot; the arrow keys arm and move that selection, `Enter`
+accepts only an armed selection and otherwise commits what was typed as the table says, and `Escape`
+disarms the selection before it reverts or clears.
+
 A delete never leaves behind the syntax that a removed block needed. A block that is the only content of a
 slot holding one child is deleted together with the nearest ancestor whose slot holds several children, and
 the root is never deleted, so no delete can produce text the grammar cannot parse. A `Backspace` in an

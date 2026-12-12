@@ -470,6 +470,7 @@ private fun EditorCanvas(
     BlockCanvas(
         tree = store.snapshot.tree,
         background = canvasBackground,
+        completionSymbols = store.symbols(),
         focus = store.focus,
         selection = store.selection,
         onFocus = { next -> store.focusOn(next) },
