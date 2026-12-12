@@ -65,6 +65,9 @@ internal fun InsertTray(
     categories: Map<BlockTemplate, SlotCategory?>,
     onPick: (BlockTemplate) -> Unit,
     modifier: Modifier = Modifier,
+    symbols: List<String> = emptyList(),
+    symbolCategory: SlotCategory = SlotCategory.NAME,
+    onPickSymbol: (String) -> Unit = {},
 ) {
     Surface(color = RotaBlockColors.outlineSurface, modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp)) {
@@ -89,7 +92,10 @@ internal fun InsertTray(
                 color = RotaBlockColors.mutedInk,
                 fontSize = 10.sp,
             )
-            Spacer(Modifier.height(10.dp))
+            if (symbols.isNotEmpty()) {
+                SymbolGrid(symbols = symbols, category = symbolCategory, onPick = onPickSymbol)
+                Spacer(Modifier.height(10.dp))
+            }
             TemplateGrid(templates = templates, categories = categories, onPick = onPick)
         }
     }
@@ -104,6 +110,9 @@ internal fun InsertSheet(
     onPick: (BlockTemplate) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    symbols: List<String> = emptyList(),
+    symbolCategory: SlotCategory = SlotCategory.NAME,
+    onPickSymbol: (String) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -126,12 +135,86 @@ internal fun InsertSheet(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (symbols.isNotEmpty()) {
+            SymbolGrid(
+                symbols = symbols,
+                category = symbolCategory,
+                onPick = onPickSymbol,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+        }
         TemplateGrid(
             templates = templates,
             categories = categories,
             onPick = onPick,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
         )
+    }
+}
+
+@Composable
+private fun SymbolGrid(
+    symbols: List<String>,
+    category: SlotCategory,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        Text(
+            text = "Symbols",
+            color = RotaBlockColors.mutedInk,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.sp,
+        )
+        for (row in symbols.chunked(2)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                for (name in row) {
+                    SymbolChip(
+                        name = name,
+                        category = category,
+                        onClick = { onPick(name) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SymbolChip(
+    name: String,
+    category: SlotCategory,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(7.dp),
+        modifier = modifier
+            .dragAndDropSource(transferData = {
+                templateTransferData(encodePalettePayload(PalettePayload.Parked(name, category)))
+            })
+            .height(34.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+            Text(
+                text = name,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

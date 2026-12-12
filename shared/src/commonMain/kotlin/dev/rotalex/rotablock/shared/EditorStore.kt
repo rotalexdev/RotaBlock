@@ -722,6 +722,40 @@ class EditorStore(
     }
 
     /**
+     * The names this document declares and uses, in the order they first appear.
+     *
+     * A name is every editable identifier field of the projection, so languages whose identifiers
+     * carry another role (JSON and YAML keys are `key`) contribute no symbols.
+     */
+    fun symbols(): List<String> {
+        val found = LinkedHashSet<String>()
+        fun visit(block: BlockNode) {
+            block.fields.forEach { field ->
+                if (field.editable && field.role == "name" && field.text.isNotBlank()) {
+                    found.add(field.text)
+                }
+            }
+            block.slots.forEach { slot -> slot.children.forEach(::visit) }
+        }
+        visit(snapshot.tree.root)
+        return found.toList()
+    }
+
+    /**
+     * Inserts the symbol [name] at [reference] as one undoable interaction, through the same
+     * replace-with-text path a typed hole takes, and focuses what it created.
+     *
+     * Nothing happens when the edit leaves the document unchanged.
+     */
+    fun insertSymbolAt(reference: SlotRef, name: String) {
+        commit()
+        val tree = advance(BlockEdit.ReplaceWithText(reference, name)) ?: return
+        val created = tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
+            ?.children?.getOrNull(reference.index)
+        focusOn(created?.let(::focusInside))
+    }
+
+    /**
      * Parks [block] in the scratch lane: copies its text there and deletes it from the document as
      * one undoable interaction.
      *
@@ -912,3 +946,10 @@ class EditorStore(
  * @property templates the accepted shapes, in the order the language declares them.
  */
 internal class InsertOffer(val reference: SlotRef, val templates: List<BlockTemplate>)
+
+/** Whether a slot of [category] may take an inserted symbol name. */
+internal fun symbolSlotAccepts(category: SlotCategory): Boolean =
+    category == SlotCategory.NAME ||
+        category == SlotCategory.EXPRESSION ||
+        category == SlotCategory.ARGUMENT ||
+        category == SlotCategory.OPAQUE

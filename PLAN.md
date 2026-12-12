@@ -284,7 +284,7 @@ contracts, so it is used as a transfer list, never as a port. What is taken, ada
 | Call-chain collapse (fluent chains as one block with `name`/`name1` fields and an argument slot per argument) | **Deferred to the languages that need it** (§8.8): it is a mapping decomposition choice, not an engine feature. |
 | Re-indentation of moved statements to their new depth (`reindent`, `indentAt`, `indentUnit`) | **Rejected for the engine**: whitespace is a per-language layout policy here (§6.7, D-21). A language whose layout needs re-indentation declares it in its policy; the compiler never guesses indentation. |
 | Counter-based block ids (`b0`, `b1`, …) | **Rejected**: ids are stable parse paths here (§6.4, D-19), because a counter invalidates focus, selection and drag state on every edit that precedes a block. |
-| Scratch stacks beside the file (`.platform/blocks/`), palette seeded from real projected blocks and symbols, outline pages per function, pan/zoom canvas | **Product surface, not contracts**: recorded as directions for the host (§9.11) only where they fit a document-per-file editor; nothing here enters `:core:*`. |
+| Scratch stacks beside the file (`.platform/blocks/`), palette seeded from real projected blocks and symbols, outline pages per function, pan/zoom canvas | **Product surface, not contracts**: recorded as directions for the host (§9.11) only where they fit a document-per-file editor; nothing here enters `:core:*`. Symbols seeded into the palette landed with `M-27`; outline pages per function remain a direction. |
 
 ### 4.8 Competitor pass, 2026-12: what is still missing
 
@@ -1262,7 +1262,9 @@ embedded bottom sheet, in the layout rather than over it, that lists the templat
 of the slot holding a focused block or field as a sibling after it, the focused document block's own
 container, or, with nothing focused, the document container's own templates at its end. Picking one inserts
 it at that position. A position that cannot take another child offers no button, and a document never takes
-a sibling.
+a sibling. Above the templates, the tray and the sheet also seed the names the document itself declares and
+uses, when the slot takes a value-like insert; picking or dragging one inserts that name at the position,
+and keys of JSON and YAML documents never appear there.
 
 On a side width the sidebar carries the insert tray above the outline, listing the same templates the sheet
 would offer, so nothing covers the canvas to insert.
@@ -1606,6 +1608,7 @@ text behaviour is unverified.
 | `M-24` | Palette search and categories | The tray and sheet group their templates by the category the slot accepts and filter by typing, without changing what the focused slot offers (§9.11): search narrows the offer, it never widens it | Landed: both palette surfaces search by id, kind and insertion text and group the offer by each template's declared category, unknown kinds last under More |
 | `M-25` | Blocks across documents | Copy and cut also offer their block's text to the platform clipboard, and paste accepts a clipboard payload in the block format from another document, validated exactly like the internal clipboard paste (`M-12`) | Landed: copy and cut write the block's text to the platform clipboard beside the internal one, and paste falls back to it — palette payloads insert as templates, other text enters at the focus offer and reconciles by reparse |
 | `M-26` | Patterns and samples | The library opens with starter patterns per format — small, valid, editable documents that demonstrate nesting, holes and errors — and a template can grow into a pattern: a named subtree inserted whole through the same insert path as a template | Landed: the library starts documents from named patterns per format (two JSON, one YAML, one Java, one Kotlin), each a valid editable document created through the same path as a blank one, in the project folder when a project is open |
+| `M-27` | Symbols in the palette | The tray and the sheet seed the identifier names the document itself declares and uses (§9.11), beside the templates the focused slot offers; picking or dragging one inserts that name at the offer through the same replace-with-text path as typed hole text, and a slot that takes no value-like insert seeds none | Landed: the store harvests editable `name`-role fields in document order without duplicates, the palette shows them above its templates for NAME, EXPRESSION, ARGUMENT and OPAQUE slots, drags carry the name in the slot's own category, and JSON/YAML keys never appear |
 | `M-18` | Scratch lane | Dropping a block outside an accepted position parks its text in the store's lane (outside the snapshot, never compiled or saved); parking is one undoable interaction, and a parked block can be taken back out by hand | Lane landed; a parked block goes back in at the focus with the paste validation, is discarded by hand, or is dragged back onto the canvas through the same palette drag substrate (M-10) |
 
 ---

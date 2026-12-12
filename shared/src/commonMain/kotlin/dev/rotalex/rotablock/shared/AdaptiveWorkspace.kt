@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
+import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.CanvasBackground
 import dev.rotalex.rotablock.ui.block.PalettePayload
@@ -68,12 +69,30 @@ internal fun AdaptiveWorkspace(
     BoxWithConstraints(modifier) {
         val rows = remember(store.snapshot.tree) { outlineRows(store.snapshot.tree.root) }
         val offer = store.insertOffer()
+        val slotCategory = offer?.let { candidate ->
+            store.snapshot.tree.block(candidate.reference.owner.id)
+                ?.slots?.getOrNull(candidate.reference.slotIndex)?.category
+        }
+        val symbols = remember(store.snapshot.tree, offer, slotCategory) {
+            if (offer != null && slotCategory != null && symbolSlotAccepts(slotCategory)) {
+                store.symbols()
+            } else {
+                emptyList()
+            }
+        }
+        val symbolCategory = if (slotCategory == SlotCategory.OPAQUE || slotCategory == null) {
+            SlotCategory.EXPRESSION
+        } else {
+            slotCategory
+        }
         var content by remember { mutableStateOf(ContentPane.Blocks) }
         var showOutline by remember { mutableStateOf(false) }
         when (val layout = workspaceLayout(maxWidth.value.toInt())) {
             WorkspaceLayout.Single -> SingleWorkspace(
                 store = store,
                 canvasBackground = canvasBackground,
+                symbols = symbols,
+                symbolCategory = symbolCategory,
                 rows = rows,
                 offer = offer,
                 content = content,
@@ -88,6 +107,8 @@ internal fun AdaptiveWorkspace(
             is WorkspaceLayout.Side -> SideWorkspace(
                 store = store,
                 canvasBackground = canvasBackground,
+                symbols = symbols,
+                symbolCategory = symbolCategory,
                 rows = rows,
                 offer = offer,
                 outlineWidthDp = layout.outlineWidthDp,
@@ -136,6 +157,8 @@ private val CompactPane.content: ContentPane
 private fun SingleWorkspace(
     store: EditorStore,
     canvasBackground: CanvasBackground,
+    symbols: List<String>,
+    symbolCategory: SlotCategory,
     rows: List<OutlineRow>,
     offer: InsertOffer?,
     content: ContentPane,
@@ -170,6 +193,12 @@ private fun SingleWorkspace(
                         store.insertTemplate(offer, template)
                     },
                     onDismiss = { inserting = false },
+                    symbols = symbols,
+                    symbolCategory = symbolCategory,
+                    onPickSymbol = { name ->
+                        inserting = false
+                        store.insertSymbolAt(offer.reference, name)
+                    },
                 )
             }
         },
@@ -266,6 +295,8 @@ private fun <T> PaneSegmentStrip(
 private fun SideWorkspace(
     store: EditorStore,
     canvasBackground: CanvasBackground,
+    symbols: List<String>,
+    symbolCategory: SlotCategory,
     rows: List<OutlineRow>,
     offer: InsertOffer?,
     outlineWidthDp: Int,
@@ -289,6 +320,9 @@ private fun SideWorkspace(
                     templates = offer.templates,
                     categories = offer.templates.associateWith { template -> store.templateCategory(template) },
                     onPick = { template -> store.insertTemplate(offer, template) },
+                    symbols = symbols,
+                    symbolCategory = symbolCategory,
+                    onPickSymbol = { name -> store.insertSymbolAt(offer.reference, name) },
                 )
                 HorizontalHairline()
             }
