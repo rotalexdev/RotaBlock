@@ -7,6 +7,7 @@ import dev.rotalex.rotablock.core.block.BlockField
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.block.FieldSpacing
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
