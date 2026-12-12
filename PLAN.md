@@ -1382,7 +1382,10 @@ a 2,000-member JSON document in the `:lang:json` test output (`JSON_BUDGET` line
 `DeviceBudgetProbeTest` in `:androidApp`, run on the reference device with `connectedAndroidTest`: it
 records, without asserting, the cold-start and keystroke median-of-five timings through the document
 store as `DEVICE_BUDGET` lines in the test log and in the app cache file `device-budget.txt`, to be
-copied into the review summary of the pull request that changes the measured path.
+copied into the review summary of the pull request that changes the measured path. The canvas keeps
+painting and semantics proportional to the visible region rather than the document: text widths are
+measured once per distinct token (`CachingTextSizer`), and blocks outside the scrolled viewport
+(with a margin) are neither painted nor exposed in the accessibility tree.
 
 ---
 

@@ -45,6 +45,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -190,7 +192,7 @@ fun BlockCanvas(
         )
     }
     val sizer = remember(measurer, textStyle) {
-        TextSizer { text, _ -> measurer.measure(text, textStyle).size.width.toFloat() }
+        CachingTextSizer(TextSizer { text, _ -> measurer.measure(text, textStyle).size.width.toFloat() })
     }
     var collapsedIds by remember { mutableStateOf<Set<BlockId>>(emptySet()) }
     val layout = remember(tree, sizer, metrics, collapsedIds) {
@@ -301,6 +303,7 @@ fun BlockCanvas(
     }
     val verticalScroll = rememberScrollState()
     val horizontalScroll = rememberScrollState()
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(layout, focus?.id) {
         val placed = focus?.id?.let { id -> findPlaced(layout.blocks, id) } ?: return@LaunchedEffect
         val padding = with(density) { 16.dp.toPx() }
@@ -665,6 +668,7 @@ fun BlockCanvas(
                     else -> false
                 }
             }
+            .onSizeChanged { size -> viewportSize = size }
             .verticalScroll(verticalScroll)
             .horizontalScroll(horizontalScroll)
             .padding(16.dp),
@@ -772,6 +776,14 @@ fun BlockCanvas(
                     ),
             ) {
                 val editing = fieldFocus
+                val visible = visibleContentRect(
+                    horizontalScroll.value,
+                    verticalScroll.value,
+                    viewportSize.width,
+                    viewportSize.height,
+                    with(density) { 16.dp.toPx() },
+                    CULL_MARGIN,
+                )
                 layout.blocks.forEach { block ->
                     paintBlock(
                         block,
@@ -782,6 +794,7 @@ fun BlockCanvas(
                         textStyle,
                         metrics,
                         skipIds = if (isDragging) draggingSkipIds() else emptySet(),
+                        visible = visible,
                     )
                 }
                 val keyboardTarget = liftedTarget
@@ -837,7 +850,7 @@ fun BlockCanvas(
                 }
                 val selected = selection?.let { blocksInSelection(layout, it).toSet() }.orEmpty()
                 if (selected.isNotEmpty()) {
-                    layout.blocks.forEach { block -> tintSelection(block, selected, palette, metrics) }
+                    layout.blocks.forEach { block -> tintSelection(block, selected, palette, metrics, visible) }
                 }
                 layout.ghost?.let { ghost ->
                     paintGhost(ghost, focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true, palette, measurer, textStyle, metrics)
@@ -845,6 +858,14 @@ fun BlockCanvas(
             }
             SemanticOverlay(
                 layout = layout,
+                visible = visibleContentRect(
+                    horizontalScroll.value,
+                    verticalScroll.value,
+                    viewportSize.width,
+                    viewportSize.height,
+                    with(density) { 16.dp.toPx() },
+                    CULL_MARGIN,
+                ),
                 onFocus = onFocus,
                 onContextMenu = { id ->
                     onFocus(BlockFocus.Block(id))
@@ -1108,11 +1129,13 @@ private fun DrawScope.tintSelection(
     selected: Set<BlockId>,
     palette: BlockPalette,
     metrics: BlockMetrics,
+    visible: Rect = Rect.Zero,
 ) {
+    if (!visible.overlaps(block.rect)) return
     if (block.block.id in selected) {
         drawPath(silhouetteOf(block, metrics), palette.focusGhost)
     } else {
-        block.children.forEach { child -> tintSelection(child, selected, palette, metrics) }
+        block.children.forEach { child -> tintSelection(child, selected, palette, metrics, visible) }
     }
 }
 
@@ -1125,8 +1148,10 @@ private fun DrawScope.paintBlock(
     textStyle: TextStyle,
     metrics: BlockMetrics,
     skipIds: Set<BlockId> = emptySet(),
+    visible: Rect = Rect.Zero,
 ) {
     if (block.block.id in skipIds) return
+    if (!visible.overlaps(block.rect)) return
     val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
     if (focus == BlockFocus.Block(block.block.id)) {
@@ -1146,7 +1171,7 @@ private fun DrawScope.paintBlock(
         paintGhost(ghost, focused, palette, measurer, textStyle, metrics)
     }
     block.children.forEach { child ->
-        paintBlock(child, focus, editing, palette, measurer, textStyle, metrics, skipIds = skipIds)
+        paintBlock(child, focus, editing, palette, measurer, textStyle, metrics, skipIds = skipIds, visible = visible)
     }
 }
 
@@ -1296,9 +1321,16 @@ private fun DrawScope.paintGhost(
 }
 
 @Composable
-private fun SemanticOverlay(layout: BlockLayout, onFocus: (BlockFocus?) -> Unit, onContextMenu: ((BlockId) -> Boolean)? = null) {
+private fun SemanticOverlay(
+    layout: BlockLayout,
+    visible: Rect,
+    onFocus: (BlockFocus?) -> Unit,
+    onContextMenu: ((BlockId) -> Boolean)? = null,
+) {
     val density = LocalDensity.current
-    val nodes = remember(layout) { semanticNodes(layout) }
+    val nodes = remember(layout, visible) {
+        semanticNodes(layout).filter { node -> visible.overlaps(node.rect) }
+    }
     nodes.forEach { node ->
         Box(
             modifier = Modifier
@@ -1499,3 +1531,22 @@ class FindBarState(
     val onPrevious: () -> Unit,
     val onClose: () -> Unit,
 )
+
+private val CULL_MARGIN = 256f
+
+internal fun visibleContentRect(
+    scrollX: Int,
+    scrollY: Int,
+    viewportWidth: Int,
+    viewportHeight: Int,
+    paddingPx: Float,
+    margin: Float,
+): Rect {
+    val left = scrollX - paddingPx - margin
+    val top = scrollY - paddingPx - margin
+    return Rect(left, top, left + viewportWidth + margin * 2, top + viewportHeight + margin * 2)
+}
+
+private fun Rect.overlaps(other: Rect): Boolean =
+    (width == 0f && height == 0f) ||
+        (right > other.left && left < other.right && bottom > other.top && top < other.bottom)

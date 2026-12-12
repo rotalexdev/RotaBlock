@@ -21,6 +21,22 @@ fun interface TextSizer {
 }
 
 /**
+ * A [TextSizer] that measures each text in each style at most once.
+ *
+ * Layout measures every token of every block on every pass, and documents repeat most of their
+ * tokens: keys, braces, numbers. Measuring once per distinct text per style keeps a whole-document
+ * layout proportional to the number of distinct tokens instead of the document size.
+ *
+ * @property delegate the sizer consulted on a cache miss.
+ */
+class CachingTextSizer(private val delegate: TextSizer) : TextSizer {
+    private val cache = mutableMapOf<Pair<String, BlockTextStyle>, Float>()
+
+    override fun width(text: String, style: BlockTextStyle): Float =
+        cache.getOrPut(text to style) { delegate.width(text, style) }
+}
+
+/**
  * The geometry of the block surface, derived from one unit.
  *
  * Every measurement is an integer multiple of [grid], which is the property that makes a stack line up
