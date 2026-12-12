@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class EditorStoreFileHeaderTest {
     private fun collect(block: BlockNode, into: MutableList<BlockNode>) {
         into += block
-        block.slots.forEach { slot -> slot.children.forEach(::collect) }
+        block.slots.forEach { slot -> slot.children.forEach { child -> collect(child, into) } }
     }
 
     private fun blocksOfKind(tree: BlockTree, suffix: String): List<BlockNode> {
