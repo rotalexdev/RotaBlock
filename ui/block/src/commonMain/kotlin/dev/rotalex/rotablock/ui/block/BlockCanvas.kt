@@ -1486,11 +1486,11 @@ private fun TrashZone(
     modifier: Modifier = Modifier,
 ) {
     val background = if (highlighted) {
-        MaterialTheme.colorScheme.errorContainer
+        MaterialTheme.colorScheme.error
     } else {
         MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
     }
-    val ink = if (highlighted) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f)
+    val ink = if (highlighted) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier

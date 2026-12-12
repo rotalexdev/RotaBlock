@@ -104,6 +104,44 @@ internal fun OutlineGlyph(tint: Color) {
 }
 
 @Composable
+internal fun UndoGlyph(tint: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.8f * u, cap = StrokeCap.Round)
+        drawArc(
+            color = tint,
+            startAngle = -40f,
+            sweepAngle = 220f,
+            useCenter = false,
+            topLeft = Offset(5f * u, 5f * u),
+            size = androidx.compose.ui.geometry.Size(15f * u, 14f * u),
+            style = stroke,
+        )
+        drawLine(tint, Offset(6f * u, 4f * u), Offset(5.5f * u, 10f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+        drawLine(tint, Offset(6f * u, 4f * u), Offset(11f * u, 6.5f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+internal fun RedoGlyph(tint: Color) {
+    Canvas(Modifier.size(18.dp)) {
+        val u = size.minDimension / 24f
+        val stroke = Stroke(width = 1.8f * u, cap = StrokeCap.Round)
+        drawArc(
+            color = tint,
+            startAngle = 220f,
+            sweepAngle = 220f,
+            useCenter = false,
+            topLeft = Offset(4f * u, 5f * u),
+            size = androidx.compose.ui.geometry.Size(15f * u, 14f * u),
+            style = stroke,
+        )
+        drawLine(tint, Offset(18f * u, 4f * u), Offset(18.5f * u, 10f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+        drawLine(tint, Offset(18f * u, 4f * u), Offset(13f * u, 6.5f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
 internal fun BackGlyph(tint: Color) {
     Canvas(Modifier.size(16.dp)) {
         val u = size.minDimension / 24f

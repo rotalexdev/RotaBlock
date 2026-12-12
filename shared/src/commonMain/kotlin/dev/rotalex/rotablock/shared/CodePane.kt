@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,11 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun CodePane(store: EditorStore, bottomInset: Dp = 0.dp, modifier: Modifier = Modifier) {
     var draft by remember(store) { mutableStateOf(TextFieldValue(store.snapshot.text)) }
+    LaunchedEffect(store.snapshot.version) {
+        if (draft.text != store.snapshot.text) {
+            draft = TextFieldValue(store.snapshot.text)
+        }
+    }
     val dirty = draft.text != store.snapshot.text
     val lines = remember(draft.text) { draft.text.lines() }
     Surface(color = RotaBlockColors.codeSurface, modifier = modifier) {
