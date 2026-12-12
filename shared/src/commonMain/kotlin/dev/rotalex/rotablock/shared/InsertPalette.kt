@@ -4,6 +4,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -103,45 +105,33 @@ internal fun InsertSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-        shadowElevation = 16.dp,
-        modifier = modifier.fillMaxWidth(),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
-            Surface(
-                color = RotaBlockColors.hairline,
-                shape = RoundedCornerShape(2.dp),
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 32.dp, height = 4.dp),
-            ) {}
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Insert block",
-                    color = RotaBlockColors.strongInk,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close")
-                }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "Tap a shape to insert it at the focused position.",
-                color = RotaBlockColors.mutedInk,
-                fontSize = 11.sp,
+                text = "Insert block",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
             )
-            TemplateGrid(
-                templates = templates,
-                categories = categories,
-                onPick = onPick,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
-            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Filled.Close, contentDescription = "Close")
+            }
         }
+        Text(
+            text = "Tap a shape to insert it at the focused position.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TemplateGrid(
+            templates = templates,
+            categories = categories,
+            onPick = onPick,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+        )
     }
 }
 

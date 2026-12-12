@@ -1257,8 +1257,8 @@ draft through the same reparse loop as a file open, Revert restores the committe
 discards an unapplied draft. A field being typed into on the blocks pane reaches the text pane only when the
 field is committed, never while its draft is open.
 
-On a compact width the blocks pane carries an insert button over its bottom end. The button opens a sheet
-that lists the templates the current position accepts: a focused empty slot's own templates, the templates
+On a compact width the blocks pane carries an insert button over its bottom end. The button opens an
+embedded bottom sheet, in the layout rather than over it, that lists the templates the current position accepts: a focused empty slot's own templates, the templates
 of the slot holding a focused block or field as a sibling after it, the focused document block's own
 container, or, with nothing focused, the document container's own templates at its end. Picking one inserts
 it at that position. A position that cannot take another child offers no button, and a document never takes
