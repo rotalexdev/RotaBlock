@@ -1187,8 +1187,12 @@ not listed again, because the ancestor covers the same text.
 
 - A drag source is a block, painted whole under the pointer for the duration of the drag, with its own
   place left empty. The drop target is a slot position.
-- While dragging, a small insertion marker appears only at a position that accepts the dragged block's
-  category (`I-9`): acceptance is the marker, and an incompatible position shows no marker at all.
+- While dragging, an insertion marker appears only at a position that accepts the dragged block's
+  category (`I-9`): acceptance is the marker, and an incompatible position shows no marker at all. The
+  painting layout opens a gap of the dragged block's height at that position, so the list shows where it
+  would land; every empty slot that would accept the block is highlighted for the duration of the drag,
+  and the carried block paints with a soft shadow under its silhouette. Hit testing keeps reading the
+  unopened layout, so the opened gap never feeds back into the target it came from.
 - A drop emits one `Move`. A pointer released over the trash removes the block (`Delete`); undo (§7.5)
   is its only recovery. A drop that the layout policy cannot express as two disjoint edits is refused in
   the UI, never approximated.
