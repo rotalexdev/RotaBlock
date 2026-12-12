@@ -290,6 +290,18 @@ fun BlockCanvas(
     val slotFocus = focus as? BlockFocus.Slot
     val slotGhost = slotFocus?.let { slot -> focusedGhost(layout, slot) }
     var slotValue by remember(slotFocus) { mutableStateOf(TextFieldValue("")) }
+    var slotEditingFor by remember { mutableStateOf<BlockFocus.Slot?>(null) }
+    LaunchedEffect(slotFocus) {
+        if (slotFocus != slotEditingFor) slotEditingFor = null
+    }
+    val slotInputOpen = slotInputVisible(slotEditingFor, slotFocus, slotGhost != null)
+    val dragRoots = if (draggingRange != null) {
+        placedRange(layout.blocks, draggingRange!!)
+    } else {
+        draggedPlaced?.let { placed -> listOf(placed) } ?: emptyList()
+    }
+    val fieldTranslation = fieldFocus?.id?.let { id -> inputDragOffset(dragRoots, id, dragOffset) } ?: Offset.Zero
+    val slotTranslation = slotFocus?.id?.let { id -> inputDragOffset(dragRoots, id, dragOffset) } ?: Offset.Zero
     fun draggingSkipIds(): Set<BlockId> {
         val range = draggingRange ?: return dragged?.let { setOf(it) } ?: emptySet()
         return placedRange(layout.blocks, range).map { placed -> placed.block.id }.toSet()
@@ -445,10 +457,16 @@ fun BlockCanvas(
                         }
                         is EnterIntent.InsertInto -> {
                             when {
+                                !slotInputOpen -> slotFocus?.let { slotEditingFor = it }
                                 commitWaitsForComposition(slotValue) -> Unit
-                                slotFocus != null && slotValue.text.isNotEmpty() ->
+                                slotFocus != null && slotValue.text.isNotEmpty() -> {
+                                    slotEditingFor = null
                                     onReplaceWithText(slotFocus.id, slotFocus.index, slotValue.text)
-                                else -> onInsertInto(intent.owner, intent.slot)
+                                }
+                                else -> {
+                                    slotEditingFor = null
+                                    onInsertInto(intent.owner, intent.slot)
+                                }
                             }
                             true
                         }
@@ -692,7 +710,9 @@ fun BlockCanvas(
                         detectTapGestures(
                             onTap = { point ->
                                 focusRequester.requestFocus()
-                                onFocus(focusAt(layout, point))
+                                val target = focusAt(layout, point)
+                                if (target is BlockFocus.Slot) slotEditingFor = target
+                                onFocus(target)
                             },
                             onLongPress = { point ->
                                 val target = focusAt(layout, point)
@@ -870,7 +890,10 @@ fun BlockCanvas(
                     with(density) { 16.dp.toPx() },
                     CULL_MARGIN,
                 ),
-                onFocus = onFocus,
+                onFocus = { next ->
+                    if (next is BlockFocus.Slot) slotEditingFor = next
+                    onFocus(next)
+                },
                 onContextMenu = { id ->
                     onFocus(BlockFocus.Block(id))
                     menuBlock = id
@@ -880,9 +903,10 @@ fun BlockCanvas(
                     true
                 },
             )
-            if (slotFocus != null && slotGhost != null) {
+            if (slotInputOpen && slotGhost != null) {
                 SlotInput(
                     ghost = slotGhost,
+                    translation = slotTranslation,
                     value = slotValue,
                     textHeight = textHeight,
                     onValueChange = { next -> slotValue = next },
@@ -895,6 +919,7 @@ fun BlockCanvas(
                 FieldInput(
                     target = fieldFocus,
                     token = fieldToken,
+                    translation = fieldTranslation,
                     value = value,
                     textHeight = textHeight,
                     onValueChange = { next ->
@@ -1468,6 +1493,7 @@ private fun SemanticOverlay(
 private fun FieldInput(
     target: BlockFocus.Field,
     token: PlacedToken,
+    translation: Offset,
     value: TextFieldValue,
     textHeight: Int,
     onValueChange: (TextFieldValue) -> Unit,
@@ -1478,8 +1504,8 @@ private fun FieldInput(
     val density = LocalDensity.current
     val requester = remember { FocusRequester() }
     val inset = if (token.chip) metrics.chipPaddingX + token.lead else 0f
-    val left = token.rect.left + inset
-    val top = token.rect.top + (token.rect.height - textHeight) / 2f
+    val left = token.rect.left + inset + translation.x
+    val top = token.rect.top + (token.rect.height - textHeight) / 2f + translation.y
     val width = (token.rect.width - inset * 2f).coerceAtLeast(metrics.minWidth)
     BasicTextField(
         value = value,
@@ -1499,6 +1525,7 @@ private fun FieldInput(
 @Composable
 private fun SlotInput(
     ghost: PlacedGhost,
+    translation: Offset,
     value: TextFieldValue,
     textHeight: Int,
     onValueChange: (TextFieldValue) -> Unit,
@@ -1508,8 +1535,8 @@ private fun SlotInput(
 ) {
     val density = LocalDensity.current
     val requester = remember { FocusRequester() }
-    val left = ghost.rect.left + metrics.chipPaddingX
-    val top = ghost.rect.top + (ghost.rect.height - textHeight) / 2f
+    val left = ghost.rect.left + metrics.chipPaddingX + translation.x
+    val top = ghost.rect.top + (ghost.rect.height - textHeight) / 2f + translation.y
     val width = (ghost.rect.width - metrics.chipPaddingX * 2f).coerceAtLeast(metrics.minWidth)
     BasicTextField(
         value = value,

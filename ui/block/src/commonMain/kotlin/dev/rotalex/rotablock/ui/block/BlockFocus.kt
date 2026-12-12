@@ -471,3 +471,30 @@ internal fun PlacedGhost.names(focus: BlockFocus.Slot): Boolean =
 /** Whether this token paints [focus]. */
 internal fun PlacedToken.names(focus: BlockFocus.Field): Boolean =
     blockId == focus.id && fieldIndex == focus.index
+
+/** Whether this block or one block inside it carries [id]. */
+internal fun PlacedBlock.subtreeContains(id: BlockId): Boolean =
+    block.id == id || children.any { child -> child.subtreeContains(id) }
+
+/**
+ * The offset an editing input must follow while its block is being dragged: [dragOffset] when
+ * [targetId] rides inside one of the dragged [roots], and nothing otherwise, so the input stays
+ * glued to the block it edits instead of marking the place the block was taken from.
+ */
+internal fun inputDragOffset(roots: List<PlacedBlock>, targetId: BlockId, dragOffset: Offset): Offset =
+    if (dragOffset == Offset.Zero || roots.none { root -> root.subtreeContains(targetId) }) {
+        Offset.Zero
+    } else {
+        dragOffset
+    }
+
+/**
+ * Whether the slot text input may show: only for the slot the user explicitly asked to edit, never
+ * for a slot focus that merely arrived by navigation or by being re-anchored after an edit, so an
+ * emptied document is left with its ghost and no stray input.
+ */
+internal fun slotInputVisible(
+    editingFor: BlockFocus.Slot?,
+    slotFocus: BlockFocus.Slot?,
+    hasGhost: Boolean,
+): Boolean = editingFor != null && editingFor == slotFocus && hasGhost
