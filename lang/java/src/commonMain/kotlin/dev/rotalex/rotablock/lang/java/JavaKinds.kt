@@ -56,6 +56,7 @@ internal object JavaKinds {
     val LINE_COMMENT: NodeKind = NodeKind("java.line_comment")
     val BLOCK_COMMENT: NodeKind = NodeKind("java.block_comment")
     val VARIABLE_DECLARATOR: NodeKind = NodeKind("java.variable_declarator")
+    val IMPORT_DECLARATION: NodeKind = NodeKind("java.import_declaration")
     val IDENTIFIER: NodeKind = NodeKind("java.identifier")
     val ARGUMENT_LIST: NodeKind = NodeKind("java.argument_list")
     val DECIMAL_INTEGER_LITERAL: NodeKind = NodeKind("java.decimal_integer_literal")
@@ -92,6 +93,7 @@ internal object JavaKinds {
     )
 
     val declarations: Set<NodeKind> = setOf(
+        IMPORT_DECLARATION,
         CLASS_DECLARATION, INTERFACE_DECLARATION, ENUM_DECLARATION, RECORD_DECLARATION,
         METHOD_DECLARATION, CONSTRUCTOR_DECLARATION, FIELD_DECLARATION, CONSTANT_DECLARATION,
         LOCAL_VARIABLE_DECLARATION,

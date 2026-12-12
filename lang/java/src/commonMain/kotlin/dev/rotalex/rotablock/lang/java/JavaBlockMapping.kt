@@ -58,7 +58,7 @@ class JavaBlockMapping : BlockMapping {
 
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
         NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
-        JavaKinds.PROGRAM -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
+        JavaKinds.PROGRAM -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE), label = "Java file")
         JavaKinds.CLASS_BODY, JavaKinds.INTERFACE_BODY, JavaKinds.ENUM_BODY -> {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         }
@@ -584,6 +584,7 @@ class JavaBlockMapping : BlockMapping {
         context: ProjectionContext,
         category: SlotCategory,
         templates: List<BlockTemplate>,
+        label: String? = null,
     ): BlockNode {
         val children = node.children
         val start = node.range.start
@@ -601,7 +602,7 @@ class JavaBlockMapping : BlockMapping {
                     ),
                 ),
             )
-            return context.block(node.kind, node.range, parts, anchor = node)
+            return context.block(node.kind, node.range, parts, anchor = node, label = label)
         }
         val first = children.first()
         val last = children.last()
@@ -618,7 +619,7 @@ class JavaBlockMapping : BlockMapping {
             ),
             BlockPart.Field(context.field("close", slice(context, last.range.end, end), editable = false)),
         )
-        return context.block(node.kind, node.range, parts, anchor = node)
+        return context.block(node.kind, node.range, parts, anchor = node, label = label)
     }
 
     private fun slice(context: ProjectionContext, start: Int, end: Int): String =

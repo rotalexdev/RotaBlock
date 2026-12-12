@@ -721,14 +721,24 @@ fun BlockCanvas(
                         detectDragGestures(
                             onDragStart = { point ->
                                 val picked = focusAt(layout, point)?.id
+                                val pickedBlock = picked?.let { id -> tree.block(id) }
+                                val isFileHeader = pickedBlock != null &&
+                                    pickedBlock.kind.id in FILE_CONTAINER_KINDS &&
+                                    tree.root.slots.any { slot ->
+                                        slot.children.any { child -> child.id == picked }
+                                    }
                                 val range = selectionRangeOffer()
-                                draggingRange = range?.takeIf { candidate ->
-                                    picked != null &&
-                                        placedRange(layout.blocks, candidate).any { placed ->
-                                            placed.block.id == picked
-                                        }
+                                draggingRange = if (isFileHeader) {
+                                    null
+                                } else {
+                                    range?.takeIf { candidate ->
+                                        picked != null &&
+                                            placedRange(layout.blocks, candidate).any { placed ->
+                                                placed.block.id == picked
+                                            }
+                                    }
                                 }
-                                dragged = draggingRange?.first ?: picked
+                                dragged = if (isFileHeader) null else draggingRange?.first ?: picked
                                 dragOrigin = point
                                 dragPoint = point
                                 isDragging = true
@@ -1602,6 +1612,8 @@ class FindBarState(
 )
 
 private val CULL_MARGIN = 256f
+
+private val FILE_CONTAINER_KINDS = setOf("java.program", "kotlin.source_file")
 
 internal fun visibleContentRect(
     scrollX: Int,

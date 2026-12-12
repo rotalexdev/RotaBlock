@@ -1042,6 +1042,9 @@ Decomposition decisions carried over, restated in this plan's terms:
 - **Layout stays with the language.** Moving a run re-indents only if the language's layout policy
   says so (§6.7); the compiler never synthesizes indentation, and a statement list's separator is the
   policy's line-break rule, so a moved statement keeps its own text verbatim.
+- **The file is the hat.** The compilation unit / source file container is the one static block of the
+  page: labeled `Java file` / `Kotlin file`, never draggable and never deletable, while everything
+  inside it — package, imports, declarations — stays an ordinary movable block.
 
 Acceptance for each of Java and Kotlin is the same bar as §8.4: the three conformance suites (§8.6),
 golden tests for every edit intent the language supports, and byte-for-byte round-trip of untouched
