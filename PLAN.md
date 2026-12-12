@@ -1246,8 +1246,8 @@ The workspace decides its pane arrangement from the width it is given, never fro
 on, so one rule holds in a resized desktop window and on a phone that rotates.
 
 - Below 600dp the workspace shows one pane at a time, the blocks, the document text or the outline, and
-  the switch floating over the bottom of the workspace selects which. The blocks are the pane a compact
-  width shows first.
+  an integrated navigation bar at the bottom of the workspace selects which. The blocks are the pane a
+  compact width shows first.
 - From 600dp to 839dp the outline sits beside the canvas and is 200dp wide.
 - From 840dp the outline sits beside the canvas and is 244dp wide.
 
@@ -1276,14 +1276,19 @@ the accessibility tree (§9.9), so the same navigation works without a pointer.
 
 The surface draws edge to edge on every platform. The host enables edge-to-edge on Android and the
 surface pads its content by the safe drawing insets, so the top bar sits below the status bar and the
-floating controls above the navigation bar; on a desktop window those insets are zero. The top bar names
-the open document and the format and block count of the projection, and carries the open and save actions.
+navigation bars consume the bottom inset; on a desktop window those insets are zero. The editor top bar
+names the open document and the format and block count of the projection, and carries the undo, redo
+and save actions beside a menu of its own.
 
-The host opens on a document library, not on the sample document: a Navigation3 back stack holds the
-library and one editor entry per open document. From the library the user creates a document (choosing
-its format), opens a file into a new session document, reopens any session document, or removes one.
-Leaving the editor commits its text back to the library entry, so reopening it in the same session
-shows the edits. The theme is Material3 Expressive over the host color scheme.
+The host opens on a navigation bar with two destinations, the document library and the project
+folder, each under a top app bar whose overflow menu reaches Settings and About. A Navigation3 back
+stack holds one of those destinations as its root and pushes the editor, Settings and About above
+it; opening the editor leaves the navigation bar behind entirely. From the library the user creates
+a document (choosing its format), opens a file into a new session document, reopens any session
+document, or removes one; from Projects the user opens a folder once, lists its supported files and
+creates inside it. Leaving the editor commits its text back to the library entry, so reopening it in
+the same session shows the edits. The theme is Material3 Expressive over the host color scheme, and
+Settings can force it light or dark instead of following the device.
 
 ---
 

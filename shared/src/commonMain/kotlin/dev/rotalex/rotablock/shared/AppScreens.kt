@@ -9,20 +9,40 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -54,8 +74,23 @@ sealed interface RotaBlockScreen {
     /** The library of session documents. */
     data object Documents : RotaBlockScreen
 
+    /** The folder of documents on disk that the session works against. */
+    data object Projects : RotaBlockScreen
+
+    /** The application settings. */
+    data object Settings : RotaBlockScreen
+
+    /** What the application is and the formats it edits. */
+    data object About : RotaBlockScreen
+
     /** The editor showing the document with this id. */
     data class Editor(val documentId: String) : RotaBlockScreen
+}
+
+/** Makes [tab] the back stack root, dropping every screen pushed above it. */
+internal fun selectTab(backStack: MutableList<RotaBlockScreen>, tab: RotaBlockScreen) {
+    while (backStack.size > 1) backStack.removeLastOrNull()
+    if (backStack.isEmpty()) backStack.add(tab) else backStack[0] = tab
 }
 
 /** One document held by the session: its name, its language, and its last committed text. */
@@ -148,32 +183,30 @@ internal fun starterText(language: LanguageId): String = when (language) {
 @Composable
 internal fun DocumentsScreen(
     documents: List<SessionDocument>,
-    projectName: String?,
-    projectFiles: List<PlatformFile>,
     onOpen: (String) -> Unit,
     onNew: (LanguageId) -> Unit,
     onOpenFile: () -> Unit,
     onRemove: (String) -> Unit,
-    onOpenProject: () -> Unit,
-    onCloseProject: () -> Unit,
-    onOpenProjectFile: (PlatformFile) -> Unit,
     onNewPattern: (DocumentPattern) -> Unit,
+    onSelectTab: (RotaBlockScreen) -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
 ) {
     var format by remember { mutableStateOf(TreeSitterJson.id) }
+    Scaffold(
+        topBar = {
+            AppTopBar(
+                title = "RotaBlock",
+                subtitle = "Block editor for JSON, YAML, Java and Kotlin",
+                onSettings = onSettings,
+                onAbout = onAbout,
+            )
+        },
+        bottomBar = { AppNavigationBar(RotaBlockScreen.Documents, onSelectTab) },
+    ) { padding ->
     Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Text(
-            text = "RotaBlock",
-            style = MaterialTheme.typography.headlineLarge,
-            color = RotaBlockColors.strongInk,
-        )
-        Text(
-            text = "Block editor for JSON, YAML, Java and Kotlin",
-            style = MaterialTheme.typography.bodyMedium,
-            color = RotaBlockColors.mutedInk,
-        )
-        Spacer(Modifier.height(20.dp))
         Text(
             text = "New document",
             style = MaterialTheme.typography.titleMedium,
@@ -226,50 +259,6 @@ internal fun DocumentsScreen(
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (projectName != null) "Project · $projectName" else "Project",
-                style = MaterialTheme.typography.titleMedium,
-                color = RotaBlockColors.strongInk,
-                modifier = Modifier.weight(1f),
-            )
-            if (projectName != null) {
-                TextButton(onClick = onCloseProject) { Text("Close project") }
-            } else {
-                TextButton(onClick = onOpenProject) { Text("Open project") }
-            }
-        }
-        if (projectName != null) {
-            if (projectFiles.isEmpty()) {
-                Text(
-                    text = "No supported documents in this folder yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RotaBlockColors.mutedInk,
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    projectFiles.forEach { file ->
-                        Surface(
-                            color = RotaBlockColors.outlineSurface,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().clickable { onOpenProjectFile(file) },
-                        ) {
-                            Text(
-                                text = file.name,
-                                color = RotaBlockColors.strongInk,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
         Text(
             text = "Documents",
             style = MaterialTheme.typography.titleMedium,
@@ -321,6 +310,281 @@ internal fun DocumentsScreen(
             }
         }
     }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AppTopBar(
+    title: String,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                subtitle?.let { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        navigationIcon = {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                }
+            }
+        },
+        actions = {
+            OverflowMenu(onSettings = onSettings, onAbout = onAbout)
+        },
+    )
+}
+
+@Composable
+private fun OverflowMenu(onSettings: () -> Unit, onAbout: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onSettings()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("About") },
+                leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onAbout()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AppNavigationBar(current: RotaBlockScreen, onSelectTab: (RotaBlockScreen) -> Unit) {
+    NavigationBar {
+        NavigationBarItem(
+            selected = current == RotaBlockScreen.Documents,
+            onClick = { onSelectTab(RotaBlockScreen.Documents) },
+            icon = { Icon(Icons.Filled.Description, contentDescription = "Documents") },
+            label = { Text("Documents") },
+        )
+        NavigationBarItem(
+            selected = current == RotaBlockScreen.Projects,
+            onClick = { onSelectTab(RotaBlockScreen.Projects) },
+            icon = { Icon(Icons.Filled.FolderOpen, contentDescription = "Projects") },
+            label = { Text("Projects") },
+        )
+    }
+}
+
+@Composable
+internal fun ProjectsScreen(
+    projectName: String?,
+    projectFiles: List<PlatformFile>,
+    onOpenProject: () -> Unit,
+    onCloseProject: () -> Unit,
+    onOpenProjectFile: (PlatformFile) -> Unit,
+    onSelectTab: (RotaBlockScreen) -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            AppTopBar(
+                title = "Projects",
+                subtitle = projectName?.let { name -> "Folder · $name" },
+                onSettings = onSettings,
+                onAbout = onAbout,
+            )
+        },
+        bottomBar = { AppNavigationBar(RotaBlockScreen.Projects, onSelectTab) },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            if (projectName == null) {
+                Text(
+                    text = "No project open. Open a folder to work against the files on disk:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onOpenProject) { Text("Open project") }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = projectName,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    TextButton(onClick = onCloseProject) { Text("Close project") }
+                }
+                Spacer(Modifier.height(8.dp))
+                if (projectFiles.isEmpty()) {
+                    Text(
+                        text = "No supported documents in this folder yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(projectFiles, key = { file -> file.path }) { file ->
+                            Surface(
+                                color = RotaBlockColors.outlineSurface,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().clickable { onOpenProjectFile(file) },
+                            ) {
+                                Text(
+                                    text = file.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = RotaBlockColors.strongInk,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsScreen(
+    themeMode: ThemeMode,
+    onThemeMode: (ThemeMode) -> Unit,
+    onBack: () -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            AppTopBar(title = "Settings", onBack = onBack, onSettings = onSettings, onAbout = onAbout)
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Text(
+                text = "Theme",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Choose how RotaBlock colors itself.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            ThemeMode.entries.forEach { mode ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { onThemeMode(mode) }.padding(vertical = 6.dp),
+                ) {
+                    RadioButton(selected = themeMode == mode, onClick = { onThemeMode(mode) })
+                    Column {
+                        Text(text = themeModeLabel(mode), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = themeModeDescription(mode),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun themeModeLabel(mode: ThemeMode): String = when (mode) {
+    ThemeMode.System -> "System"
+    ThemeMode.Light -> "Light"
+    ThemeMode.Dark -> "Dark"
+}
+
+internal fun themeModeDescription(mode: ThemeMode): String = when (mode) {
+    ThemeMode.System -> "Follow the device setting"
+    ThemeMode.Light -> "Always light"
+    ThemeMode.Dark -> "Always dark"
+}
+
+@Composable
+internal fun AboutScreen(
+    onBack: () -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            AppTopBar(title = "About", onBack = onBack, onSettings = onSettings, onAbout = onAbout)
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Text(
+                text = "RotaBlock",
+                style = MaterialTheme.typography.headlineLarge,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "A block editor for JSON, YAML, Java and Kotlin.",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Text is the source of truth: blocks are a live projection of the document, " +
+                    "and every block edit compiles back into a minimal text edit.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Formats",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(8.dp))
+            documentFormats.forEach { language ->
+                ListItem(
+                    headlineContent = { Text(formatLabel(language)) },
+                    supportingContent = { Text(fileExtension(language)) },
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -329,6 +593,8 @@ internal fun DocumentEditorScreen(
     onBack: () -> Unit,
     onPersist: (String) -> Unit,
     onSavedFile: (PlatformFile) -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
 ) {
     val store = remember(document.id) { EditorStore(document.text, language = document.language) }
     DisposableEffect(store) {
@@ -347,11 +613,13 @@ internal fun DocumentEditorScreen(
         outlineRows(store.snapshot.tree.root).sumOf { row -> row.descendantCount }
     }
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(modifier = Modifier.fillMaxSize()) {
             DocumentToolbar(
                 name = document.name,
                 detail = "${formatLabel(document.language)} · $blockCount blocks",
                 onBack = onBack,
+                onSettings = onSettings,
+                onAbout = onAbout,
                 onUndo = { store.undo() },
                 onRedo = { store.redo() },
                 onSave = {
@@ -377,6 +645,7 @@ internal fun DocumentEditorScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DocumentToolbar(
     name: String,
@@ -385,31 +654,43 @@ private fun DocumentToolbar(
     onSave: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().height(54.dp).padding(start = 6.dp, end = 10.dp),
-    ) {
-        EditorIconAction(label = "Back", onClick = onBack) { tint -> BackGlyph(tint) }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = name,
-                color = RotaBlockColors.strongInk,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = detail,
-                color = RotaBlockColors.mutedInk,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        EditorIconAction(label = "Undo", onClick = onUndo) { tint -> UndoGlyph(tint) }
-        EditorIconAction(label = "Redo", onClick = onRedo) { tint -> RedoGlyph(tint) }
-        EditorIconAction(label = "Save", onClick = onSave) { tint -> SaveGlyph(tint) }
-    }
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+            }
+        },
+        actions = {
+            IconButton(onClick = onUndo) {
+                Icon(Icons.Filled.Undo, contentDescription = "Undo")
+            }
+            IconButton(onClick = onRedo) {
+                Icon(Icons.Filled.Redo, contentDescription = "Redo")
+            }
+            IconButton(onClick = onSave) {
+                Icon(Icons.Filled.Save, contentDescription = "Save")
+            }
+            OverflowMenu(onSettings = onSettings, onAbout = onAbout)
+        },
+    )
 }

@@ -1,6 +1,5 @@
 package dev.rotalex.rotablock.shared
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropSource
@@ -19,10 +18,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,12 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
@@ -87,7 +86,7 @@ internal fun AdaptiveWorkspace(store: EditorStore, modifier: Modifier = Modifier
     }
 }
 
-private val FLOATING_CONTROLS_INSET = 64.dp
+private val CONTENT_BOTTOM_INSET = 0.dp
 
 private val COMPACT_CANVAS_ORIGIN_START = 8.dp
 private val COMPACT_CANVAS_ORIGIN_TOP = 8.dp
@@ -129,7 +128,8 @@ private fun SingleWorkspace(
 ) {
     var inserting by remember { mutableStateOf(false) }
     val blocksShown = !showOutline && content == ContentPane.Blocks
-    Box(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         when {
             showOutline -> OutlinePane(
                 rows = rows,
@@ -138,12 +138,12 @@ private fun SingleWorkspace(
                     store.focusOn(BlockFocus.Block(id))
                     onSelect(CompactPane.Blocks)
                 },
-                bottomInset = FLOATING_CONTROLS_INSET,
+                bottomInset = CONTENT_BOTTOM_INSET,
                 modifier = Modifier.fillMaxSize(),
             )
             content == ContentPane.Code -> CodePane(
                 store = store,
-                bottomInset = FLOATING_CONTROLS_INSET,
+                bottomInset = CONTENT_BOTTOM_INSET,
                 modifier = Modifier.fillMaxSize(),
             )
             else -> Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -153,7 +153,7 @@ private fun SingleWorkspace(
                     modifier = Modifier.fillMaxSize().padding(
                         start = COMPACT_CANVAS_ORIGIN_START,
                         top = COMPACT_CANVAS_ORIGIN_TOP,
-                        bottom = FLOATING_CONTROLS_INSET,
+                        bottom = CONTENT_BOTTOM_INSET,
                     ),
                 )
             }
@@ -162,25 +162,6 @@ private fun SingleWorkspace(
             InsertButton(
                 onClick = { inserting = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp),
-            )
-        }
-        if (!inserting) {
-            GlyphSwitch(
-                options = CompactPane.entries,
-                selected = selected,
-                label = { pane -> pane.label },
-                glyph = { pane, tint ->
-                    when (pane) {
-                        CompactPane.Blocks -> BlocksGlyph(tint)
-                        CompactPane.Code -> CodeGlyph(tint)
-                        CompactPane.Outline -> OutlineGlyph(tint)
-                    }
-                },
-                onSelect = { picked ->
-                    inserting = false
-                    onSelect(picked)
-                },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
             )
         }
         if (inserting && blocksShown && offer != null) {
@@ -196,59 +177,42 @@ private fun SingleWorkspace(
             )
         }
     }
-}
-
-@Composable
-private fun <T> GlyphSwitch(
-    options: List<T>,
-    selected: T,
-    label: (T) -> String,
-    glyph: @Composable (T, Color) -> Unit,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, RotaBlockColors.hairline),
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
-        ) {
-            for (option in options) {
-                ModeButton(
-                    selected = selected == option,
-                    label = label(option),
-                    onClick = { onSelect(option) },
-                ) { tint -> glyph(option, tint) }
+    PaneNavigationBar(
+        options = CompactPane.entries,
+        selected = selected,
+        icon = { pane ->
+            when (pane) {
+                CompactPane.Blocks -> Icons.Filled.ViewModule
+                CompactPane.Code -> Icons.Filled.Code
+                CompactPane.Outline -> Icons.Filled.List
             }
-        }
+        },
+        label = { pane -> pane.label },
+        onSelect = { picked ->
+            inserting = false
+            onSelect(picked)
+        },
+    )
     }
 }
 
 @Composable
-private fun ModeButton(
-    selected: Boolean,
-    label: String,
-    onClick: () -> Unit,
-    content: @Composable (Color) -> Unit,
+private fun <T> PaneNavigationBar(
+    options: List<T>,
+    selected: T,
+    icon: (T) -> ImageVector,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(width = 44.dp, height = 34.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-            },
-    ) {
-        content(if (selected) MaterialTheme.colorScheme.onPrimaryContainer else RotaBlockColors.mutedInk)
+    NavigationBar {
+        options.forEach { option ->
+            NavigationBarItem(
+                selected = selected == option,
+                onClick = { onSelect(option) },
+                icon = { Icon(icon(option), contentDescription = label(option)) },
+                label = { Text(label(option)) },
+            )
+        }
     }
 }
 
@@ -291,30 +255,26 @@ private fun SideWorkspace(
                         modifier = Modifier.fillMaxSize().padding(
                             start = SIDE_CANVAS_ORIGIN_START,
                             top = SIDE_CANVAS_ORIGIN_TOP,
-                            bottom = FLOATING_CONTROLS_INSET,
+                            bottom = CONTENT_BOTTOM_INSET,
                         ),
                     )
                 }
                 ContentPane.Code -> CodePane(
                     store = store,
-                    bottomInset = FLOATING_CONTROLS_INSET,
+                    bottomInset = CONTENT_BOTTOM_INSET,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            GlyphSwitch(
-                options = listOf(ContentPane.Blocks, ContentPane.Code),
-                selected = content,
-                label = { pane -> pane.label },
-                glyph = { pane, tint ->
-                    when (pane) {
-                        ContentPane.Blocks -> BlocksGlyph(tint)
-                        ContentPane.Code -> CodeGlyph(tint)
-                    }
-                },
-                onSelect = onSelect,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
-            )
             }
+            PaneNavigationBar(
+                options = ContentPane.entries,
+                selected = content,
+                icon = { pane ->
+                    if (pane == ContentPane.Blocks) Icons.Filled.ViewModule else Icons.Filled.Code
+                },
+                label = { pane -> pane.label },
+                onSelect = onSelect,
+            )
         }
     }
 }
