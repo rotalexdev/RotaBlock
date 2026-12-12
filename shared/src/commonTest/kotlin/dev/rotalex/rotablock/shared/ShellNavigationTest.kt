@@ -16,7 +16,7 @@ class ShellNavigationTest {
 
         selectTab(backStack, RotaBlockScreen.Projects)
 
-        assertEquals(listOf(RotaBlockScreen.Projects), backStack)
+        assertEquals(listOf<RotaBlockScreen>(RotaBlockScreen.Projects), backStack)
     }
 
     @Test
@@ -28,7 +28,7 @@ class ShellNavigationTest {
 
         selectTab(backStack, RotaBlockScreen.Documents)
 
-        assertEquals(listOf(RotaBlockScreen.Documents), backStack)
+        assertEquals(listOf<RotaBlockScreen>(RotaBlockScreen.Documents), backStack)
     }
 
     @Test
@@ -38,7 +38,7 @@ class ShellNavigationTest {
         selectTab(backStack, RotaBlockScreen.Projects)
         selectTab(backStack, RotaBlockScreen.Documents)
 
-        assertEquals(listOf(RotaBlockScreen.Documents), backStack)
+        assertEquals(listOf<RotaBlockScreen>(RotaBlockScreen.Documents), backStack)
     }
 
     @Test
