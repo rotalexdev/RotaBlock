@@ -16,7 +16,7 @@ internal fun completionSuggestions(symbols: List<String>, prefix: String, limit:
     if (needle.isEmpty()) return prefixMatches.take(limit)
     val seen = prefixMatches.toSet()
     val substringMatches = symbols.filter { candidate ->
-        candidate !in seen && candidate.contains(needle, ignoreCase = true)
+        candidate != needle && candidate !in seen && candidate.contains(needle, ignoreCase = true)
     }
     return (prefixMatches + substringMatches).take(limit)
 }
