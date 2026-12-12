@@ -26,9 +26,8 @@ import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleSegmentedButtonRow
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -208,7 +207,7 @@ private fun <T> PaneSegmentStrip(
     onSelect: (T) -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        SingleSegmentedButtonRow(
+        SingleChoiceSegmentedButtonRow(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             options.forEachIndexed { index, option ->
@@ -217,7 +216,6 @@ private fun <T> PaneSegmentStrip(
                     onClick = { onSelect(option) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     icon = { Icon(icon(option), contentDescription = label(option)) },
-                    modifier = Modifier.weight(1f),
                 ) {
                     Text(label(option))
                 }
