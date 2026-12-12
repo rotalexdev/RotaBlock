@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.ui.block
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.ScrollState
@@ -8,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -69,6 +71,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -1029,6 +1032,70 @@ fun BlockCanvas(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
         )
     }
+    ZoomControls(
+        onZoomIn = { zoom = CanvasZoom.scaled(zoom, 1.1f) },
+        onZoomOut = { zoom = CanvasZoom.scaled(zoom, 0.9f) },
+        onReset = { zoom = CanvasZoom.DEFAULT },
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 18.dp),
+    )
+    }
+}
+
+@Composable
+private fun ZoomControls(
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        ZoomButton(label = "Zoom in", onClick = onZoomIn) { tint ->
+            Canvas(Modifier.size(16.dp)) {
+                val u = size.minDimension / 24f
+                val stroke = Stroke(width = 1.8f * u, cap = StrokeCap.Round)
+                drawLine(tint, Offset(12f * u, 5f * u), Offset(12f * u, 19f * u), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawLine(tint, Offset(5f * u, 12f * u), Offset(19f * u, 12f * u), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+        }
+        ZoomButton(label = "Zoom out", onClick = onZoomOut) { tint ->
+            Canvas(Modifier.size(16.dp)) {
+                val u = size.minDimension / 24f
+                drawLine(tint, Offset(5f * u, 12f * u), Offset(19f * u, 12f * u), strokeWidth = 1.8f * u, cap = StrokeCap.Round)
+            }
+        }
+        ZoomButton(label = "Reset zoom", onClick = onReset) { tint ->
+            Canvas(Modifier.size(16.dp)) {
+                val u = size.minDimension / 24f
+                drawRect(
+                    color = tint,
+                    topLeft = Offset(6f * u, 6f * u),
+                    size = androidx.compose.ui.geometry.Size(12f * u, 12f * u),
+                    style = Stroke(width = 1.8f * u),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoomButton(
+    label: String,
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 3.dp,
+        modifier = Modifier
+            .size(36.dp)
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) { icon(MaterialTheme.colorScheme.onSurface) }
     }
 }
 
