@@ -106,7 +106,9 @@ class EditorStoreInsertSpec : StringSpec({
         }
         collect(store.snapshot.tree.root)
         val method = blocks.single { block -> block.kind.id.endsWith("method_declaration") }
-        val bodySlot = method.slots.indexOfFirst { slot -> slot.children.isNotEmpty() }
+        val bodySlot = method.slots.indexOfFirst { slot ->
+            slot.children.any { child -> child.kind.id.endsWith("expression_statement") }
+        }
 
         store.focusOn(BlockFocus.Slot(method.id, bodySlot))
 
