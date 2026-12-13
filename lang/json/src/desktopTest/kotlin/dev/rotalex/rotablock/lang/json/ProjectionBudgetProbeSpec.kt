@@ -2,11 +2,11 @@ package dev.rotalex.rotablock.lang.json
 
 import dev.rotalex.rotablock.core.block.BlockNode
 import java.io.File
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
-class ProjectionBudgetProbeTest {
-    private fun document(members: Int, changedValue: Int = 0): String = buildString {
+class ProjectionBudgetProbeSpec : StringSpec({
+    fun document(members: Int, changedValue: Int = 0): String = buildString {
         append("{\n")
         for (index in 0 until members) {
             append("  \"key").append(index).append("\": ")
@@ -17,11 +17,11 @@ class ProjectionBudgetProbeTest {
         append('}')
     }
 
-    private fun shape(node: BlockNode): List<String> =
+    fun shape(node: BlockNode): List<String> =
         listOf("${node.id.value}|${node.kind.id}|${node.range.start}:${node.range.end}|${node.fields.map { it.text }}") +
             node.slots.flatMap { slot -> slot.children.flatMap { shape(it) } }
 
-    private fun medianMillis(runs: Int, block: () -> Unit): Double {
+    fun medianMillis(runs: Int, block: () -> Unit): Double {
         val samples = List(runs) {
             val start = System.nanoTime()
             block()
@@ -29,9 +29,7 @@ class ProjectionBudgetProbeTest {
         }.sorted()
         return samples[samples.size / 2]
     }
-
-    @Test
-    fun projectionTimingsAreRecordedAndIncrementalMatchesFull() {
+    "projectionTimingsAreRecordedAndIncrementalMatchesFull" {
         val members = 2000
         val before = document(members)
         val after = document(members, changedValue = 1)
@@ -45,11 +43,11 @@ class ProjectionBudgetProbeTest {
         val incrementalMillis = medianMillis(5) { service.project(parsedAfter, TreeSitterJson.id, fixture.tree) }
         val full = service.project(parsedAfter, TreeSitterJson.id)
         val incremental = service.project(parsedAfter, TreeSitterJson.id, fixture.tree)
-        assertEquals(shape(full.root), shape(incremental.root))
+        shape(incremental.root) shouldBe shape(full.root)
         val line = "JSON_BUDGET members=$members fullProjectionMs=$fullMillis incrementalProjectionMs=$incrementalMillis"
         println(line)
         val output = File("build/budget-probe/projection-timings.txt")
         output.parentFile.mkdirs()
         output.writeText(line + "\n")
     }
-}
+})

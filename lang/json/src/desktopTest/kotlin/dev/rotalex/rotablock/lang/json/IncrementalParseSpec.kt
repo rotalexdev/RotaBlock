@@ -2,11 +2,11 @@ package dev.rotalex.rotablock.lang.json
 
 import dev.rotalex.rotablock.core.language.DomNode
 import java.io.File
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
-class IncrementalParseTest {
-    private fun document(members: Int, changedValue: Int = 0): String = buildString {
+class IncrementalParseSpec : StringSpec({
+    fun document(members: Int, changedValue: Int = 0): String = buildString {
         append("{\n")
         for (index in 0 until members) {
             append("  \"key").append(index).append("\": ")
@@ -17,12 +17,10 @@ class IncrementalParseTest {
         append('}')
     }
 
-    private fun shape(node: DomNode): List<String> =
+    fun shape(node: DomNode): List<String> =
         listOf("${node.kind.id}|${node.range.start}:${node.range.end}|${node.text()}") +
             node.children.flatMap { child -> shape(child) }
-
-    @Test
-    fun sequentialParsesMatchFreshParses() {
+    "sequentialParsesMatchFreshParses" {
         val adapter = TreeSitterJson.adapter()
         val before = document(200)
         val after = document(200, changedValue = 7)
@@ -31,19 +29,18 @@ class IncrementalParseTest {
         val reused = adapter.parse(after, 2L)
         val fresh = TreeSitterJson.adapter().parse(after, 2L)
 
-        assertEquals(shape(fresh.root), shape(reused.root))
+        shape(reused.root) shouldBe shape(fresh.root)
     }
-
-    @Test
-    fun sequentialParsesSurviveStructuralEdits() {
+    "sequentialParsesSurviveStructuralEdits" {
         val adapter = TreeSitterJson.adapter()
         adapter.parse("""{"a": [1, 2]}""", 1L)
         val reused = adapter.parse("""{"a": [1, 2, {"b": true}]}""", 2L)
         val fresh = TreeSitterJson.adapter().parse("""{"a": [1, 2, {"b": true}]}""", 2L)
 
-        assertEquals(shape(fresh.root), shape(reused.root))
+        shape(reused.root) shouldBe shape(fresh.root)
     }
-}
+})
+
 
 class IncrementalParseProbeTest {
     private fun document(members: Int, changedValue: Int = 0): String = buildString {

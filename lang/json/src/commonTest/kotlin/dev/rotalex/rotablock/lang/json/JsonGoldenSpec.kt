@@ -6,6 +6,7 @@ import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.core.language.NodeKind
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
@@ -42,10 +43,9 @@ class JsonGoldenSpec : StringSpec({
 
     fun assertParsesClean(text: String): BlockNode {
         val reparsed = JsonFixture(text)
-        assertTrue(
-            !containsError(reparsed.topLevel.single()),
-            "The document \"$text\" still contains an error after the edit.",
-        )
+        withClue("The document \"$text\" still contains an error after the edit.") {
+            (!containsError(reparsed.topLevel.single())) shouldBe true
+        }
         return reparsed.topLevel.single()
     }
 
