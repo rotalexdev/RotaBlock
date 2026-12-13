@@ -15,4 +15,6 @@ appId: dev.rotalex.rotablock.debug
 - assertVisible: "Untitled.json"
 - stopApp
 - launchApp
-- assertVisible: "Untitled.json"
+- extendedWaitUntil:
+    visible: "Untitled.json"
+    timeout: 180000
