@@ -24,9 +24,12 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
 
+val pitestVersionValue = "1.30.2"
+val pitestJunit5VersionValue = "1.2.3"
+
 val pitestClasspath = configurations.detachedConfiguration(
-    dependencies.create("org.pitest:pitest-command-line:${libs.versions.pitest.get()}"),
-    dependencies.create("org.pitest:pitest-junit5-plugin:${libs.versions.pitestJunit5.get()}"),
+    dependencies.create("org.pitest:pitest-command-line:$pitestVersionValue"),
+    dependencies.create("org.pitest:pitest-junit5-plugin:$pitestJunit5VersionValue"),
     dependencies.create("org.junit.platform:junit-platform-launcher:1.13.4"),
 )
 
