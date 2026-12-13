@@ -201,8 +201,10 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-boot-timeout: 900
+          disable-spellchecker: true
           script: |
             adb install -r $(find androidApp/build/outputs/apk/debug -name '*.apk' | head -n1)
+            adb shell settings put global hide_error_dialogs 1
             MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 $HOME/.maestro/bin/maestro test .maestro/
       - uses: actions/upload-artifact@v4
         if: always()
