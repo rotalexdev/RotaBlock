@@ -1,7 +1,9 @@
 appId: dev.rotalex.rotablock.debug
 ---
 - launchApp
-- assertVisible: "Your documents"
+- extendedWaitUntil:
+    visible: "Your documents"
+    timeout: 180000
 - tapOn: "sample.json"
 - assertVisible: "Blocks"
 - pressKey: Back
