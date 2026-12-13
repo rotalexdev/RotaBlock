@@ -40,5 +40,7 @@ jobs:
           name: block-previews
           path: |
             ui/block/build/outputs/roborazzi
+            ui/block/src/desktopTest/snapshots/desktop/*_actual.png
+            ui/block/src/desktopTest/snapshots/desktop/*_compare.png
             lang/json/build/budget-probe
           retention-days: 30

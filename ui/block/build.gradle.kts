@@ -9,6 +9,7 @@ plugins {
 
 roborazzi {
     separateOutputDirs.set(true)
+    outputDir.set(file("src/desktopTest/snapshots"))
 }
 
 kotlin {
