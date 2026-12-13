@@ -11,13 +11,15 @@ kotlin {
         commonMain.dependencies {
             api(project(":core:language"))
             api(project(":core:block"))
-            api(kotlin("test"))
+            api(libs.kotest.framework.engine)
+            api(libs.kotest.assertions.core)
         }
-        desktopMain.dependencies {
-            api(kotlin("test-junit"))
-        }
-        androidMain.dependencies {
-            api(kotlin("test-junit"))
+        commonTest.dependencies {
+            implementation(libs.kotest.runner.junit5)
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }

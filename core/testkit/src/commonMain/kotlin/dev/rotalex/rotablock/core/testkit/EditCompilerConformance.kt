@@ -6,9 +6,9 @@ import dev.rotalex.rotablock.core.block.BlockProjectionService
 import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.language.DocumentEdit
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
 /**
  * What every implementation of [BlockProjectionService] must satisfy when it compiles an intent.
@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  * for every language, never the text a particular policy produces. A consumer provides the service and one
  * scenario whose edits cover the variants it supports.
  */
-abstract class EditCompilerConformance {
+abstract class EditCompilerConformance : StringSpec() {
     /** The service under test. */
     protected abstract fun service(): BlockProjectionService
 
@@ -33,70 +33,66 @@ abstract class EditCompilerConformance {
      */
     class EditScenario(val text: String, val tree: BlockTree, val edits: List<BlockEdit>)
 
-    @Test
-    fun everyCompiledListDescendsByOffset() {
-        val fixture = scenario()
-        fixture.edits.forEach { edit ->
-            val offsets = service().compile(edit, fixture.tree).map { it.offset }
-            assertEquals(offsets.sortedDescending(), offsets, "An edit list must descend: $edit")
-        }
-    }
-
-    @Test
-    fun everyCompiledListIsDisjoint() {
-        val fixture = scenario()
-        fixture.edits.forEach { edit ->
-            val compiled = service().compile(edit, fixture.tree)
-            compiled.zipWithNext().forEach { (higher, lower) ->
-                assertTrue(
-                    lower.offset + lower.oldLength <= higher.offset,
-                    "Spans must not overlap: $lower and $higher",
-                )
+    init {
+        "everyCompiledListDescendsByOffset" {
+            val fixture = scenario()
+            fixture.edits.forEach { edit ->
+                val offsets = service().compile(edit, fixture.tree).map { it.offset }
+                withClue("An edit list must descend: $edit") {
+                    offsets shouldBe offsets.sortedDescending()
+                }
             }
         }
-    }
 
-    @Test
-    fun everyCompiledListStaysInsideTheDocument() {
-        val fixture = scenario()
-        fixture.edits.forEach { edit ->
-            service().compile(edit, fixture.tree).forEach { documentEdit ->
-                assertTrue(
-                    documentEdit.offset + documentEdit.oldLength <= fixture.text.length,
-                    "An edit must stay inside the document: $documentEdit",
-                )
+        "everyCompiledListIsDisjoint" {
+            val fixture = scenario()
+            fixture.edits.forEach { edit ->
+                val compiled = service().compile(edit, fixture.tree)
+                compiled.zipWithNext().forEach { (higher, lower) ->
+                    withClue("Spans must not overlap: $lower and $higher") {
+                        (lower.offset + lower.oldLength <= higher.offset) shouldBe true
+                    }
+                }
             }
         }
-    }
 
-    @Test
-    fun textOutsideTheEditedRangesIsUntouched() {
-        val fixture = scenario()
-        fixture.edits.forEach { edit ->
-            val compiled = service().compile(edit, fixture.tree)
-            if (compiled.isEmpty()) return@forEach
-            val start = compiled.minOf { it.offset }
-            val end = compiled.maxOf { it.offset + it.oldLength }
-            val applied = apply(fixture.text, compiled)
-            val suffix = fixture.text.length - end
-            assertEquals(fixture.text.substring(0, start), applied.substring(0, start))
-            assertEquals(fixture.text.substring(end), applied.substring(applied.length - suffix))
+        "everyCompiledListStaysInsideTheDocument" {
+            val fixture = scenario()
+            fixture.edits.forEach { edit ->
+                service().compile(edit, fixture.tree).forEach { documentEdit ->
+                    withClue("An edit must stay inside the document: $documentEdit") {
+                        (documentEdit.offset + documentEdit.oldLength <= fixture.text.length) shouldBe true
+                    }
+                }
+            }
         }
-    }
 
-    @Test
-    fun compilingTheSameIntentTwiceYieldsTheSameList() {
-        val fixture = scenario()
-        fixture.edits.forEach { edit ->
-            assertEquals(service().compile(edit, fixture.tree), service().compile(edit, fixture.tree))
+        "textOutsideTheEditedRangesIsUntouched" {
+            val fixture = scenario()
+            fixture.edits.forEach { edit ->
+                val compiled = service().compile(edit, fixture.tree)
+                if (compiled.isEmpty()) return@forEach
+                val start = compiled.minOf { it.offset }
+                val end = compiled.maxOf { it.offset + it.oldLength }
+                val applied = apply(fixture.text, compiled)
+                val suffix = fixture.text.length - end
+                applied.substring(0, start) shouldBe fixture.text.substring(0, start)
+                applied.substring(applied.length - suffix) shouldBe fixture.text.substring(end)
+            }
         }
-    }
 
-    @Test
-    fun aReferenceThatNoLongerResolvesYieldsNoEdit() {
-        val fixture = scenario()
-        val stale = BlockEdit.Delete(BlockRef(BlockId("absent")))
-        assertTrue(service().compile(stale, fixture.tree).isEmpty())
+        "compilingTheSameIntentTwiceYieldsTheSameList" {
+            val fixture = scenario()
+            fixture.edits.forEach { edit ->
+                service().compile(edit, fixture.tree) shouldBe service().compile(edit, fixture.tree)
+            }
+        }
+
+        "aReferenceThatNoLongerResolvesYieldsNoEdit" {
+            val fixture = scenario()
+            val stale = BlockEdit.Delete(BlockRef(BlockId("absent")))
+            service().compile(stale, fixture.tree).isEmpty() shouldBe true
+        }
     }
 
     private fun apply(text: String, edits: List<DocumentEdit>): String {
