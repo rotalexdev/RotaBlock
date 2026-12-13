@@ -4,19 +4,17 @@ import dev.rotalex.rotablock.core.language.DomNode
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.assertions.throwables.shouldThrow
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
-import kotlin.test.assertSame
+class BlockTreeSpec : StringSpec({
+    val language = LanguageId("test")
 
-class BlockTreeTest {
-    private val language = LanguageId("test")
+    val source = "a(b)c"
 
-    private val source = "a(b)c"
-
-    private fun leaf(id: String, start: Int, end: Int) = BlockNode(
+    fun leaf(id: String, start: Int, end: Int) = BlockNode(
         id = BlockId(id),
         kind = NodeKind("Leaf"),
         category = SlotCategory.EXPRESSION,
@@ -25,7 +23,7 @@ class BlockTreeTest {
         parts = emptyList(),
     )
 
-    private fun wrapping(rootRange: TextRange, child: BlockNode) = BlockNode(
+    fun wrapping(rootRange: TextRange, child: BlockNode) = BlockNode(
         id = BlockId("root"),
         kind = NodeKind.ROOT,
         category = SlotCategory.STATEMENT,
@@ -33,24 +31,18 @@ class BlockTreeTest {
         range = rootRange,
         parts = listOf(BlockPart.Slot(BlockSlot(SlotCategory.STATEMENT, listOf(child), true, null, ValueKind.UNKNOWN))),
     )
-
-    @Test
-    fun exposesItsRootAndVersion() {
+    "exposesItsRootAndVersion" {
         val root = leaf("root", 0, 5)
         val tree = BlockTree(root, 9L, language)
-        assertSame(root, tree.root)
-        assertEquals(9L, tree.version)
+        tree.root shouldBeSameInstanceAs root
+        tree.version shouldBe 9L
     }
-
-    @Test
-    fun findsABlockById() {
+    "findsABlockById" {
         val child = leaf("inner", 1, 4)
         val tree = BlockTree(wrapping(TextRange(0, 5), child), 1L, language)
-        assertSame(child, tree.block(BlockId("inner")))
+        tree.block(BlockId("inner")) shouldBeSameInstanceAs child
     }
-
-    @Test
-    fun findsNestedBlocksAtAnyDepth() {
+    "findsNestedBlocksAtAnyDepth" {
         val deepest = leaf("deep", 2, 3)
         val middle = BlockNode(
             id = BlockId("middle"),
@@ -61,30 +53,22 @@ class BlockTreeTest {
             parts = listOf(BlockPart.Slot(BlockSlot(SlotCategory.OPAQUE, listOf(deepest), false, null, ValueKind.UNKNOWN))),
         )
         val tree = BlockTree(wrapping(TextRange(0, 5), middle), 1L, language)
-        assertSame(middle, tree.block(BlockId("middle")))
-        assertSame(deepest, tree.block(BlockId("deep")))
+        tree.block(BlockId("middle")) shouldBeSameInstanceAs middle
+        tree.block(BlockId("deep")) shouldBeSameInstanceAs deepest
     }
-
-    @Test
-    fun anUnknownIdResolvesToNothing() {
-        assertNull(BlockTree(leaf("root", 0, 5), 1L, language).block(BlockId("absent")))
+    "anUnknownIdResolvesToNothing" {
+        BlockTree(leaf("root", 0, 5), 1L, language).block(BlockId("absent")) shouldBe null
     }
-
-    @Test
-    fun blockAtReturnsTheDeepestContainingBlock() {
+    "blockAtReturnsTheDeepestContainingBlock" {
         val child = leaf("inner", 1, 4)
         val tree = BlockTree(wrapping(TextRange(0, 5), child), 1L, language)
-        assertSame(child, tree.blockAt(2))
-        assertSame(tree.root, tree.blockAt(0))
+        tree.blockAt(2) shouldBeSameInstanceAs child
+        tree.blockAt(0) shouldBeSameInstanceAs tree.root
     }
-
-    @Test
-    fun blockAtReturnsNothingOutsideTheRoot() {
-        assertNull(BlockTree(leaf("root", 0, 3), 1L, language).blockAt(3))
+    "blockAtReturnsNothingOutsideTheRoot" {
+        BlockTree(leaf("root", 0, 3), 1L, language).blockAt(3) shouldBe null
     }
-
-    @Test
-    fun rejectsDuplicateBlockIds() {
+    "rejectsDuplicateBlockIds" {
         val first = leaf("same", 1, 2)
         val second = leaf("same", 3, 4)
         val root = BlockNode(
@@ -98,6 +82,6 @@ class BlockTreeTest {
                 BlockPart.Slot(BlockSlot(SlotCategory.STATEMENT, listOf(second), true, null, ValueKind.UNKNOWN)),
             ),
         )
-        assertFailsWith<IllegalArgumentException> { BlockTree(root, 1L, language) }
+        shouldThrow<IllegalArgumentException> { BlockTree(root, 1L, language) }
     }
-}
+})

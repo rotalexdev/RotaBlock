@@ -6,17 +6,16 @@ import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.ParsedFile
 import dev.rotalex.rotablock.core.language.TextRange
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertSame
-import kotlin.test.assertTrue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 
-class BlockProjectionServiceTest {
-    private val source = "f(42)"
-    private val language = LanguageId("kotlin")
-    private val root = BlockNode(BlockId("root"), NodeKind.ROOT, SlotCategory.STATEMENT, null, TextRange(0, 5), emptyList())
+class BlockProjectionServiceSpec : StringSpec({
+    val source = "f(42)"
+    val language = LanguageId("kotlin")
+    val root = BlockNode(BlockId("root"), NodeKind.ROOT, SlotCategory.STATEMENT, null, TextRange(0, 5), emptyList())
 
-    private inner class FakeService : BlockProjectionService {
+    inner class FakeService : BlockProjectionService {
         var seenEdit: BlockEdit? = null
         override fun project(parsed: ParsedFile, language: LanguageId): BlockTree = BlockTree(root, parsed.documentVersion, language)
         override fun compile(edit: BlockEdit, tree: BlockTree): List<DocumentEdit> {
@@ -29,26 +28,20 @@ class BlockProjectionServiceTest {
         }
     }
 
-    private fun parsed() = ParsedFile(source, 7L, DomNode(NodeKind.ROOT, TextRange(0, 5), source))
-
-    @Test
-    fun projectsAParsedFileIntoATreeCarryingItsVersion() {
+    fun parsed() = ParsedFile(source, 7L, DomNode(NodeKind.ROOT, TextRange(0, 5), source))
+    "projectsAParsedFileIntoATreeCarryingItsVersion" {
         val tree = FakeService().project(parsed(), language)
-        assertEquals(7L, tree.version)
-        assertSame(root, tree.root)
+        tree.version shouldBe 7L
+        tree.root shouldBeSameInstanceAs root
     }
-
-    @Test
-    fun compilesAnEditAgainstTheTreeItWasDerivedFrom() {
+    "compilesAnEditAgainstTheTreeItWasDerivedFrom" {
         val service = FakeService()
         val edit = BlockEdit.Delete(BlockRef(BlockId("root")))
-        assertEquals(listOf(DocumentEdit(0, 5, "")), service.compile(edit, BlockTree(root, 7L, LanguageId("test"))))
-        assertSame(edit, service.seenEdit)
+        service.compile(edit, BlockTree(root, 7L, LanguageId("test"))) shouldBe listOf(DocumentEdit(0, 5, ""))
+        service.seenEdit shouldBeSameInstanceAs edit
     }
-
-    @Test
-    fun aStaleReferenceCompilesToNoEdits() {
+    "aStaleReferenceCompilesToNoEdits" {
         val service = FakeService()
-        assertTrue(service.compile(BlockEdit.Delete(BlockRef(BlockId("gone"))), BlockTree(root, 7L, LanguageId("test"))).isEmpty())
+        (service.compile(BlockEdit.Delete(BlockRef(BlockId("gone"))), BlockTree(root, 7L, LanguageId("test"))).isEmpty()) shouldBe true
     }
-}
+})

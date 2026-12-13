@@ -1336,7 +1336,8 @@ time-dependent test is a defect.
 
 Suites run on Kotest over the JUnit Platform, migrating module by module starting with
 `:core:language`; the instrumented device budget probe stays on `kotlin.test` until an
-instrumented runner is proven against it (§11).
+instrumented runner is proven against it (§11), and the conformance subclasses of the testkit
+bases migrate together with those bases, in the `lang:*` group.
 
 ### 10.2 Golden tests for text
 

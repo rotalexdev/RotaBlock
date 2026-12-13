@@ -3,16 +3,11 @@ package dev.rotalex.rotablock.core.block
 import dev.rotalex.rotablock.core.language.DomNode
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
-
-class BlockSlotTest {
-    @Test
-    fun keepsCategoryChildrenMultiplicityRangeAndValueKind() {
+class BlockSlotSpec : StringSpec({
+    "keepsCategoryChildrenMultiplicityRangeAndValueKind" {
         val slot = BlockSlot(
             category = SlotCategory.STATEMENT,
             children = emptyList(),
@@ -20,28 +15,22 @@ class BlockSlotTest {
             range = TextRange(0, 4),
             valueKind = ValueKind.OBJECT,
         )
-        assertEquals(SlotCategory.STATEMENT, slot.category)
-        assertTrue(slot.children.isEmpty())
-        assertTrue(slot.multiple)
-        assertEquals(TextRange(0, 4), slot.range)
-        assertEquals(ValueKind.OBJECT, slot.valueKind)
+        slot.category shouldBe SlotCategory.STATEMENT
+        (slot.children.isEmpty()) shouldBe true
+        (slot.multiple) shouldBe true
+        slot.range shouldBe TextRange(0, 4)
+        slot.valueKind shouldBe ValueKind.OBJECT
     }
-
-    @Test
-    fun aSyntheticSlotMayHaveNoRange() {
+    "aSyntheticSlotMayHaveNoRange" {
         val slot = BlockSlot(SlotCategory.OPAQUE, emptyList(), multiple = false, range = null, valueKind = ValueKind.UNKNOWN)
-        assertNull(slot.range)
-        assertFalse(slot.multiple)
+        slot.range shouldBe null
+        (slot.multiple) shouldBe false
     }
-
-    @Test
-    fun offersNoTemplateByDefault() {
+    "offersNoTemplateByDefault" {
         val slot = BlockSlot(SlotCategory.STATEMENT, emptyList(), multiple = true, range = null, valueKind = ValueKind.UNKNOWN)
-        assertTrue(slot.templates.isEmpty())
+        (slot.templates.isEmpty()) shouldBe true
     }
-
-    @Test
-    fun keepsTheTemplatesItOffers() {
+    "keepsTheTemplatesItOffers" {
         val template = BlockTemplate("statement", NodeKind.ROOT, "", "")
         val slot = BlockSlot(
             category = SlotCategory.STATEMENT,
@@ -51,17 +40,16 @@ class BlockSlotTest {
             valueKind = ValueKind.UNKNOWN,
             templates = listOf(template),
         )
-        assertEquals(listOf(template), slot.templates)
+        slot.templates shouldBe listOf(template)
     }
-
-    @Test
-    fun keepsItsChildrenInOrder() {
+    "keepsItsChildrenInOrder" {
         val first = syntheticBlock("first")
         val second = syntheticBlock("second")
         val slot = BlockSlot(SlotCategory.STATEMENT, listOf(first, second), true, null, ValueKind.UNKNOWN)
-        assertEquals(listOf(first, second), slot.children)
+        slot.children shouldBe listOf(first, second)
     }
-}
+})
+
 
 private fun syntheticBlock(id: String) = BlockNode(
     id = BlockId(id),
