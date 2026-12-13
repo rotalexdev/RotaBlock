@@ -313,5 +313,193 @@ class EditCompilerSpec : EditCompilerConformance() {
 
         split shouldBe emptyList()
         }
+    "replacingTextAtTheSlotEndAppendsWithASeparator" {
+        compiler.compile(
+            BlockEdit.ReplaceWithText(SlotRef(BlockRef(BlockId("array")), 0, 2), "9"),
+            tree,
+        ) shouldBe listOf(DocumentEdit(5, 0, ", 9"))
+    }
+
+    "deletingANestedBlockCompilesItsRemoval" {
+        val nestedTree = BlockTree(
+            BlockNode(
+                BlockId("array"),
+                NodeKind("array"),
+                SlotCategory.EXPRESSION,
+                null,
+                TextRange(0, 3),
+                listOf(
+                    BlockPart.Field(BlockField.chrome("open", "[")),
+                    BlockPart.Slot(
+                        BlockSlot(
+                            SlotCategory.EXPRESSION,
+                            listOf(
+                                BlockNode(
+                                    BlockId("nested"),
+                                    NodeKind("wrap"),
+                                    SlotCategory.EXPRESSION,
+                                    null,
+                                    TextRange(1, 2),
+                                    listOf(
+                                        BlockPart.Slot(
+                                            BlockSlot(
+                                                SlotCategory.EXPRESSION,
+                                                listOf(field("inner", "1", TextRange(1, 2))),
+                                                multiple = true,
+                                                range = TextRange(1, 2),
+                                                valueKind = ValueKind.NUMBER,
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            multiple = true,
+                            range = TextRange(1, 2),
+                            valueKind = ValueKind.UNKNOWN,
+                        ),
+                    ),
+                    BlockPart.Field(BlockField.chrome("close", "]")),
+                ),
+            ),
+            1L,
+            language,
+        )
+
+        compiler.compile(BlockEdit.Delete(BlockRef(BlockId("inner"))), nestedTree) shouldBe
+            listOf(DocumentEdit(1, 1, ""))
+    }
+
+    "insertingIntoAnEmptySingleSlotUsesItsNeighbours" {
+        val spaced = BlockTree(
+            BlockNode(
+                BlockId("array"),
+                NodeKind("array"),
+                SlotCategory.EXPRESSION,
+                null,
+                TextRange(0, 8),
+                listOf(
+                    BlockPart.Field(BlockField.chrome("open", "[")),
+                    BlockPart.Slot(
+                        BlockSlot(
+                            SlotCategory.EXPRESSION,
+                            listOf(field("one", "1", TextRange(1, 2))),
+                            multiple = true,
+                            range = TextRange(1, 2),
+                            valueKind = ValueKind.NUMBER,
+                        ),
+                    ),
+                    BlockPart.Field(BlockField.chrome("comma", ", ")),
+                    BlockPart.Slot(
+                        BlockSlot(
+                            SlotCategory.EXPRESSION,
+                            emptyList(),
+                            multiple = false,
+                            range = TextRange(4, 4),
+                            valueKind = ValueKind.UNKNOWN,
+                        ),
+                    ),
+                    BlockPart.Field(BlockField.chrome("comma", ", ")),
+                    BlockPart.Slot(
+                        BlockSlot(
+                            SlotCategory.EXPRESSION,
+                            listOf(field("two", "2", TextRange(6, 7))),
+                            multiple = true,
+                            range = TextRange(6, 7),
+                            valueKind = ValueKind.NUMBER,
+                        ),
+                    ),
+                    BlockPart.Field(BlockField.chrome("close", "]")),
+                ),
+            ),
+            1L,
+            language,
+        )
+
+        compiler.compile(
+            BlockEdit.InsertTemplate(
+                SlotRef(BlockRef(BlockId("array")), 1, 0),
+                BlockTemplate("nine", element, "9", ""),
+            ),
+            spaced,
+        ) shouldBe listOf(DocumentEdit(4, 0, "9, "))
+    }
+
+    "duplicatingInTheSecondSlotStaysInThatSlot" {
+        val layered = BlockTree(
+            BlockNode(
+                BlockId("array"),
+                NodeKind("array"),
+                SlotCategory.EXPRESSION,
+                null,
+                TextRange(0, 9),
+                listOf(
+                    BlockPart.Field(BlockField.chrome("open", "[")),
+                    BlockPart.Slot(
+                        BlockSlot(
+                            SlotCategory.EXPRESSION,
+                            listOf(field("a", "1", TextRange(1, 2))),
+                            multiple = true,
+                            range = TextRange(1, 2),
+                            valueKind = ValueKind.NUMBER,
+                        ),
+                    ),
+                    BlockPart.Field(BlockField.chrome("comma", ", ")),
+                    BlockPart.Slot(
+                        BlockSlot(
+                            SlotCategory.EXPRESSION,
+                            listOf(field("b", "2", TextRange(4, 5)), field("c", "3", TextRange(7, 8))),
+                            multiple = true,
+                            range = TextRange(4, 8),
+                            valueKind = ValueKind.NUMBER,
+                        ),
+                    ),
+                    BlockPart.Field(BlockField.chrome("close", "]")),
+                ),
+            ),
+            1L,
+            language,
+        )
+
+        compiler.compile(BlockEdit.Duplicate(BlockRef(BlockId("b"))), layered) shouldBe
+            listOf(DocumentEdit(7, 0, "2, "))
+    }
+
+    "theServiceCompilesThroughTheEngine" {
+        EngineProjectionService(point).compile(
+            BlockEdit.SetField(BlockRef(BlockId("one")), 0, "3"),
+            tree,
+        ) shouldBe listOf(DocumentEdit(1, 1, "3"))
+    }
+
+    "wrappingTheWholeSlotTextIncludesItsSeparators" {
+        val whole = BlockTree(
+            BlockNode(
+                BlockId("array"),
+                NodeKind("array"),
+                SlotCategory.EXPRESSION,
+                null,
+                TextRange(0, 3),
+                listOf(
+                    BlockPart.Slot(
+                        BlockSlot(
+                            SlotCategory.EXPRESSION,
+                            listOf(field("one", "1", TextRange(0, 1)), field("two", "2", TextRange(2, 3))),
+                            multiple = true,
+                            range = TextRange(0, 3),
+                            valueKind = ValueKind.NUMBER,
+                        ),
+                    ),
+                ),
+            ),
+            1L,
+            language,
+        )
+
+        EngineProjectionService(point).compile(
+            BlockEdit.WrapRange(BlockRef(BlockId("one")), 2, BlockTemplate("group", NodeKind("group"), "(", ")")),
+            whole,
+            "1,2",
+        ) shouldBe listOf(DocumentEdit(0, 3, "(1,2)"))
+    }
     }
 }

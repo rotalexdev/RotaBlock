@@ -14,6 +14,7 @@ import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.ParsedFile
 import dev.rotalex.rotablock.core.language.TextRange
+import dev.rotalex.rotablock.core.block.KindNotation
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
@@ -250,5 +251,70 @@ class BlockProjectorSpec : StringSpec({
         root.kind shouldBe call
         root.range shouldBe TextRange(0, 5)
         root.id shouldBe BlockRef(root.id).id
+    }
+
+    "adjacentChildrenCarveNoChromeBetweenThem" {
+        val text = "abcd"
+        val root = DomNode(
+            call,
+            TextRange(0, 4),
+            text,
+            listOf(
+                DomNode(literal, TextRange(0, 2), text),
+                DomNode(literal, TextRange(2, 4), text),
+            ),
+        )
+
+        val projected = project(parsed = ParsedFile(text, 1L, root))
+
+        (projected.parts.filterIsInstance<BlockPart.Field>().all { it.field.editable }) shouldBe true
+    }
+
+    "aZeroLengthErrorChildIsNotProjected" {
+        val text = "(a)"
+        val root = DomNode(
+            call,
+            TextRange(0, 3),
+            text,
+            listOf(
+                DomNode(literal, TextRange(1, 2), text),
+                DomNode(NodeKind.ERROR, TextRange(2, 2), text),
+            ),
+        )
+
+        val projected = project(parsed = ParsedFile(text, 1L, root))
+
+        projected.slots.flatMap { it.children }.map { it.kind } shouldBe listOf(literal)
+    }
+
+    "unhandledLeavesCarryTheirSyntacticRoles" {
+        val text = "abcd"
+        val root = DomNode(
+            call,
+            TextRange(0, 4),
+            text,
+            listOf(
+                DomNode(NodeKind("x.identifier"), TextRange(0, 1), text),
+                DomNode(NodeKind("x.type_identifier"), TextRange(1, 2), text),
+                DomNode(NodeKind("x.branch"), TextRange(2, 4), text, listOf(DomNode(literal, TextRange(2, 3), text))),
+            ),
+        )
+
+        val children = project(parsed = ParsedFile(text, 1L, root)).slots.flatMap { it.children }
+
+        children.map { child -> child.fields.single().role } shouldBe listOf("name", "type", "code")
+    }
+
+    "aSlotCarriesItsOwnersNotationHole" {
+        val mapper = object : BlockMapping {
+            override val languages: Set<LanguageId> = setOf(kotlin)
+            override val handles: Set<NodeKind> = setOf(call)
+            override val categories: Map<NodeKind, SlotCategory> = mapOf(call to SlotCategory.EXPRESSION)
+            override val layout: LayoutPolicy = LayoutPolicy.NONE
+            override fun notation(kind: NodeKind): KindNotation? =
+                if (kind == call) KindNotation("arg") else null
+        }
+
+        (project(mapper = mapper).parts[1] as BlockPart.Slot).slot.expects shouldBe "arg"
     }
 })

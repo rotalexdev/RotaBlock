@@ -230,7 +230,7 @@ jobs:
           fi
           release_args=(--prerelease)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
+            gh release upload "$TAG" dist/*.apk dist/*.zip --clobber
           else
-            gh release create "$TAG" dist/* --target "$TARGET" --title "$VERSION" --generate-notes "${release_args[@]}"
+            gh release create "$TAG" dist/*.apk dist/*.zip --target "$TARGET" --title "$VERSION" --generate-notes "${release_args[@]}"
           fi
