@@ -1,9 +1,5 @@
-import info.solidsoft.gradle.pitest.PitestPluginExtension
-
 plugins {
     alias(rootLibs.plugins.convention.kotlin.multiplatform.library)
-    id("java")
-    alias(libs.plugins.pitest)
 }
 
 kotlin {
@@ -28,18 +24,40 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
 
-val desktopMainSourceSet = sourceSets["desktopMain"]
-val desktopTestSourceSet = sourceSets["desktopTest"]
-val pitestVersionValue = "1.30.2"
-val pitestJunit5VersionValue = "1.2.3"
+val pitestClasspath = configurations.detachedConfiguration(
+    dependencies.create("org.pitest:pitest-command-line:${libs.versions.pitest.get()}"),
+    dependencies.create("org.pitest:pitest-junit5-plugin:${libs.versions.pitestJunit5.get()}"),
+    dependencies.create("org.junit.platform:junit-platform-launcher:1.13.4"),
+)
 
-extensions.configure<PitestPluginExtension> {
-    targetClasses.set(setOf("dev.rotalex.rotablock.core.engine.*"))
-    pitestVersion.set(pitestVersionValue)
-    junit5PluginVersion.set(pitestJunit5VersionValue)
-    threads.set(4)
-    outputFormats.set(setOf("XML", "HTML"))
-    timestampedReports.set(false)
-    mainSourceSets.set(listOf(desktopMainSourceSet))
-    testSourceSets.set(listOf(desktopTestSourceSet))
+tasks.register<JavaExec>("pitestDesktop") {
+    group = "verification"
+    description = "Runs PIT mutation testing over the desktop classes and tests"
+    classpath = pitestClasspath
+    mainClass.set("org.pitest.commandline.PitCommandLine")
+
+    val desktopTarget = kotlin.targets.getByName("desktop")
+    val desktopMain = desktopTarget.compilations["main"]
+    val desktopTest = desktopTarget.compilations["test"]
+    dependsOn(desktopMain.compileTaskProvider, desktopTest.compileTaskProvider)
+
+    val reportDir = layout.buildDirectory.dir("reports/pitest").get().asFile
+    doFirst {
+        val mutablePaths = desktopMain.output.allOutputs.files.joinToString(",") { it.absolutePath }
+        val testClasspath = (
+            configurations.getByName("desktopTestRuntimeClasspath").files +
+                desktopTest.output.allOutputs.files
+            ).joinToString(",") { it.absolutePath }
+        args = listOf(
+            "--targetClasses=dev.rotalex.rotablock.core.engine.*",
+            "--targetTests=dev.rotalex.rotablock.core.engine.*",
+            "--sourceDirs=src/commonMain/kotlin,src/desktopMain/kotlin",
+            "--reportDir=$reportDir",
+            "--outputFormats=XML,HTML",
+            "--timestampedReports=false",
+            "--threads=4",
+            "--mutableCodePaths=$mutablePaths",
+            "--classPath=$testClasspath",
+        )
+    }
 }

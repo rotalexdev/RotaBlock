@@ -8,7 +8,6 @@ kotest = "6.2.7" # absent from the published catalog; the framework the suites r
 mockk = "1.14.13" # absent from the published catalog; mocking at platform boundaries only
 pitest = "1.30.2" # absent from the published catalog; the mutation engine the scheduled runs execute
 pitest-junit5 = "1.2.3" # absent from the published catalog; JUnit Platform launcher plugin PITest runs suites through
-pitest-gradle = "1.19.0" # absent from the published catalog; Gradle plugin wiring PITest into tasks
 turbine = "1.2.1" # absent from the published catalog; flow-sequence assertions in store tests
 ktreesitter = "0.26.0"
 roborazzi = "1.81.0"
@@ -30,5 +29,4 @@ turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" } # abs
 roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" } # absent from the published catalog; desktop screenshot capture in tests
 
 [plugins]
-pitest = { id = "info.solidsoft.pitest", version.ref = "pitest-gradle" } # absent from the published catalog; mutation testing tasks for the core modules
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" } # absent from the published catalog; screenshot test tasks
