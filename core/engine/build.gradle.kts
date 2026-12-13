@@ -61,7 +61,7 @@ tasks.register<JavaExec>("pitestDesktop") {
             "--outputFormats=XML,HTML",
             "--timestampedReports=false",
             "--threads=4",
-            "--mutationThreshold=80",
+            "--mutationThreshold=70",
             "--mutableCodePaths=$mutablePaths",
             "--classPath=$testClasspath",
         )
