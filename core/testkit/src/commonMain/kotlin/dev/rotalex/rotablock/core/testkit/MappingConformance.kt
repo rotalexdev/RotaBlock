@@ -23,7 +23,7 @@ abstract class MappingConformance : StringSpec() {
     }
 
     /** Fails when the mapping under test handles a kind without declaring its category. */
-    protected fun checkDeclaresACategoryForEveryHandledKind() {
+    internal fun checkDeclaresACategoryForEveryHandledKind() {
         val subject = mapping()
         val missing = subject.handles - subject.categories.keys
         withClue("The mapping handles ${missing.map { it.id }} without declaring a category.") {
