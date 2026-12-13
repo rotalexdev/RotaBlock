@@ -1334,6 +1334,10 @@ a rejected input left the document unchanged; tests exercise the public surface,
 tests live in `commonTest` unless a platform API is required (§5.7); a flaky, order-dependent or
 time-dependent test is a defect.
 
+Suites run on Kotest over the JUnit Platform, migrating module by module starting with
+`:core:language`; the instrumented device budget probe stays on `kotlin.test` until an
+instrumented runner is proven against it (§11).
+
 ### 10.2 Golden tests for text
 
 Every rule in §6.7 and §7.3 is asserted as exact text, not as a property of it. A golden test carries the
