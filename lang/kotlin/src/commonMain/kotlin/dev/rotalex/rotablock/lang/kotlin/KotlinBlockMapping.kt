@@ -413,6 +413,7 @@ class KotlinBlockMapping : BlockMapping {
             anchor = node,
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
+            variable = true,
         )
     }
 

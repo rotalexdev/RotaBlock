@@ -4,6 +4,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.text.font.FontFamily
@@ -65,6 +68,8 @@ import dev.rotalex.rotablock.ui.block.outlineRows
 import dev.rotalex.rotablock.ui.block.displayLabel
 import dev.rotalex.rotablock.ui.block.searchBlocks
 import dev.rotalex.rotablock.ui.block.subtreeTree
+import dev.rotalex.rotablock.ui.block.variableBlocks
+import dev.rotalex.rotablock.ui.block.variableLabel
 
 @Composable
 internal fun AdaptiveWorkspace(
@@ -74,6 +79,8 @@ internal fun AdaptiveWorkspace(
 ) {
     BoxWithConstraints(modifier) {
         val rows = remember(store.snapshot.tree) { outlineRows(store.snapshot.tree.root) }
+        val variables = remember(store.snapshot.tree) { variableBlocks(store.snapshot.tree.root) }
+        var variableFormId by remember(store) { mutableStateOf<BlockId?>(null) }
         val offer = store.insertOffer()
         val slotCategory = offer?.let { candidate ->
             store.snapshot.tree.block(candidate.reference.owner.id)
@@ -118,8 +125,13 @@ internal fun AdaptiveWorkspace(
                 pageTree = pageTree,
                 pageLabel = pageBlock?.let { block -> displayLabel(block) },
                 onActivateRow = { id -> activateRow(id) },
+                onVariableSelect = { id ->
+                    store.focusOn(BlockFocus.Block(id))
+                    variableFormId = id
+                },
                 onClosePage = { pageId = null },
                 rows = rows,
+                variables = variables,
                 offer = offer,
                 content = content,
                 showOutline = showOutline,
@@ -139,8 +151,13 @@ internal fun AdaptiveWorkspace(
                 pageTree = pageTree,
                 pageLabel = pageBlock?.let { block -> displayLabel(block) },
                 onActivateRow = { id -> activateRow(id) },
+                onVariableSelect = { id ->
+                    store.focusOn(BlockFocus.Block(id))
+                    variableFormId = id
+                },
                 onClosePage = { pageId = null },
                 rows = rows,
+                variables = variables,
                 offer = offer,
                 outlineWidthDp = layout.outlineWidthDp,
                 content = content,
@@ -149,6 +166,11 @@ internal fun AdaptiveWorkspace(
                     content = picked
                 },
             )
+        }
+        variableFormId?.let { id ->
+            store.snapshot.tree.block(id)?.let { block ->
+                VariableFormDialog(store = store, block = block, onDismiss = { variableFormId = null })
+            }
         }
     }
 }
@@ -231,8 +253,10 @@ private fun SingleWorkspace(
     pageTree: BlockTree?,
     pageLabel: String?,
     onActivateRow: (BlockId) -> Unit,
+    onVariableSelect: (BlockId) -> Unit,
     onClosePage: () -> Unit,
     rows: List<OutlineRow>,
+    variables: List<BlockNode>,
     offer: InsertOffer?,
     content: ContentPane,
     showOutline: Boolean,
@@ -303,6 +327,8 @@ private fun SingleWorkspace(
                 when {
                     showOutline -> OutlinePane(
                         rows = rows,
+                        variables = variables,
+                        onVariableSelect = onVariableSelect,
                         selected = store.focus?.id,
                         onSelect = { id ->
                             onActivateRow(id)
@@ -387,8 +413,10 @@ private fun SideWorkspace(
     pageTree: BlockTree?,
     pageLabel: String?,
     onActivateRow: (BlockId) -> Unit,
+    onVariableSelect: (BlockId) -> Unit,
     onClosePage: () -> Unit,
     rows: List<OutlineRow>,
+    variables: List<BlockNode>,
     offer: InsertOffer?,
     outlineWidthDp: Int,
     content: ContentPane,
@@ -421,6 +449,8 @@ private fun SideWorkspace(
             }
             OutlinePane(
                 rows = rows,
+                variables = variables,
+                onVariableSelect = onVariableSelect,
                 selected = store.focus?.id,
                 onSelect = onActivateRow,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -465,16 +495,52 @@ private fun OutlinePane(
     rows: List<OutlineRow>,
     selected: BlockId? = null,
     onSelect: (BlockId) -> Unit = {},
+    variables: List<BlockNode> = emptyList(),
+    onVariableSelect: (BlockId) -> Unit = {},
     bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     Surface(color = RotaBlockColors.outlineSurface, modifier = modifier) {
-        BlockOutline(
-            rows = rows,
-            selected = selected,
-            onSelect = onSelect,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 12.dp + bottomInset),
-        )
+        Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp)) {
+            if (variables.isNotEmpty()) {
+                Text(
+                    text = "Variables",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 160.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp),
+                ) {
+                    variables.forEach { block ->
+                        Text(
+                            text = variableLabel(block),
+                            color = if (selected == block.id) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onVariableSelect(block.id) }
+                                .padding(vertical = 6.dp),
+                        )
+                    }
+                }
+                HorizontalHairline()
+            }
+            BlockOutline(
+                rows = rows,
+                selected = selected,
+                onSelect = onSelect,
+                modifier = Modifier.weight(1f).padding(bottom = 12.dp + bottomInset),
+            )
+        }
     }
 }
 

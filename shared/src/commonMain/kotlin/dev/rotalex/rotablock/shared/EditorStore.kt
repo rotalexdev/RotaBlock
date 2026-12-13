@@ -751,6 +751,26 @@ class EditorStore(
     }
 
     /**
+     * The type names this document uses, in the order they first appear.
+     *
+     * A type name is every editable `type`-role field of the projection, harvested the way
+     * [symbols] harvests names, so a variable form can complete a type from the document itself.
+     */
+    fun typeSymbols(): List<String> {
+        val found = LinkedHashSet<String>()
+        fun visit(block: BlockNode) {
+            block.fields.forEach { field ->
+                if (field.editable && field.role == "type" && field.text.isNotBlank()) {
+                    found.add(field.text)
+                }
+            }
+            block.slots.forEach { slot -> slot.children.forEach(::visit) }
+        }
+        visit(snapshot.tree.root)
+        return found.toList()
+    }
+
+    /**
      * Inserts the symbol [name] at [reference] as one undoable interaction, through the same
      * replace-with-text path a typed hole takes, and focuses what it created.
      *
