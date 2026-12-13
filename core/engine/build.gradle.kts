@@ -48,7 +48,6 @@ tasks.register<JavaExec>("pitestDesktop") {
 
     val reportDir = layout.buildDirectory.dir("reports/pitest").get().asFile
     doFirst {
-        println("PIT classpath: " + pitestClasspath.files.joinToString(",") { it.name })
         val mutablePaths = desktopMain.output.allOutputs.files.joinToString(",") { it.absolutePath }
         val testClasspath = (
             configurations.getByName("desktopTestRuntimeClasspath").files +
@@ -62,6 +61,7 @@ tasks.register<JavaExec>("pitestDesktop") {
             "--outputFormats=XML,HTML",
             "--timestampedReports=false",
             "--threads=4",
+            "--mutationThreshold=80",
             "--mutableCodePaths=$mutablePaths",
             "--classPath=$testClasspath",
         )
