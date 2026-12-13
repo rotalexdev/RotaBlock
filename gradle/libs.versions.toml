@@ -1,4 +1,5 @@
 [versions]
+paparazzi = "2.0.0-alpha05.1" # absent from the published catalog; Android screenshot rendering on the JVM
 androidx-activity = "1.10.1"
 androidx-sqlite = "2.6.2" # the SQLite release train Room 2.8.x is built against
 androidx-test = "1.6.2"
@@ -29,4 +30,5 @@ turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" } # abs
 roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" } # absent from the published catalog; desktop screenshot capture in tests
 
 [plugins]
+paparazzi = { id = "app.cash.paparazzi", version.ref = "paparazzi" } # absent from the published catalog; screenshot capture and verification tasks
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" } # absent from the published catalog; screenshot test tasks
