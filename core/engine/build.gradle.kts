@@ -13,7 +13,16 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
-            implementation(project(":core:testkit"))
+            implementation(libs.kotest.framework.engine)
+            implementation(libs.kotest.assertions.core)
+            implementation(libs.kotest.runner.junit5)
+            implementation(project(":core:testkit")) {
+                exclude(group = "org.jetbrains.kotlin", module = "kotlin-test-junit")
+            }
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }

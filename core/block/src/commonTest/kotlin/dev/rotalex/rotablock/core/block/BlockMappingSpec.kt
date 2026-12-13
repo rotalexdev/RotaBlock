@@ -4,17 +4,15 @@ import dev.rotalex.rotablock.core.language.DomNode
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
-class BlockMappingTest {
-    private val source = "f(42)"
-    private val kind = NodeKind("Call")
-    private val node = DomNode(kind, TextRange(0, 5), source)
+class BlockMappingSpec : StringSpec({
+    val source = "f(42)"
+    val kind = NodeKind("Call")
+    val node = DomNode(kind, TextRange(0, 5), source)
 
-    private class CallMapping : BlockMapping {
+    class CallMapping : BlockMapping {
         override val languages: Set<LanguageId> = setOf(LanguageId("kotlin"))
         override val handles: Set<NodeKind> = setOf(NodeKind("Call"), NodeKind("Literal"))
         override val categories: Map<NodeKind, SlotCategory> = mapOf(
@@ -23,30 +21,22 @@ class BlockMappingTest {
         )
         override val layout: LayoutPolicy = LayoutPolicy.NONE
     }
-
-    @Test
-    fun declaresTheLanguagesItServes() {
-        assertEquals(setOf(LanguageId("kotlin")), CallMapping().languages)
+    "declaresTheLanguagesItServes" {
+        CallMapping().languages shouldBe setOf(LanguageId("kotlin"))
     }
-
-    @Test
-    fun declaresTheKindsItDecomposes() {
-        assertTrue(NodeKind("Call") in CallMapping().handles)
-        assertFalse(NodeKind("Unlike") in CallMapping().handles)
+    "declaresTheKindsItDecomposes" {
+        (NodeKind("Call") in CallMapping().handles) shouldBe true
+        (NodeKind("Unlike") in CallMapping().handles) shouldBe false
     }
-
-    @Test
-    fun projectDefaultsToCarvingTheNode() {
+    "projectDefaultsToCarvingTheNode" {
         val context = FakeProjectionContext(source)
         val block = CallMapping().project(node, context)
-        assertEquals(listOf(node), context.carved)
-        assertEquals(kind, block.kind)
-        assertEquals(TextRange(0, 5), block.range)
-        assertEquals(2, block.fields.size)
+        context.carved shouldBe listOf(node)
+        block.kind shouldBe kind
+        block.range shouldBe TextRange(0, 5)
+        block.fields.size shouldBe 2
     }
-
-    @Test
-    fun aMappingMayOverrideProjection() {
+    "aMappingMayOverrideProjection" {
         val custom = object : BlockMapping {
             override val languages: Set<LanguageId> = setOf(LanguageId("kotlin"))
             override val handles: Set<NodeKind> = emptySet()
@@ -56,12 +46,10 @@ class BlockMappingTest {
                 context.block(NodeKind("Opaque"), node.range, listOf(BlockPart.Field(context.field("text", context.textOf(node), true, node.range))), node)
         }
         val block = custom.project(node, FakeProjectionContext(source))
-        assertEquals(NodeKind("Opaque"), block.kind)
-        assertEquals("f(42)", block.fields.single().text)
+        block.kind shouldBe NodeKind("Opaque")
+        block.fields.single().text shouldBe "f(42)"
     }
-
-    @Test
-    fun serializeConcatenatesPartsInOrder() {
+    "serializeConcatenatesPartsInOrder" {
         val mapping = CallMapping()
         val open = BlockField.chrome("open", "f(")
         val value = BlockField("value", "42", editable = true, range = TextRange(2, 4))
@@ -74,11 +62,9 @@ class BlockMappingTest {
             TextRange(0, 5),
             listOf(BlockPart.Field(open), BlockPart.Field(value), BlockPart.Field(close)),
         )
-        assertEquals("f(42)", mapping.serialize(block))
+        mapping.serialize(block) shouldBe "f(42)"
     }
-
-    @Test
-    fun serializeRecursesIntoSlotChildren() {
+    "serializeRecursesIntoSlotChildren" {
         val mapping = CallMapping()
         val inner = BlockNode(BlockId("inner"), kind, SlotCategory.EXPRESSION, null, TextRange(2, 4), listOf(BlockPart.Field(BlockField.chrome("text", "42"))))
         val slot = BlockSlot(SlotCategory.EXPRESSION, listOf(inner), false, null, ValueKind.NUMBER)
@@ -90,12 +76,10 @@ class BlockMappingTest {
             TextRange(0, 5),
             listOf(BlockPart.Field(BlockField.chrome("open", "f(")), BlockPart.Slot(slot), BlockPart.Field(BlockField.chrome("close", ")"))),
         )
-        assertEquals("f(42)", mapping.serialize(block))
+        mapping.serialize(block) shouldBe "f(42)"
     }
-
-    @Test
-    fun serializeOfALeafIsItsFieldText() {
+    "serializeOfALeafIsItsFieldText" {
         val leaf = BlockNode(BlockId("leaf"), kind, SlotCategory.EXPRESSION, null, TextRange(0, 2), listOf(BlockPart.Field(BlockField("text", "42", false, null))))
-        assertEquals("42", CallMapping().serialize(leaf))
+        CallMapping().serialize(leaf) shouldBe "42"
     }
-}
+})
