@@ -1,6 +1,6 @@
 package dev.rotalex.rotablock.core.language
 
-import io.kotest.core.spec.StringSpec
+import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
 class ConversionIndexBudgetProbeSpec : StringSpec({
