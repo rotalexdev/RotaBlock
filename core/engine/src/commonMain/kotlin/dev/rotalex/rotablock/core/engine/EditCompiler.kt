@@ -45,7 +45,13 @@ class EditCompiler(
             is BlockEdit.SetField -> setField(edit, tree)
             is BlockEdit.ReplaceWithText -> replaceWithText(edit, tree, layout)
             is BlockEdit.Delete -> remove(edit.block.id, tree, layout, source)
-            is BlockEdit.InsertTemplate -> insert(edit.slot, edit.template.insertionText, tree, layout)
+            is BlockEdit.InsertTemplate -> insert(
+                edit.slot,
+                edit.template.insertionText,
+                tree,
+                layout,
+                insertedJump = mappingOf(tree)?.isJump(edit.template.kind) == true,
+            )
             is BlockEdit.Wrap -> wrap(edit.block.id, edit.template.prefix, edit.template.suffix, tree)
             is BlockEdit.Move -> move(edit, tree, layout, source)
             is BlockEdit.Duplicate -> duplicate(edit.block.id, tree, layout)
@@ -151,8 +157,22 @@ class EditCompiler(
         val stays = expanded.slot === target &&
             edit.target.index in expanded.index..(expanded.index + expanded.blocks.size)
         if (stays) return emptyList()
+        if (target !== expanded.slot && expanded.blocks.any { block -> block.jump } &&
+            !(expanded.blocks.last().jump &&
+                expanded.blocks.dropLast(1).none { block -> block.jump } &&
+                edit.target.index == target.children.size)
+        ) {
+            return emptyList()
+        }
         val moved = textOf(expanded.span, tree, source)
-        val insertion = insert(edit.target, moved, tree, layout)
+        val insertion = insert(
+            edit.target,
+            moved,
+            tree,
+            layout,
+            insertedJump = expanded.blocks.any { block -> block.jump },
+        )
+        if (insertion.isEmpty()) return emptyList()
         val removal = removeRun(expanded, layout)
         return removal + insertion
     }
@@ -197,9 +217,12 @@ class EditCompiler(
         text: String,
         tree: BlockTree,
         layout: LayoutPolicy,
+        insertedJump: Boolean = false,
     ): List<DocumentEdit> {
         val target = slotOf(slot, tree) ?: return emptyList()
         if (slot.index > target.children.size) return emptyList()
+        if (insertedJump && slot.index < target.children.size) return emptyList()
+        if (slot.index > 0 && target.children[slot.index - 1].jump) return emptyList()
         val offset = insertionOffset(slot, target) ?: return emptyList()
         val owner = tree.block(slot.owner.id)
         val emptySingle = target.children.isEmpty() && !target.multiple
@@ -247,7 +270,7 @@ class EditCompiler(
         val position = positionsOf(tree)[id] ?: return emptyList()
         if (!position.slot.multiple) return emptyList()
         val reference = SlotRef(BlockRef(position.owner), position.slotIndex, position.index + 1)
-        return insert(reference, textOf(block), tree, layout)
+        return insert(reference, textOf(block), tree, layout, insertedJump = block.jump)
     }
 
     private fun separator(edit: DocumentEdit): String {

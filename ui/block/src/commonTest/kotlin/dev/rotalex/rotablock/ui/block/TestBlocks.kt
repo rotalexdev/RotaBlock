@@ -20,6 +20,7 @@ internal fun leaf(
     category: SlotCategory = SlotCategory.EXPRESSION,
     valueKind: ValueKind = ValueKind.STRING,
     label: String? = null,
+    jump: Boolean = false,
 ): BlockNode {
     val range = TextRange(0, text.length)
     return BlockNode(
@@ -33,6 +34,7 @@ internal fun leaf(
         ),
         label = label,
         valueKind = valueKind,
+        jump = jump,
     )
 }
 

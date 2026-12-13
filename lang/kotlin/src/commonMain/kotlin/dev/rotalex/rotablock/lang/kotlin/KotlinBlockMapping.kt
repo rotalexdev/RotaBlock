@@ -43,6 +43,8 @@ class KotlinBlockMapping : BlockMapping {
 
     override val layout: LayoutPolicy = KotlinLayoutPolicy
 
+    override fun isJump(kind: NodeKind): Boolean = kind == KotlinKinds.JUMP_EXPRESSION
+
     override fun notation(kind: NodeKind): KindNotation? = when (kind) {
         KotlinKinds.CLASS_BODY, KotlinKinds.ENUM_CLASS_BODY -> KindNotation("member")
         KotlinKinds.FUNCTION_BODY, KotlinKinds.LAMBDA_LITERAL -> KindNotation("statement")
@@ -87,6 +89,7 @@ class KotlinBlockMapping : BlockMapping {
             anchor = node,
             label = headerLabel(node.kind) ?: jumpLabel(node, context),
             valueKind = valueKindOf(node, context),
+            jump = node.kind == KotlinKinds.JUMP_EXPRESSION,
         )
     }
 
@@ -113,6 +116,7 @@ class KotlinBlockMapping : BlockMapping {
             anchor = node,
             label = headerLabel(node.kind) ?: jumpLabel(node, context),
             valueKind = valueKindOf(node, context),
+            jump = node.kind == KotlinKinds.JUMP_EXPRESSION,
         )
         val chain = mutableListOf<DomNode>()
         var receiver: DomNode? = null
@@ -287,6 +291,7 @@ class KotlinBlockMapping : BlockMapping {
                 anchor = node,
                 label = jumpLabel(node, context),
                 valueKind = valueKindOf(node, context),
+                jump = true,
             )
         }
         val value = node.children.lastOrNull { child -> child.kind.id != "kotlin.label" }
@@ -332,6 +337,7 @@ class KotlinBlockMapping : BlockMapping {
             anchor = node,
             label = "return",
             valueKind = valueKindOf(node, context),
+            jump = true,
         )
     }
 

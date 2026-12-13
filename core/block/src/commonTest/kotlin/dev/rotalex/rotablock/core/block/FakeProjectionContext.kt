@@ -34,9 +34,10 @@ class FakeProjectionContext(override val source: CharSequence) : ProjectionConte
         label: String?,
         valueKind: ValueKind,
         isError: Boolean,
+        jump: Boolean,
     ): BlockNode {
         counter += 1
-        return BlockNode(BlockId("b" + counter), kind, category(kind), anchor, range, parts, label, valueKind, isError)
+        return BlockNode(BlockId("b" + counter), kind, category(kind), anchor, range, parts, label, valueKind, isError, jump)
     }
 
     override fun slot(

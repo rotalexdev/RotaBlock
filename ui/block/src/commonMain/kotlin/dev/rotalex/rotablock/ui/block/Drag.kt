@@ -220,7 +220,8 @@ fun targetFor(tree: BlockTree, id: BlockId): DropTarget? {
  * Whether the slot [target] names accepts [dragged].
  *
  * A drop is refused when the slot is singular, when the categories differ (`I-9`), when the block would land
- * back where it already is, and when the target sits inside the dragged block, which no move can express.
+ * back where it already is, when the target sits inside the dragged block (which no move can express), and
+ * when the jump rule would break: a jump block landing anywhere but last, or anything landing after a jump.
  */
 fun acceptsDrop(tree: BlockTree, target: DropTarget, dragged: BlockId): Boolean {
     val owner = tree.block(target.ownerId) ?: return false
@@ -229,7 +230,19 @@ fun acceptsDrop(tree: BlockTree, target: DropTarget, dragged: BlockId): Boolean 
     val block = tree.block(dragged) ?: return false
     if (slot.category != block.category) return false
     if (targetFor(tree, dragged) == target) return false
-    return !contains(block, target.ownerId)
+    if (contains(block, target.ownerId)) return false
+    val movedWithin = targetFor(tree, dragged)?.takeIf { position ->
+        position.ownerId == target.ownerId && position.slotIndex == target.slotIndex
+    }
+    val siblings = movedWithin?.let { position ->
+        slot.children.filterIndexed { index, _ -> index != position.index }
+    } ?: slot.children
+    val effectiveIndex = movedWithin?.let { position ->
+        if (target.index > position.index) target.index - 1 else target.index
+    } ?: target.index
+    if (block.jump && effectiveIndex < siblings.size) return false
+    if (effectiveIndex > 0 && siblings.getOrNull(effectiveIndex - 1)?.jump == true) return false
+    return true
 }
 
 /** Whether the empty slot [ghost] stands for may take [dragged] while dragging. */
