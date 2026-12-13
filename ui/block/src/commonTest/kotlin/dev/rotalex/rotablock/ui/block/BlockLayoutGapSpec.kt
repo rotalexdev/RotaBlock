@@ -2,20 +2,17 @@ package dev.rotalex.rotablock.ui.block
 
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.SlotCategory
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
-class BlockLayoutGapTest {
-    private val tree = treeOf(
+class BlockLayoutGapSpec : StringSpec({
+    val tree = treeOf(
         listOf(
             owner("owner", listOf(leaf("a"), leaf("b"), leaf("c"))),
             leaf("z"),
         ),
     )
-
-    @Test
-    fun theGapPushesFollowingSiblingsDown() {
+    "theGapPushesFollowingSiblingsDown" {
         val base = layoutBlocks(tree, charSizer, testMetrics)
         val gapped = layoutBlocks(
             tree,
@@ -27,15 +24,13 @@ class BlockLayoutGapTest {
 
         val baseOwner = base.blocks.first()
         val gappedOwner = gapped.blocks.first()
-        assertEquals(baseOwner.children[0].rect.top, gappedOwner.children[0].rect.top)
-        assertEquals(baseOwner.children[1].rect.top + 40f, gappedOwner.children[1].rect.top)
-        assertEquals(baseOwner.children[2].rect.top + 40f, gappedOwner.children[2].rect.top)
-        assertEquals(baseOwner.rect.height + 40f, gappedOwner.rect.height)
-        assertEquals(base.blocks[1].rect.top + 40f, gapped.blocks[1].rect.top)
+        gappedOwner.children[0].rect.top shouldBe baseOwner.children[0].rect.top
+        gappedOwner.children[1].rect.top shouldBe baseOwner.children[1].rect.top + 40f
+        gappedOwner.children[2].rect.top shouldBe baseOwner.children[2].rect.top + 40f
+        gappedOwner.rect.height shouldBe baseOwner.rect.height + 40f
+        gapped.blocks[1].rect.top shouldBe base.blocks[1].rect.top + 40f
     }
-
-    @Test
-    fun theEndGapGrowsTheOwnerWithoutMovingChildren() {
+    "theEndGapGrowsTheOwnerWithoutMovingChildren" {
         val base = layoutBlocks(tree, charSizer, testMetrics)
         val gapped = layoutBlocks(
             tree,
@@ -47,12 +42,10 @@ class BlockLayoutGapTest {
 
         val baseOwner = base.blocks.first()
         val gappedOwner = gapped.blocks.first()
-        assertEquals(baseOwner.children[2].rect.top, gappedOwner.children[2].rect.top)
-        assertEquals(baseOwner.rect.height + 40f, gappedOwner.rect.height)
+        gappedOwner.children[2].rect.top shouldBe baseOwner.children[2].rect.top
+        gappedOwner.rect.height shouldBe baseOwner.rect.height + 40f
     }
-
-    @Test
-    fun anEmptySlotTargetOpensNoGap() {
+    "anEmptySlotTargetOpensNoGap" {
         val empty = treeOf(listOf(owner("empty", emptyList())))
         val base = layoutBlocks(empty, charSizer, testMetrics)
         val gapped = layoutBlocks(
@@ -63,12 +56,10 @@ class BlockLayoutGapTest {
             gapHeight = 40f,
         )
 
-        assertEquals(base.height, gapped.height)
-        assertTrue(gapped.blocks.single().ghost != null)
+        gapped.height shouldBe base.height
+        (gapped.blocks.single().ghost != null) shouldBe true
     }
-
-    @Test
-    fun onlyCompatibleEmptySlotsAreHighlighted() {
+    "onlyCompatibleEmptySlotsAreHighlighted" {
         val statement = treeOf(
             listOf(
                 owner("a", listOf(leaf("x", category = SlotCategory.STATEMENT))),
@@ -85,7 +76,7 @@ class BlockLayoutGapTest {
             ghostAccepts(statement, ghost, BlockId("y"))
         }
 
-        assertEquals(listOf(BlockId("b")), compatible.map { ghost -> ghost.blockId })
-        assertTrue(incompatible.isEmpty())
+        (compatible.map { ghost -> ghost.blockId }) shouldBe listOf(BlockId("b"))
+        (incompatible.isEmpty()) shouldBe true
     }
-}
+})

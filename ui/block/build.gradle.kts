@@ -21,7 +21,9 @@ kotlin {
             api(project(":core:block"))
         }
         commonTest.dependencies {
-            implementation(kotlin("test"))
+            implementation(libs.kotest.framework.engine)
+            implementation(libs.kotest.assertions.core)
+            implementation(libs.kotest.runner.junit5)
         }
         named("desktopTest") {
             dependencies {
@@ -37,4 +39,8 @@ afterEvaluate {
             attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }

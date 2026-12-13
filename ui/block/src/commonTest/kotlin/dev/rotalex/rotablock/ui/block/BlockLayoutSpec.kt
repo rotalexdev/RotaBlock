@@ -9,27 +9,22 @@ import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 
-class BlockLayoutTest {
-    @Test
-    fun aLeafIsOneBarSizedByItsChip() {
+class BlockLayoutSpec : StringSpec({
+    "aLeafIsOneBarSizedByItsChip" {
         val layout = layoutBlocks(treeOf(listOf(leaf("abcdefghij"))), charSizer, testMetrics)
 
         val block = layout.blocks.single()
-        assertEquals(128f, block.rect.width)
-        assertEquals(48f, block.rect.height)
-        assertEquals(128f, layout.width)
-        assertEquals(16.5f, block.rect.top)
-        assertEquals(64.5f, layout.height)
+        block.rect.width shouldBe 128f
+        block.rect.height shouldBe 48f
+        layout.width shouldBe 128f
+        block.rect.top shouldBe 16.5f
+        layout.height shouldBe 64.5f
     }
-
-    @Test
-    fun topLevelBlocksMeetAtTheNotch() {
+    "topLevelBlocksMeetAtTheNotch" {
         val layout = layoutBlocks(
             treeOf(listOf(leaf("a", id = "a"), leaf("b", id = "b"))),
             charSizer,
@@ -38,41 +33,35 @@ class BlockLayoutTest {
 
         val first = layout.blocks[0]
         val second = layout.blocks[1]
-        assertEquals(first.rect.bottom, second.rect.top)
-        assertEquals(true, second.notch)
-        assertEquals(false, first.notch)
-        assertEquals(true, first.tab)
-        assertEquals(false, second.tab)
-        assertEquals(112.5f, layout.height)
+        second.rect.top shouldBe first.rect.bottom
+        second.notch shouldBe true
+        first.notch shouldBe false
+        first.tab shouldBe true
+        second.tab shouldBe false
+        layout.height shouldBe 112.5f
     }
-
-    @Test
-    fun theRootBlockCarriesAHat() {
+    "theRootBlockCarriesAHat" {
         val layout = layoutBlocks(
             treeOf(listOf(leaf("a", id = "a"), leaf("b", id = "b"))),
             charSizer,
             testMetrics,
         )
 
-        assertEquals(true, layout.blocks[0].hat)
-        assertEquals(false, layout.blocks[1].hat)
+        layout.blocks[0].hat shouldBe true
+        layout.blocks[1].hat shouldBe false
     }
-
-    @Test
-    fun nestedBlocksSitInsideTheMouthOfTheirOwner() {
+    "nestedBlocksSitInsideTheMouthOfTheirOwner" {
         val inner = owner("inner", listOf(leaf("abcd", id = "child")))
         val layout = layoutBlocks(treeOf(listOf(owner("statement", listOf(inner)))), charSizer, testMetrics)
 
         val block = layout.blocks.single()
         val nested = block.children.single()
-        assertEquals(testMetrics.mouthIndent, nested.rect.left - block.rect.left)
-        assertEquals(block.rect.top + block.openHeight, nested.rect.top)
-        assertEquals(144f, nested.rect.height)
-        assertEquals(false, nested.notch)
+        nested.rect.left - block.rect.left shouldBe testMetrics.mouthIndent
+        nested.rect.top shouldBe block.rect.top + block.openHeight
+        nested.rect.height shouldBe 144f
+        nested.notch shouldBe false
     }
-
-    @Test
-    fun onlyChildrenBelowTheFirstCarryANotch() {
+    "onlyChildrenBelowTheFirstCarryANotch" {
         val layout = layoutBlocks(
             treeOf(listOf(owner("statement", listOf(leaf("a", id = "a"), leaf("b", id = "b"))))),
             charSizer,
@@ -80,12 +69,10 @@ class BlockLayoutTest {
         )
 
         val children = layout.blocks.single().children
-        assertEquals(false, children[0].notch)
-        assertEquals(true, children[1].notch)
+        children[0].notch shouldBe false
+        children[1].notch shouldBe true
     }
-
-    @Test
-    fun anOwnerClosesItsMouthWithABar() {
+    "anOwnerClosesItsMouthWithABar" {
         val layout = layoutBlocks(
             treeOf(listOf(owner("statement", listOf(leaf("a", id = "a"), leaf("b", id = "b"))))),
             charSizer,
@@ -94,14 +81,12 @@ class BlockLayoutTest {
 
         val block = layout.blocks.single()
         val nested = block.children
-        assertEquals(48f, block.openHeight)
-        assertEquals(48f, block.closeHeight)
-        assertEquals(nested.last().rect.bottom, block.rect.bottom - block.closeHeight)
-        assertEquals(48f + 48f + 48f + 48f, block.rect.height)
+        block.openHeight shouldBe 48f
+        block.closeHeight shouldBe 48f
+        block.rect.bottom - block.closeHeight shouldBe nested.last().rect.bottom
+        block.rect.height shouldBe 48f + 48f + 48f + 48f
     }
-
-    @Test
-    fun anEmptySlotPlacesAGhostOnItsBar() {
+    "anEmptySlotPlacesAGhostOnItsBar" {
         val block = withParts(
             id = "hole",
             parts = listOf(
@@ -113,25 +98,21 @@ class BlockLayoutTest {
         val layout = layoutBlocks(treeOf(listOf(block)), charSizer, testMetrics)
 
         val placed = layout.blocks.single()
-        val ghost = assertNotNull(placed.ghost)
-        assertEquals("expression", ghost.label)
-        assertTrue(placed.rect.contains(ghost.rect.topLeft) && placed.rect.contains(ghost.rect.bottomRight))
-        assertNull(layout.ghost)
+        val ghost = placed.ghost shouldNotBe null
+        ghost.label shouldBe "expression"
+        (placed.rect.contains(ghost.rect.topLeft) && placed.rect.contains(ghost.rect.bottomRight)) shouldBe true
+        layout.ghost shouldBe null
     }
-
-    @Test
-    fun anEmptyDocumentPlacesOneGhost() {
+    "anEmptyDocumentPlacesOneGhost" {
         val layout = layoutBlocks(treeOf(emptyList()), charSizer, testMetrics)
 
-        assertTrue(layout.blocks.isEmpty())
-        val ghost = assertNotNull(layout.ghost)
-        assertEquals("value", ghost.label)
-        assertEquals(testMetrics.chipHeight, layout.height)
-        assertEquals(ghost.rect.right, layout.width)
+        (layout.blocks.isEmpty()) shouldBe true
+        val ghost = layout.ghost shouldNotBe null
+        ghost.label shouldBe "value"
+        layout.height shouldBe testMetrics.chipHeight
+        layout.width shouldBe ghost.rect.right
     }
-
-    @Test
-    fun aSingleLeafValueSharesItsOwnersBar() {
+    "aSingleLeafValueSharesItsOwnersBar" {
         val value = leaf("\"/greeting\"", id = "value", valueKind = ValueKind.STRING)
         val pair = withParts(
             id = "pair",
@@ -146,15 +127,13 @@ class BlockLayoutTest {
         val layout = layoutBlocks(treeOf(listOf(pair)), charSizer, testMetrics)
 
         val placed = layout.blocks.single()
-        assertTrue(placed.children.isEmpty())
-        assertEquals(3, placed.tokens.size)
-        assertTrue(placed.tokens.all { it.rect.center.y == placed.tokens[0].rect.center.y })
-        assertTrue(placed.tokens[2].chip)
-        assertEquals(48f, placed.rect.height)
+        (placed.children.isEmpty()) shouldBe true
+        placed.tokens.size shouldBe 3
+        (placed.tokens.all { it.rect.center.y == placed.tokens[0].rect.center.y }) shouldBe true
+        (placed.tokens[2].chip) shouldBe true
+        placed.rect.height shouldBe 48f
     }
-
-    @Test
-    fun aMemberLendsItsLabelToTheContainerItIntroduces() {
+    "aMemberLendsItsLabelToTheContainerItIntroduces" {
         val member = withParts(
             id = "member",
             category = SlotCategory.DECLARATION,
@@ -187,15 +166,13 @@ class BlockLayoutTest {
         val layout = layoutBlocks(treeOf(listOf(pair)), charSizer, testMetrics)
 
         val placed = layout.blocks.single()
-        assertEquals("object", placed.block.id.value)
-        assertEquals(3, placed.tokens.size)
-        assertEquals("{", placed.tokens.last().text)
-        assertEquals(1, placed.children.size)
-        assertEquals(setOf("}"), placed.closingTokens.map { it.text }.toSet())
+        placed.block.id.value shouldBe "object"
+        placed.tokens.size shouldBe 3
+        placed.tokens.last().text shouldBe "{"
+        placed.children.size shouldBe 1
+        placed.closingTokens.map { it.text }.toSet() shouldBe setOf("}")
     }
-
-    @Test
-    fun stackedMembersFillEachOthersNotches() {
+    "stackedMembersFillEachOthersNotches" {
         val container = withParts(
             id = "object",
             category = SlotCategory.EXPRESSION,
@@ -218,34 +195,28 @@ class BlockLayoutTest {
         val first = placed.children[0]
         val second = placed.children[1]
 
-        assertEquals(first.rect.bottom, second.rect.top)
-        assertEquals(true, first.tab)
-        assertEquals(false, second.tab)
-        assertEquals(placed.rect.bottom - placed.closeHeight, second.rect.bottom)
+        second.rect.top shouldBe first.rect.bottom
+        first.tab shouldBe true
+        second.tab shouldBe false
+        second.rect.bottom shouldBe placed.rect.bottom - placed.closeHeight
     }
-
-    @Test
-    fun aBlockIsNeverNarrowerThanTheMinimum() {
+    "aBlockIsNeverNarrowerThanTheMinimum" {
         val layout = layoutBlocks(treeOf(listOf(withParts(id = "bare", parts = emptyList()))), charSizer, testMetrics)
 
         val block = layout.blocks.single()
-        assertEquals(testMetrics.minWidth, block.rect.width)
-        assertEquals(testMetrics.minBarHeight, block.rect.height)
+        block.rect.width shouldBe testMetrics.minWidth
+        block.rect.height shouldBe testMetrics.minBarHeight
     }
-
-    @Test
-    fun theSurfaceCoversItsWidestBlock() {
+    "theSurfaceCoversItsWidestBlock" {
         val layout = layoutBlocks(
             treeOf(listOf(leaf("a", id = "short"), leaf("abcdefghijklmnop", id = "long"))),
             charSizer,
             testMetrics,
         )
 
-        assertEquals(layout.blocks.maxOf { it.rect.right }, layout.width)
+        layout.width shouldBe layout.blocks.maxOf { it.rect.right }
     }
-
-    @Test
-    fun aBooleanEndsInAPoint() {
+    "aBooleanEndsInAPoint" {
         val layout = layoutBlocks(
             treeOf(listOf(leaf("true", valueKind = ValueKind.BOOLEAN))),
             charSizer,
@@ -253,17 +224,15 @@ class BlockLayoutTest {
         )
 
         val block = layout.blocks.single()
-        assertEquals(96f, block.rect.width)
+        block.rect.width shouldBe 96f
         val corners = outlineOf(block, testMetrics)
-        assertEquals(6, corners.size)
-        assertEquals(block.rect.left + testMetrics.hexCut, corners[0].point.x)
-        assertEquals(block.rect.right, corners[2].point.x)
-        assertEquals(block.rect.center.y, corners[2].point.y)
-        assertEquals(block.rect.left, corners[5].point.x)
+        corners.size shouldBe 6
+        corners[0].point.x shouldBe block.rect.left + testMetrics.hexCut
+        corners[2].point.x shouldBe block.rect.right
+        corners[2].point.y shouldBe block.rect.center.y
+        corners[5].point.x shouldBe block.rect.left
     }
-
-    @Test
-    fun aBooleanSlotDrawsAHexagonalGhost() {
+    "aBooleanSlotDrawsAHexagonalGhost" {
         val block = withParts(
             id = "hole",
             parts = listOf(
@@ -274,13 +243,11 @@ class BlockLayoutTest {
 
         val layout = layoutBlocks(treeOf(listOf(block)), charSizer, testMetrics)
 
-        val ghost = assertNotNull(layout.blocks.single().ghost)
-        assertEquals("boolean", ghost.label)
-        assertTrue(ghost.boolean)
+        val ghost = layout.blocks.single().ghost shouldNotBe null
+        ghost.label shouldBe "boolean"
+        (ghost.boolean) shouldBe true
     }
-
-    @Test
-    fun aNotchedBlockCutsItsTopEdgeByOneGridStep() {
+    "aNotchedBlockCutsItsTopEdgeByOneGridStep" {
         val layout = layoutBlocks(
             treeOf(listOf(leaf("a", id = "a"), leaf("b", id = "b"))),
             charSizer,
@@ -289,15 +256,13 @@ class BlockLayoutTest {
 
         val notched = layout.blocks[1]
         val corners = outlineOf(notched, testMetrics)
-        assertEquals(8, corners.size)
+        corners.size shouldBe 8
         val cut = corners.filter { it.point.y > notched.rect.top && it.point.y < notched.rect.bottom }
-        assertEquals(2, cut.size)
-        assertEquals(testMetrics.notchHeight, cut[0].point.y - notched.rect.top)
-        assertEquals(testMetrics.notchWidth, cut[1].point.x - cut[0].point.x)
+        cut.size shouldBe 2
+        cut[0].point.y - notched.rect.top shouldBe testMetrics.notchHeight
+        cut[1].point.x - cut[0].point.x shouldBe testMetrics.notchWidth
     }
-
-    @Test
-    fun anInlineBooleanKeepsItsPointedShape() {
+    "anInlineBooleanKeepsItsPointedShape" {
         val value = leaf("true", id = "value", valueKind = ValueKind.BOOLEAN)
         val pair = withParts(
             id = "pair",
@@ -312,12 +277,13 @@ class BlockLayoutTest {
         val layout = layoutBlocks(treeOf(listOf(pair)), charSizer, testMetrics)
 
         val placed = layout.blocks.single()
-        assertEquals(false, placed.boolean)
+        placed.boolean shouldBe false
         val booleanToken = placed.tokens.last()
-        assertEquals(testMetrics.hexCut, booleanToken.lead)
-        assertEquals(booleanToken.rect.left + booleanToken.rect.width, placed.rect.right - testMetrics.barPadding)
+        booleanToken.lead shouldBe testMetrics.hexCut
+        placed.rect.right - testMetrics.barPadding shouldBe booleanToken.rect.left + booleanToken.rect.width
     }
-}
+})
+
 
 class DelimiterSpacingTest {
     @Test

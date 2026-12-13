@@ -8,12 +8,11 @@ import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.TextRange
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
-class ErrorMarkTest {
-    private fun errorBlock(isError: Boolean): BlockNode {
+class ErrorMarkSpec : StringSpec({
+    fun errorBlock(isError: Boolean): BlockNode {
         val range = TextRange(0, 2)
         return BlockNode(
             id = BlockId("error#0"),
@@ -25,32 +24,21 @@ class ErrorMarkTest {
             isError = isError,
         )
     }
-
-    @Test
-    fun anErrorBlockReadsAsAnErrorToAScreenReader() {
-        assertEquals("opaque block, error", blockLabel(errorBlock(isError = true)))
+    "anErrorBlockReadsAsAnErrorToAScreenReader" {
+        blockLabel(errorBlock(isError = true)) shouldBe "opaque block, error"
     }
-
-    @Test
-    fun aBlockThatIsNotAnErrorKeepsItsPlainLabel() {
-        assertEquals("opaque block", blockLabel(errorBlock(isError = false)))
+    "aBlockThatIsNotAnErrorKeepsItsPlainLabel" {
+        blockLabel(errorBlock(isError = false)) shouldBe "opaque block"
     }
-
-    @Test
-    fun anErrorBlockIsPaintedWithTheErrorColour() {
+    "anErrorBlockIsPaintedWithTheErrorColour" {
         val palette = BlockPalette()
 
-        assertEquals(palette.error, palette.fill(SlotCategory.OPAQUE, ValueKind.UNKNOWN, isError = true))
-        assertEquals(
-            palette.fill(SlotCategory.OPAQUE, ValueKind.UNKNOWN),
-            palette.fill(SlotCategory.OPAQUE, ValueKind.UNKNOWN, isError = false),
-        )
+        palette.fill(SlotCategory.OPAQUE, ValueKind.UNKNOWN, isError = true) shouldBe palette.error
+        palette.fill(SlotCategory.OPAQUE, ValueKind.UNKNOWN, isError = false) shouldBe palette.fill(SlotCategory.OPAQUE, ValueKind.UNKNOWN)
     }
-
-    @Test
-    fun theLayoutCarriesTheErrorFlagToThePainter() {
+    "theLayoutCarriesTheErrorFlagToThePainter" {
         val layout = layoutBlocks(treeOf(listOf(errorBlock(isError = true))), charSizer)
 
-        assertTrue(layout.blocks.single().isError)
+        (layout.blocks.single().isError) shouldBe true
     }
-}
+})

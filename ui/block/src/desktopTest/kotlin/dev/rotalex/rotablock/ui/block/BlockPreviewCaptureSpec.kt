@@ -14,37 +14,33 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
 import io.github.takahirom.roborazzi.captureRoboImage
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
 @OptIn(ExperimentalTestApi::class)
-class BlockPreviewCaptureTest {
-    @Test
-    fun blockCanvas() {
+class BlockPreviewCaptureSpec : StringSpec({
+    "blockCanvas" {
         runDesktopComposeUiTest(width = 620, height = 420) {
             setContent { BlockCanvas(tree = previewTree) }
             onRoot().captureRoboImage()
         }
     }
 
-    @Test
-    fun blockFieldFocus() {
+    "blockFieldFocus" {
         runDesktopComposeUiTest(width = 620, height = 260) {
             setContent { BlockCanvas(tree = previewTree, focus = BlockFocus.Field(BlockId("pair"), 0)) }
             onRoot().captureRoboImage()
         }
     }
 
-    @Test
-    fun blockGhost() {
+    "blockGhost" {
         runDesktopComposeUiTest(width = 620, height = 260) {
             setContent { BlockCanvas(tree = emptyPreviewTree, focus = BlockFocus.Slot(BlockId("object"), 0)) }
             onRoot().captureRoboImage()
         }
     }
 
-    @Test
-    fun blockOutline() {
+    "blockOutline" {
         runDesktopComposeUiTest(width = 244, height = 300) {
             setContent {
                 MaterialTheme(colorScheme = appScheme) {
@@ -61,8 +57,7 @@ class BlockPreviewCaptureTest {
         }
     }
 
-    @Test
-    fun outlineRowClickReportsTheBlock() {
+    "outlineRowClickReportsTheBlock" {
         var picked: BlockId? = null
         runDesktopComposeUiTest(width = 244, height = 300) {
             setContent {
@@ -75,9 +70,9 @@ class BlockPreviewCaptureTest {
             }
             onNodeWithText("\"path\"").performClick()
         }
-        assertEquals(BlockId("pair"), picked)
+        picked shouldBe BlockId("pair")
     }
-}
+})
 
 private val appScheme = lightColorScheme(
     primary = Color(0xFF006A70),

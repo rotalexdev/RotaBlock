@@ -5,26 +5,22 @@ import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.language.LanguageId
 import dev.rotalex.rotablock.core.language.NodeKind
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
-class BlockLayoutCollapseTest {
-    @Test
-    fun aCollapsedBlockShowsOnlyItsOpeningBar() {
+class BlockLayoutCollapseSpec : StringSpec({
+    "aCollapsedBlockShowsOnlyItsOpeningBar" {
         val owner = owner("owner", listOf(leaf("a"), leaf("b")))
         val expanded = layoutBlocks(treeOf(listOf(owner)), charSizer, testMetrics)
         val collapsed = layoutBlocks(treeOf(listOf(owner)), charSizer, testMetrics, setOf(BlockId("owner")))
 
         val block = collapsed.blocks.single()
-        assertTrue(block.children.isEmpty())
-        assertEquals("do", block.tokens.first().text)
-        assertTrue(block.tokens.any { token -> token.text == "…" })
-        assertTrue(collapsed.height < expanded.height)
+        (block.children.isEmpty()) shouldBe true
+        block.tokens.first().text shouldBe "do"
+        (block.tokens.any { token -> token.text == "…" }) shouldBe true
+        (collapsed.height < expanded.height) shouldBe true
     }
-
-    @Test
-    fun aLabeledRootRendersAsAStaticHat() {
+    "aLabeledRootRendersAsAStaticHat" {
         val root = withParts(
             id = "root",
             parts = listOf(
@@ -40,17 +36,15 @@ class BlockLayoutCollapseTest {
 
         val block = layoutBlocks(tree, charSizer, testMetrics).blocks.single()
 
-        assertEquals("Java file", block.tokens.first().text)
-        assertEquals(1, block.children.size)
+        block.tokens.first().text shouldBe "Java file"
+        block.children.size shouldBe 1
     }
-
-    @Test
-    fun anUncollapsedBlockKeepsItsMouth() {
+    "anUncollapsedBlockKeepsItsMouth" {
         val owner = owner("owner", listOf(leaf("a"), leaf("b")))
 
         val block = layoutBlocks(treeOf(listOf(owner)), charSizer, testMetrics).blocks.single()
 
-        assertEquals(2, block.children.size)
-        assertTrue(block.tokens.none { token -> token.text == "…" })
+        block.children.size shouldBe 2
+        (block.tokens.none { token -> token.text == "…" }) shouldBe true
     }
-}
+})
