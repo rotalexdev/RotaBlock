@@ -1,10 +1,11 @@
 package dev.rotalex.rotablock.core.language
 
 import io.kotest.core.spec.style.StringSpec
+import java.io.File
 import io.kotest.matchers.shouldBe
 
 class ConversionIndexBudgetProbeSpec : StringSpec({
-    private fun document(lines: Int): String = buildString {
+    fun document(lines: Int): String = buildString {
         append("{\n")
         for (index in 0 until lines) {
             append("  \"key").append(index).append("\": 0")
@@ -14,7 +15,7 @@ class ConversionIndexBudgetProbeSpec : StringSpec({
         append('}')
     }
 
-    private fun medianMillis(runs: Int, block: () -> Unit): Double {
+    fun medianMillis(runs: Int, block: () -> Unit): Double {
         val samples = List(runs) {
             val start = System.nanoTime()
             block()
