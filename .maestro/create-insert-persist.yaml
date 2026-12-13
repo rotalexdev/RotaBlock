@@ -11,6 +11,6 @@ appId: dev.rotalex.rotablock
 - tapOn: "\"key\": null"
 - pressKey: Back
 - assertVisible: "Untitled.json"
-- terminateApp
+- stopApp
 - launchApp
 - assertVisible: "Untitled.json"
