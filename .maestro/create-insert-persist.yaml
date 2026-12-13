@@ -1,0 +1,16 @@
+appId: dev.rotalex.rotablock
+---
+- launchApp
+- assertVisible: "Your documents"
+- tapOn:
+    text: "New document"
+    index: 1
+- assertVisible: "Blocks"
+- tapOn: "Insert block"
+- assertVisible: "\"key\": null"
+- tapOn: "\"key\": null"
+- pressKey: Back
+- assertVisible: "Untitled.json"
+- terminateApp
+- launchApp
+- assertVisible: "Untitled.json"

@@ -1,0 +1,8 @@
+appId: dev.rotalex.rotablock
+---
+- launchApp
+- assertVisible: "Your documents"
+- tapOn: "sample.json"
+- assertVisible: "Blocks"
+- pressKey: Back
+- assertVisible: "Your documents"
