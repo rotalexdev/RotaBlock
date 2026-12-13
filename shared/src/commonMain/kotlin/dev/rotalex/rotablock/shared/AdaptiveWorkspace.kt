@@ -327,6 +327,10 @@ private fun SingleWorkspace(
                             store = store,
                             canvasBackground = canvasBackground,
                             pageTree = pageTree,
+                            onAppendInto = { owner, slot ->
+                                store.focusOn(BlockFocus.Slot(owner, slot))
+                                inserting = true
+                            },
                             modifier = Modifier.fillMaxSize().padding(
                                 start = COMPACT_CANVAS_ORIGIN_START,
                                 top = COMPACT_CANVAS_ORIGIN_TOP,
@@ -560,6 +564,7 @@ private fun EditorCanvas(
     canvasBackground: CanvasBackground,
     pageTree: BlockTree? = null,
     modifier: Modifier = Modifier,
+    onAppendInto: (BlockId, Int) -> Unit = { owner, slot -> store.focusOn(BlockFocus.Slot(owner, slot)) },
 ) {
     BlockCanvas(
         tree = pageTree ?: store.snapshot.tree,
@@ -586,6 +591,7 @@ private fun EditorCanvas(
             }
         },
         onInsertInto = { owner, slot -> store.insertInto(owner, slot) },
+        onAppendInto = onAppendInto,
         onReplaceWithText = { owner, slot, text -> store.replaceWithText(owner, slot, text) },
         onDelete = { block -> store.delete(block) },
         onDuplicate = { block -> store.duplicate(block) },

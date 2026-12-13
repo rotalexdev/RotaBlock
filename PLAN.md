@@ -1280,7 +1280,11 @@ the category it declares, like the block it creates; a chip whose category no ma
 container tone.
 
 On a side width the sidebar carries the insert tray above the outline, listing the same templates the sheet
-would offer, so nothing covers the canvas to insert.
+would offer, so nothing covers the canvas to insert. Independently of the width, a multiple slot that already
+holds children and offers templates carries a trailing append marker on its own row after the last child:
+activating it focuses the slot and opens the same offer at the slot's end, and an empty slot never shows one
+because its ghost already invites the insert there; on a side width the tray offer simply follows that same
+focus, so the marker needs no sheet to be useful there.
 
 The outline is never hidden on a width that can show it beside the canvas.
 
@@ -1688,6 +1692,7 @@ text behaviour is unverified.
 | `M-25` | Blocks across documents | Copy and cut also offer their block's text to the platform clipboard, and paste accepts a clipboard payload in the block format from another document, validated exactly like the internal clipboard paste (`M-12`) | Landed: copy and cut write the block's text to the platform clipboard beside the internal one, and paste falls back to it — palette payloads insert as templates, other text enters at the focus offer and reconciles by reparse |
 | `M-26` | Patterns and samples | The library opens with starter patterns per format — small, valid, editable documents that demonstrate nesting, holes and errors — and a template can grow into a pattern: a named subtree inserted whole through the same insert path as a template | Landed: the library starts documents from named patterns per format (two JSON, one YAML, one Java, one Kotlin), each a valid editable document created through the same path as a blank one, in the project folder when a project is open |
 | `M-27` | Symbols in the palette | The tray and the sheet seed the identifier names the document itself declares and uses (§9.11), beside the templates the focused slot offers; picking or dragging one inserts that name at the offer through the same replace-with-text path as typed hole text, and a slot that takes no value-like insert seeds none | Landed: the store harvests editable `name`-role fields in document order without duplicates, the palette shows them above its templates for NAME, EXPRESSION, ARGUMENT and OPAQUE slots, drags carry the name in the slot's own category, JSON/YAML keys never appear, and statement slots seed set entries inserting an assignment prefix |
+| `M-28` | Trailing append marker | A multiple slot that already holds children and offers templates carries a tappable trailing marker after its last child on the canvas; activating it focuses the slot and opens the insert offer at the slot's end, through the same insert path as the insert button and sheet; single slots, empty slots (ghost territory) and collapsed blocks never show it | Landed: the layout places the marker as its own chip row after the last child of such a slot, the canvas paints it and routes its tap to the host, which focuses the slot and opens the sheet (compact) or follows the focus in the tray (wide); reduced single-child wrappers keep the marker aimed at the slot the user sees it end |
 | `M-18` | Scratch lane | Dropping a block outside an accepted position parks its text in the store's lane (outside the snapshot, never compiled or saved); parking is one undoable interaction, and a parked block can be taken back out by hand | Lane landed; a parked block goes back in at the focus with the paste validation, is discarded by hand, or is dragged back onto the canvas through the same palette drag substrate (M-10) |
 
 ---

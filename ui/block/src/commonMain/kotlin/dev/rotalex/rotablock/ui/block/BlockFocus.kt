@@ -53,6 +53,18 @@ fun focusAt(layout: BlockLayout, point: Offset): BlockFocus? {
 }
 
 /**
+ * The trailing append marker under [point], searching deepest blocks first, or `null` when the
+ * point covers none.
+ */
+internal fun appendAt(layout: BlockLayout, point: Offset): PlacedAppend? {
+    fun search(block: PlacedBlock): PlacedAppend? {
+        block.children.firstNotNullOfOrNull(::search)?.let { return it }
+        return block.append?.takeIf { append -> append.rect.contains(point) }
+    }
+    return layout.blocks.firstNotNullOfOrNull(::search)
+}
+
+/**
  * What `Enter` asks for at a focus, as the interaction model defines it for every language.
  *
  * A field commits and stays open, a block asks for a sibling after it, and an empty slot asks for a child.

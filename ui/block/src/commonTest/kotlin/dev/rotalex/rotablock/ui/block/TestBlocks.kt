@@ -5,6 +5,7 @@ import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockPart
 import dev.rotalex.rotablock.core.block.BlockSlot
+import dev.rotalex.rotablock.core.block.BlockTemplate
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.ValueKind
@@ -44,6 +45,8 @@ internal fun owner(
     kind: String = "test.statement",
     syntax: String = "do",
     label: String? = null,
+    multiple: Boolean = true,
+    templates: List<BlockTemplate> = emptyList(),
 ): BlockNode {
     val parts = mutableListOf<BlockPart>(BlockPart.Field(BlockField.chrome("syntax", syntax)))
     repeat(slots) { index ->
@@ -51,7 +54,8 @@ internal fun owner(
             BlockSlot(
                 category = slotCategory,
                 children = if (index == 0) children else emptyList(),
-                multiple = true,
+                multiple = multiple,
+                templates = if (index == 0) templates else emptyList(),
                 range = null,
                 valueKind = ValueKind.UNKNOWN,
             ),
