@@ -46,5 +46,6 @@ jobs:
             ui/block/build/outputs/roborazzi
             ui/block/src/desktopTest/snapshots/desktop/*_actual.png
             ui/block/src/desktopTest/snapshots/desktop/*_compare.png
+            shared/src/androidHostTest/snapshots
             lang/json/build/budget-probe
           retention-days: 30
