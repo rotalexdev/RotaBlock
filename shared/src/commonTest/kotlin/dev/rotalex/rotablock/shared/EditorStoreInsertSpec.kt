@@ -85,12 +85,15 @@ class EditorStoreInsertSpec : StringSpec({
             block.slots.forEach { slot -> slot.children.forEach(::collect) }
         }
         collect(store.snapshot.tree.root)
-        val method = blocks.single { block -> block.kind.id.endsWith("method_declaration") }
-        val bodySlot = method.slots.indexOfFirst { slot ->
+        val body = blocks.single { block ->
+            block.kind.id.substringAfter('.') == "block" &&
+                block.slots.flatMap { slot -> slot.children }.any { child -> child.kind.id.endsWith("return_statement") }
+        }
+        val bodySlot = body.slots.indexOfFirst { slot ->
             slot.children.any { child -> child.kind.id.endsWith("return_statement") }
         }
 
-        store.focusOn(BlockFocus.Slot(method.id, bodySlot))
+        store.focusOn(BlockFocus.Slot(body.id, bodySlot))
 
         store.insertOffer() shouldBe null
     }
@@ -105,12 +108,15 @@ class EditorStoreInsertSpec : StringSpec({
             block.slots.forEach { slot -> slot.children.forEach(::collect) }
         }
         collect(store.snapshot.tree.root)
-        val method = blocks.single { block -> block.kind.id.endsWith("method_declaration") }
-        val bodySlot = method.slots.indexOfFirst { slot ->
+        val body = blocks.single { block ->
+            block.kind.id.substringAfter('.') == "block" &&
+                block.slots.flatMap { slot -> slot.children }.any { child -> child.kind.id.endsWith("expression_statement") }
+        }
+        val bodySlot = body.slots.indexOfFirst { slot ->
             slot.children.any { child -> child.kind.id.endsWith("expression_statement") }
         }
 
-        store.focusOn(BlockFocus.Slot(method.id, bodySlot))
+        store.focusOn(BlockFocus.Slot(body.id, bodySlot))
 
         store.insertOffer() shouldNotBe null
     }
