@@ -16,6 +16,7 @@ tree-sitter-json = "0.24.8" # the grammar submodule lang/json/tree-sitter-json; 
 tree-sitter-yaml = "0.7.2" # the grammar submodule lang/yaml/tree-sitter-yaml; pinned with the binding
 
 [libraries]
+paparazzi = { module = "app.cash.paparazzi:paparazzi", version.ref = "paparazzi" } # absent from the published catalog; LayoutLib screenshot runtime for the pilot
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "androidx-sqlite" } # absent from the published catalog; the bundled SQLite driver Room runs on
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test" } # absent from the published catalog; instrumented device probe

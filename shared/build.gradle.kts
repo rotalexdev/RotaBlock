@@ -29,6 +29,9 @@ kotlin {
             implementation(rootLibs.kotlinx.coroutines.core)
             implementation(rootLibs.jetbrains.compose.ui.tooling.preview)
         }
+        androidHostTest.dependencies {
+            implementation(libs.paparazzi)
+        }
         commonTest.dependencies {
             implementation(libs.kotest.framework.engine)
             implementation(libs.kotest.assertions.core)
@@ -48,4 +51,9 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    if (name == "testAndroidHostTest") {
+        filter {
+            includeTestsMatching("dev.rotalex.rotablock.shared.DashboardPaparazziSpec")
+        }
+    }
 }
