@@ -1338,8 +1338,10 @@ Every suite runs on Kotest over the JUnit Platform (specs in `commonTest`, state
 Kotest assertions), migrated module by module from `:core:language` through `:shared`. Two
 documented exceptions stay on `kotlin.test`: the instrumented device budget probe, until an
 instrumented runner is proven against it (§11), and the Roborazzi capture harness, whose
-screenshot naming comes from JUnit — it moves with the verified-goldens work that names captures
-explicitly. Flow-sequence assertions for Room and DataStore use Turbine, and MockK is available
+screenshot naming comes from JUnit. The screenshots themselves verify in CI against the goldens
+committed under `ui/block/src/desktopTest/snapshots/`; they are refreshed by recording locally
+(`recordRoborazziDesktop`) and committing the new images in the same change that alters the
+rendering. Flow-sequence assertions for Room and DataStore use Turbine, and MockK is available
 for platform boundaries only; testkit fakes and in-memory stores remain the default doubles.
 
 ### 10.2 Golden tests for text
