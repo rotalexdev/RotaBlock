@@ -27,11 +27,13 @@ tasks.withType<Test>().configureEach {
 val pitestVersionValue = "1.30.2"
 val pitestJunit5VersionValue = "1.2.3"
 
-val pitestClasspath = configurations.detachedConfiguration(
-    dependencies.create("org.pitest:pitest-command-line:$pitestVersionValue"),
-    dependencies.create("org.pitest:pitest-junit5-plugin:$pitestJunit5VersionValue"),
-    dependencies.create("org.junit.platform:junit-platform-launcher:1.13.4"),
-)
+val pitestClasspath = configurations.create("pitestClasspath")
+
+dependencies {
+    add("pitestClasspath", "org.pitest:pitest-command-line:$pitestVersionValue")
+    add("pitestClasspath", "org.pitest:pitest-junit5-plugin:$pitestJunit5VersionValue")
+    add("pitestClasspath", "org.junit.platform:junit-platform-launcher:1.13.4")
+}
 
 tasks.register<JavaExec>("pitestDesktop") {
     group = "verification"
@@ -46,6 +48,7 @@ tasks.register<JavaExec>("pitestDesktop") {
 
     val reportDir = layout.buildDirectory.dir("reports/pitest").get().asFile
     doFirst {
+        println("PIT classpath: " + pitestClasspath.files.joinToString(",") { it.name })
         val mutablePaths = desktopMain.output.allOutputs.files.joinToString(",") { it.absolutePath }
         val testClasspath = (
             configurations.getByName("desktopTestRuntimeClasspath").files +
