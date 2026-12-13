@@ -285,9 +285,6 @@ class BlockLayoutSpec : StringSpec({
 })
 
 class DelimiterSpacingSpec : StringSpec({
-    fun keyed(tight: Boolean) =
-        layoutBlocks(treeOf(listOf(block(tight))), charSizer, testMetrics).blocks.single().tokens
-
     fun block(tight: Boolean): BlockNode {
         val open = if (tight) FieldSpacing.TightRight else FieldSpacing.Normal
         val close = if (tight) FieldSpacing.TightLeft else FieldSpacing.Normal
@@ -306,6 +303,10 @@ class DelimiterSpacingSpec : StringSpec({
             valueKind = ValueKind.STRING,
         )
     }
+
+    fun keyed(tight: Boolean) =
+        layoutBlocks(treeOf(listOf(block(tight))), charSizer, testMetrics).blocks.single().tokens
+
 
     "aDelimiterHugsTheFieldItDelimits" {
         val tokens = keyed(tight = true)
