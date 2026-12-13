@@ -83,8 +83,7 @@ class EditorStoreClipboardSpec : StringSpec({
 
         store.pasteAfter(first.id)
 
-        val focus = store.focus
-        (focus is BlockFocus.Field) shouldBe true
+        val focus = store.focus!! as BlockFocus.Field
         val pasted = elements(store.snapshot.tree)[1]
         focus.id shouldBe pasted.id
     }

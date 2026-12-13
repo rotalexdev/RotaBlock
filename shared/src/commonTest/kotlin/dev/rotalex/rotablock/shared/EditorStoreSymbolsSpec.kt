@@ -72,8 +72,7 @@ class EditorStoreSymbolsSpec : StringSpec({
             candidate.kind.id.endsWith("block") && candidate.slots.firstOrNull()?.children?.isEmpty() == true
         }
         store.focusOn(BlockFocus.Slot(owner.id, 0))
-        val offer = store.insertOffer()
-        offer shouldNotBe null
+        val offer = store.insertOffer()!!
 
         store.insertSymbolAt(offer.reference, "helper")
 
@@ -86,8 +85,7 @@ class EditorStoreSymbolsSpec : StringSpec({
         val store = EditorStore(original, language = TreeSitterJava.id)
         val owner = emptyBodyOwner(store)
         store.focusOn(BlockFocus.Slot(owner.id, 0))
-        val offer = store.insertOffer()
-        offer shouldNotBe null
+        val offer = store.insertOffer()!!
 
         store.insertSymbolAt(offer.reference, "count = ")
 

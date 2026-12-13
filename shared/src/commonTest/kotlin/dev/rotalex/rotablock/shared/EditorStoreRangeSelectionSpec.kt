@@ -25,8 +25,7 @@ class EditorStoreRangeSelectionSpec : StringSpec({
 
         store.extendSelection(forward = true)
 
-        val range = store.selectionRange()
-        (range != null) shouldBe true
+        val range = store.selectionRange()!!
         range.first shouldBe first.id
         range.second shouldBe 2
     }
@@ -37,8 +36,7 @@ class EditorStoreRangeSelectionSpec : StringSpec({
 
         store.extendSelection(forward = false)
 
-        val range = store.selectionRange()
-        (range != null) shouldBe true
+        val range = store.selectionRange()!!
         range.second shouldBe 2
     }
     "extendingPastTheEndDoesNothing" {
@@ -81,8 +79,7 @@ class EditorStoreRangeSelectionSpec : StringSpec({
         store.focusOn(BlockFocus.Block(member.id))
         store.extendSelection(forward = true)
 
-        val range = store.selectionRange()
-        (range != null) shouldBe true
+        val range = store.selectionRange()!!
         range.second shouldBe 2
     }
 })

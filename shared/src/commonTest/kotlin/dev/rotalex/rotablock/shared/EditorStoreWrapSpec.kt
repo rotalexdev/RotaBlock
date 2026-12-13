@@ -52,8 +52,7 @@ class EditorStoreWrapSpec : StringSpec({
 
         store.wrap(first.id, offer.first())
 
-        val focus = store.focus
-        (focus is BlockFocus.Field) shouldBe true
+        val focus = store.focus!! as BlockFocus.Field
         val wrapper = elements(store.snapshot.tree).first()
         val inside = wrapper.slots.single().children.single()
         focus.id shouldBe inside.id
