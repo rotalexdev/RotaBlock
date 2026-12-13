@@ -589,6 +589,8 @@ class EditorStore(
             }
         }
         if (templates.isEmpty()) return null
+        val offerSlot = snapshot.tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
+        if (reference.index > 0 && offerSlot?.children?.getOrNull(reference.index - 1)?.jump == true) return null
         return InsertOffer(reference, templates)
     }
 
@@ -612,7 +614,7 @@ class EditorStore(
      */
     fun acceptsTemplateAt(reference: SlotRef, template: BlockTemplate): Boolean {
         val category = activeMapping().categories[template.kind] ?: return false
-        return slotAccepts(reference, template.insertionText, category)
+        return slotAccepts(reference, template.insertionText, category, activeMapping().isJump(template.kind))
     }
 
     /**
@@ -674,10 +676,17 @@ class EditorStore(
         return true
     }
 
-    private fun slotAccepts(reference: SlotRef, text: String, category: SlotCategory): Boolean {
+    private fun slotAccepts(
+        reference: SlotRef,
+        text: String,
+        category: SlotCategory,
+        insertedJump: Boolean = false,
+    ): Boolean {
         val slot = snapshot.tree.block(reference.owner.id)?.slots?.getOrNull(reference.slotIndex)
             ?: return false
         if (reference.index > slot.children.size) return false
+        if (insertedJump && reference.index < slot.children.size) return false
+        if (reference.index > 0 && slot.children.getOrNull(reference.index - 1)?.jump == true) return false
         if (!slot.multiple && slot.children.isNotEmpty()) return false
         if (!slot.category.accepts(category)) return false
         return pasteParses(reference.owner.id, reference.slotIndex, reference.index, text, category)

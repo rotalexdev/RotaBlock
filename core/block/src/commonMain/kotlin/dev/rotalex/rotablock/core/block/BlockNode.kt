@@ -14,6 +14,8 @@ import dev.rotalex.rotablock.core.language.TextRange
  * @property isError whether the parser could not read the region this block stands for. An opaque block is
  * merely a kind the mapping does not describe; an error block is text the grammar rejected, and a surface
  * marks it so a reader knows the text is there but not understood.
+ * @property jump whether this block transfers control out of its list, as a `return`, `throw`, `break` or
+ * `continue` does. A jump block may only stand last in its slot, and nothing may be placed after one.
  */
 class BlockNode(
     val id: BlockId,
@@ -25,6 +27,7 @@ class BlockNode(
     val label: String? = null,
     val valueKind: ValueKind = ValueKind.UNKNOWN,
     val isError: Boolean = false,
+    val jump: Boolean = false,
 ) {
     /** The fields of this block, in part order. */
     val fields: List<BlockField> = parts.filterIsInstance<BlockPart.Field>().map { it.field }

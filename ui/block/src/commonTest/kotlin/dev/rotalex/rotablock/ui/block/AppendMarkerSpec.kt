@@ -2,6 +2,7 @@ package dev.rotalex.rotablock.ui.block
 
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.language.NodeKind
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -83,6 +84,20 @@ class AppendMarkerSpec : StringSpec({
             testMetrics,
             collapsed = setOf(BlockId("statement")),
         )
+
+        layout.blocks.single().append shouldBe null
+    }
+
+    "aSlotEndingInAJumpCarriesNoAppendMarker" {
+        val ownerJump = owner(
+            "statement",
+            listOf(
+                leaf("a", id = "a"),
+                leaf("return", id = "ret", category = SlotCategory.STATEMENT, jump = true),
+            ),
+            templates = listOf(template),
+        )
+        val layout = layoutBlocks(treeOf(listOf(ownerJump)), charSizer, testMetrics)
 
         layout.blocks.single().append shouldBe null
     }

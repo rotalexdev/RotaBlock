@@ -35,6 +35,22 @@ class DragSpec : StringSpec({
     "aSlotRefusesThePlaceTheBlockAlreadyHas" {
         (acceptsDrop(tree, DropTarget(BlockId("outer"), 0, 0), BlockId("a"))) shouldBe false
     }
+    "aJumpBlockRefusesEveryPositionButTheEnd" {
+        val jumpLeaf = leaf("return", id = "ret", category = SlotCategory.STATEMENT, jump = true)
+        val host = owner("body", listOf(first, jumpLeaf), slotCategory = SlotCategory.STATEMENT)
+        val hostTree = treeOf(listOf(host))
+
+        (acceptsDrop(hostTree, DropTarget(BlockId("body"), 0, 0), BlockId("ret"))) shouldBe false
+        (acceptsDrop(hostTree, DropTarget(BlockId("body"), 0, 2), BlockId("ret"))) shouldBe true
+    }
+    "nothingIsAcceptedAfterATrailingJump" {
+        val jumpLeaf = leaf("return", id = "ret", category = SlotCategory.STATEMENT, jump = true)
+        val host = owner("body", listOf(first, jumpLeaf), slotCategory = SlotCategory.STATEMENT)
+        val hostTree = treeOf(listOf(host))
+
+        (acceptsDrop(hostTree, DropTarget(BlockId("body"), 0, 2), BlockId("a"))) shouldBe false
+        (acceptsDrop(hostTree, DropTarget(BlockId("body"), 0, 1), BlockId("a"))) shouldBe true
+    }
     "aSlotRefusesABlockThatContainsIt" {
         (acceptsDrop(tree, DropTarget(BlockId("outer"), 0, 1), BlockId("outer"))) shouldBe false
     }

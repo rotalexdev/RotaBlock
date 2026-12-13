@@ -390,7 +390,7 @@ private fun formOf(
                     if (targetHere && gapTarget!!.index >= line.blocks.size) {
                         extraMouth += gapHeight
                     }
-                    append = if (line.blocks.isNotEmpty() && slot?.multiple == true && slot.templates.isNotEmpty()) {
+                    append = if (line.blocks.isNotEmpty() && !line.blocks.last().jump && slot?.multiple == true && slot.templates.isNotEmpty()) {
                         AppendSpec(block.id, line.slotIndex, sizer.width("+", BlockTextStyle.GHOST) + metrics.chipPaddingX * 2)
                     } else {
                         null

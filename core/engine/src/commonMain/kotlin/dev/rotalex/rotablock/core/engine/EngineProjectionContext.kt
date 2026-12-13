@@ -105,12 +105,13 @@ class EngineProjectionContext(
         label: String?,
         valueKind: ValueKind,
         isError: Boolean,
+        jump: Boolean,
     ): BlockNode {
         val id = idOf(anchor)
         val declared = category(kind)
-        val produced = BlockNode(id, kind, declared, anchor, range, parts, label, valueKind, isError)
+        val produced = BlockNode(id, kind, declared, anchor, range, parts, label, valueKind, isError, jump)
         val refined = oracle?.valueKindOf(produced) ?: return produced
-        return if (refined == valueKind) produced else BlockNode(id, kind, declared, anchor, range, parts, label, refined, isError)
+        return if (refined == valueKind) produced else BlockNode(id, kind, declared, anchor, range, parts, label, refined, isError, jump)
     }
 
     override fun slot(

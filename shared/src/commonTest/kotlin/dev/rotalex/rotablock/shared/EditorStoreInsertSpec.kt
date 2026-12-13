@@ -7,6 +7,8 @@ import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import dev.rotalex.rotablock.lang.java.TreeSitterJava
 import io.kotest.matchers.types.shouldBeInstanceOf
 
 class EditorStoreInsertSpec : StringSpec({
@@ -53,6 +55,62 @@ class EditorStoreInsertSpec : StringSpec({
         store.snapshot.text shouldBe """{"a": 1}"""
         store.snapshot.version shouldBe 1L
         store.focus shouldBe null
+    }
+    "insertAfterAJumpInsertsNothing" {
+        val store = EditorStore(
+            "class C {\n    int m() {\n        int a = 1;\n        return a;\n    }\n}\n",
+            language = TreeSitterJava.id,
+        )
+        val blocks = mutableListOf<dev.rotalex.rotablock.core.block.BlockNode>()
+        fun collect(block: dev.rotalex.rotablock.core.block.BlockNode) {
+            blocks += block
+            block.slots.forEach { slot -> slot.children.forEach(::collect) }
+        }
+        collect(store.snapshot.tree.root)
+        val jump = blocks.single { block -> block.kind.id.endsWith("return_statement") }
+
+        store.insertAfter(jump.id)
+
+        store.snapshot.text shouldBe "class C {\n    int m() {\n        int a = 1;\n        return a;\n    }\n}\n"
+        store.snapshot.version shouldBe 1L
+    }
+    "noInsertOfferStandsAfterAJump" {
+        val store = EditorStore(
+            "class C {\n    int m() {\n        int a = 1;\n        return a;\n    }\n}\n",
+            language = TreeSitterJava.id,
+        )
+        val blocks = mutableListOf<dev.rotalex.rotablock.core.block.BlockNode>()
+        fun collect(block: dev.rotalex.rotablock.core.block.BlockNode) {
+            blocks += block
+            block.slots.forEach { slot -> slot.children.forEach(::collect) }
+        }
+        collect(store.snapshot.tree.root)
+        val method = blocks.single { block -> block.kind.id.endsWith("method_declaration") }
+        val bodySlot = method.slots.indexOfFirst { slot ->
+            slot.children.any { child -> child.kind.id.endsWith("return_statement") }
+        }
+
+        store.focusOn(BlockFocus.Slot(method.id, bodySlot))
+
+        store.insertOffer() shouldBe null
+    }
+    "anInsertOfferStandsAfterAnOrdinaryStatement" {
+        val store = EditorStore(
+            "class C {\n    void m() {\n        g();\n    }\n}\n",
+            language = TreeSitterJava.id,
+        )
+        val blocks = mutableListOf<dev.rotalex.rotablock.core.block.BlockNode>()
+        fun collect(block: dev.rotalex.rotablock.core.block.BlockNode) {
+            blocks += block
+            block.slots.forEach { slot -> slot.children.forEach(::collect) }
+        }
+        collect(store.snapshot.tree.root)
+        val method = blocks.single { block -> block.kind.id.endsWith("method_declaration") }
+        val bodySlot = method.slots.indexOfFirst { slot -> slot.children.isNotEmpty() }
+
+        store.focusOn(BlockFocus.Slot(method.id, bodySlot))
+
+        store.insertOffer() shouldNotBe null
     }
     "insertingFoldsTheOpenDraftFirst" {
         val store = EditorStore("""{"a": 1, "b": 2}""")

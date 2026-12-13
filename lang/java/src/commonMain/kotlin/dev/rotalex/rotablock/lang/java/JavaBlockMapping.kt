@@ -43,6 +43,8 @@ class JavaBlockMapping : BlockMapping {
 
     override val layout: LayoutPolicy = JavaLayoutPolicy
 
+    override fun isJump(kind: NodeKind): Boolean = kind in JavaKinds.jumps
+
     override fun wrapTemplates(block: BlockNode): List<BlockTemplate> = when (block.kind) {
         in JavaKinds.statements, in JavaKinds.declarations -> listOf(WRAP_IN_BLOCK)
         else -> emptyList()
@@ -88,6 +90,7 @@ class JavaBlockMapping : BlockMapping {
             anchor = node,
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
+            jump = node.kind in JavaKinds.jumps,
         )
     }
 
@@ -301,6 +304,7 @@ class JavaBlockMapping : BlockMapping {
                     anchor = node,
                     label = headerLabel(node.kind),
                     valueKind = valueKindOf(node, context),
+                    jump = true,
                 )
             }
             val at = node.range.start + semi
@@ -327,6 +331,7 @@ class JavaBlockMapping : BlockMapping {
             anchor = node,
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
+            jump = true,
         )
     }
 

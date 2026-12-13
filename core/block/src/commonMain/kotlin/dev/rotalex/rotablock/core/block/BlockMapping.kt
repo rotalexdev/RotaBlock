@@ -49,6 +49,14 @@ interface BlockMapping {
      */
     fun wrapTemplates(block: BlockNode): List<BlockTemplate> = emptyList()
 
+    /**
+     * Whether blocks of [kind] are jump blocks: block kinds that transfer control out of their list.
+     *
+     * A jump block may only stand last in a slot, and nothing may be placed after one; the engine
+     * and the hosts read this answer instead of knowing any language's jump kinds themselves.
+     */
+    fun isJump(kind: NodeKind): Boolean = false
+
     /** Projects one node, carving it by default. */
     fun project(node: DomNode, context: ProjectionContext): BlockNode =
         context.block(kind = node.kind, range = node.range, parts = context.carve(node), anchor = node)
