@@ -29,8 +29,10 @@ kotlin {
             implementation(rootLibs.kotlinx.coroutines.core)
             implementation(rootLibs.jetbrains.compose.ui.tooling.preview)
         }
-        androidHostTest.dependencies {
-            implementation(libs.paparazzi)
+        getByName("androidHostTest") {
+            dependencies {
+                implementation(libs.paparazzi)
+            }
         }
         commonTest.dependencies {
             implementation(libs.kotest.framework.engine)
