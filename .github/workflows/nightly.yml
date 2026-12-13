@@ -200,7 +200,7 @@ jobs:
           emulator-boot-timeout: 900
           script: |
             adb install -r $(find androidApp/build/outputs/apk/debug -name '*.apk' | head -n1)
-            $HOME/.maestro/bin/maestro test .maestro/
+            MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 $HOME/.maestro/bin/maestro test .maestro/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
