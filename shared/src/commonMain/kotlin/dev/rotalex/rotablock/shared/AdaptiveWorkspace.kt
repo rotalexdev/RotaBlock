@@ -37,7 +37,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
-import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -242,7 +242,7 @@ private fun SingleWorkspace(
     var inserting by remember { mutableStateOf(false) }
     val blocksShown = !showOutline && content == ContentPane.Blocks
     val sheetState = rememberBottomSheetScaffoldState(
-        bottomSheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden),
+        bottomSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
     )
     LaunchedEffect(offer) {
         if (offer == null) inserting = false
