@@ -17,6 +17,7 @@ import dev.rotalex.rotablock.core.language.TextRange
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 import io.kotest.assertions.throwables.shouldThrow
 
 class BlockProjectorSpec : StringSpec({
@@ -233,7 +234,7 @@ class BlockProjectorSpec : StringSpec({
         val before = childrenOf(first.root)
         val after = childrenOf(incremental.root)
         after[0] shouldBeSameInstanceAs before[0]
-        assertNotSame(before[1], after[1])
+        after[1] shouldNotBeSameInstanceAs before[1]
         after[1].fields.single().text shouldBe "43"
     }
     "aVersionGapFallsBackToAFullProjection" {
@@ -241,7 +242,7 @@ class BlockProjectorSpec : StringSpec({
         val first = projector.project(twoCallSource("99", version = 1L), kotlin)
         val gapped = ParsedFile(twoCallSource("43").text(), 4L, twoCallSource("43").root)
         val projected = projector.project(gapped, kotlin, first)
-        assertNotSame(childrenOf(first.root)[0], childrenOf(projected.root)[0])
+        childrenOf(projected.root)[0] shouldNotBeSameInstanceAs childrenOf(first.root)[0]
         shape(projected.root) shouldBe shape(projector.project(gapped, kotlin).root)
     }
     "theRootIsTheBlockTheMappingProjects" {
