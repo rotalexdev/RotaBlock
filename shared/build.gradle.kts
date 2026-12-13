@@ -7,7 +7,9 @@ plugins {
 kotlin {
     android {
         namespace = "dev.rotalex.rotablock.shared"
-        withHostTest {}
+        withHostTest {
+            isIncludeAndroidResources = true
+        }
     }
 
     sourceSets {
