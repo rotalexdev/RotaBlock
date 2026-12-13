@@ -168,6 +168,30 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
+  mutation:
+    name: mutation
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.target }}
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run mutation testing on the engine
+        run: ./gradlew :core:engine:pitest --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-report
+          path: core/engine/build/reports/pitest
+          retention-days: 30
+          if-no-files-found: warn
+
   publish:
     name: publish
     needs: [version, android, desktop]
