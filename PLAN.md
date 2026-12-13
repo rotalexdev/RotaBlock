@@ -1341,7 +1341,12 @@ instrumented runner is proven against it (§11), and the Roborazzi capture harne
 screenshot naming comes from JUnit. The screenshots themselves verify in CI against the goldens
 committed under `ui/block/src/desktopTest/snapshots/`; they are refreshed by recording locally
 (`recordRoborazziDesktop`) and committing the new images in the same change that alters the
-rendering. Flow-sequence assertions for Room and DataStore use Turbine, and MockK is available
+rendering. Paparazzi was piloted for Android-fidelity shell captures and rejected: its KMP
+support exists only in 2.0 alphas, and on AGP 9.2 the host-test runtime cannot initialise it
+(the library `R` class is absent from the classpath even with resources included), so
+Roborazzi desktop verification plus Maestro device flows cover this ground without it; revisit
+when a stable Paparazzi supports the KMP library plugin. Flow-sequence assertions for Room and
+DataStore use Turbine, and MockK is available
 for platform boundaries only; testkit fakes and in-memory stores remain the default doubles.
 
 ### 10.2 Golden tests for text
