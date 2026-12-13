@@ -3,7 +3,6 @@ package dev.rotalex.rotablock.ui.block
 import dev.rotalex.rotablock.core.block.BlockId
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 
 class PageTreeSpec : StringSpec({
     "aPageTreeWrapsTheNamedBlockAsItsOnlyTopBlock" {
@@ -14,9 +13,8 @@ class PageTreeSpec : StringSpec({
             ),
         )
 
-        val page = subtreeTree(tree, BlockId("fn"))
+        val page = subtreeTree(tree, BlockId("fn"))!!
 
-        page shouldNotBe null
         val top = page.root.slots.single().children
         (top.map { block -> block.id }) shouldBe listOf(BlockId("fn"))
         page.version shouldBe tree.version
@@ -24,8 +22,7 @@ class PageTreeSpec : StringSpec({
     }
     "aPageLaysOutAsTheBlockWithItsMouth" {
         val tree = treeOf(listOf(owner("fn", listOf(leaf("a"), leaf("b")))))
-        val page = subtreeTree(tree, BlockId("fn"))
-        page shouldNotBe null
+        val page = subtreeTree(tree, BlockId("fn"))!!
 
         val placed = layoutBlocks(page, charSizer, testMetrics).blocks.single()
 

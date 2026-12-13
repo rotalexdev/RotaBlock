@@ -170,7 +170,7 @@ class BlockFocusSpec : StringSpec({
 
         val layout = layoutOf(listOf(pair))
 
-        val token = focusedToken(layout, BlockFocus.Field(BlockId("value"), 0)) shouldNotBe null
+        val token = focusedToken(layout, BlockFocus.Field(BlockId("value"), 0))!!
         token.text shouldBe "greeting"
         token.blockId shouldBe BlockId("value")
         layout.blocks.single().block.id shouldBe BlockId("pair")

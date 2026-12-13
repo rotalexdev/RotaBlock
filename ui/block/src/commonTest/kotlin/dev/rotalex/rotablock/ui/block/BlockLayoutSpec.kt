@@ -98,7 +98,7 @@ class BlockLayoutSpec : StringSpec({
         val layout = layoutBlocks(treeOf(listOf(block)), charSizer, testMetrics)
 
         val placed = layout.blocks.single()
-        val ghost = placed.ghost shouldNotBe null
+        val ghost = placed.ghost!!
         ghost.label shouldBe "expression"
         (placed.rect.contains(ghost.rect.topLeft) && placed.rect.contains(ghost.rect.bottomRight)) shouldBe true
         layout.ghost shouldBe null
@@ -107,7 +107,7 @@ class BlockLayoutSpec : StringSpec({
         val layout = layoutBlocks(treeOf(emptyList()), charSizer, testMetrics)
 
         (layout.blocks.isEmpty()) shouldBe true
-        val ghost = layout.ghost shouldNotBe null
+        val ghost = layout.ghost!!
         ghost.label shouldBe "value"
         layout.height shouldBe testMetrics.chipHeight
         layout.width shouldBe ghost.rect.right
@@ -243,7 +243,7 @@ class BlockLayoutSpec : StringSpec({
 
         val layout = layoutBlocks(treeOf(listOf(block)), charSizer, testMetrics)
 
-        val ghost = layout.blocks.single().ghost shouldNotBe null
+        val ghost = layout.blocks.single().ghost!!
         ghost.label shouldBe "boolean"
         (ghost.boolean) shouldBe true
     }
@@ -284,35 +284,11 @@ class BlockLayoutSpec : StringSpec({
     }
 })
 
+class DelimiterSpacingSpec : StringSpec({
+    fun keyed(tight: Boolean) =
+        layoutBlocks(treeOf(listOf(block(tight))), charSizer, testMetrics).blocks.single().tokens
 
-class DelimiterSpacingTest {
-    @Test
-    fun aDelimiterHugsTheFieldItDelimits() {
-        val tokens = keyed(tight = true)
-
-        assertEquals(0f, tokens[1].rect.left - tokens[0].rect.right)
-        assertEquals(0f, tokens[2].rect.left - tokens[1].rect.right)
-    }
-
-    @Test
-    fun aPeerFieldKeepsTheTokenGap() {
-        val tokens = keyed(tight = false)
-
-        assertEquals(testMetrics.tokenGap, tokens[1].rect.left - tokens[0].rect.right)
-        assertEquals(testMetrics.tokenGap, tokens[2].rect.left - tokens[1].rect.right)
-    }
-
-    @Test
-    fun theHugShortensTheBar() {
-        val tight = layoutBlocks(treeOf(listOf(block(tight = true))), charSizer, testMetrics).width
-        val loose = layoutBlocks(treeOf(listOf(block(tight = false))), charSizer, testMetrics).width
-
-        assertEquals(testMetrics.tokenGap * 2, loose - tight)
-    }
-
-    private fun keyed(tight: Boolean) = layoutBlocks(treeOf(listOf(block(tight))), charSizer, testMetrics).blocks.single().tokens
-
-    private fun block(tight: Boolean): BlockNode {
+    fun block(tight: Boolean): BlockNode {
         val open = if (tight) FieldSpacing.TightRight else FieldSpacing.Normal
         val close = if (tight) FieldSpacing.TightLeft else FieldSpacing.Normal
         return BlockNode(
@@ -330,4 +306,25 @@ class DelimiterSpacingTest {
             valueKind = ValueKind.STRING,
         )
     }
-}
+
+    "aDelimiterHugsTheFieldItDelimits" {
+        val tokens = keyed(tight = true)
+
+        (tokens[1].rect.left - tokens[0].rect.right) shouldBe 0f
+        (tokens[2].rect.left - tokens[1].rect.right) shouldBe 0f
+    }
+
+    "aPeerFieldKeepsTheTokenGap" {
+        val tokens = keyed(tight = false)
+
+        (tokens[1].rect.left - tokens[0].rect.right) shouldBe testMetrics.tokenGap
+        (tokens[2].rect.left - tokens[1].rect.right) shouldBe testMetrics.tokenGap
+    }
+
+    "theHugShortensTheBar" {
+        val tight = layoutBlocks(treeOf(listOf(block(tight = true))), charSizer, testMetrics).width
+        val loose = layoutBlocks(treeOf(listOf(block(tight = false))), charSizer, testMetrics).width
+
+        (loose - tight) shouldBe testMetrics.tokenGap * 2
+    }
+})
