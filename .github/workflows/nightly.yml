@@ -171,7 +171,7 @@ jobs:
   e2e:
     name: e2e
     needs: version
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -192,14 +192,18 @@ jobs:
         run: curl -fsSL "https://get.maestro.mobile.dev" | bash
       - name: Run Maestro flows on the emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 35
-          arch: arm64-v8a
+          api-level: 30
+          arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           emulator-boot-timeout: 900
           script: |
             adb install -r $(find androidApp/build/outputs/apk/debug -name '*.apk' | head -n1)
-            MAESTRO_DRIVER_STARTUP_TIMEOUT=180000 $HOME/.maestro/bin/maestro test .maestro/
+            MAESTRO_DRIVER_STARTUP_TIMEOUT=600000 $HOME/.maestro/bin/maestro test .maestro/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
