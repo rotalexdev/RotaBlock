@@ -47,5 +47,6 @@ jobs:
             ui/block/src/desktopTest/snapshots/desktop/*_actual.png
             ui/block/src/desktopTest/snapshots/desktop/*_compare.png
             shared/src/androidHostTest/snapshots
+            shared/build/reports/tests/testAndroidHostTest
             lang/json/build/budget-probe
           retention-days: 30
