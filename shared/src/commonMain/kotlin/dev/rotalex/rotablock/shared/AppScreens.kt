@@ -1,6 +1,8 @@
 package dev.rotalex.rotablock.shared
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
@@ -61,6 +67,10 @@ import dev.rotalex.rotablock.lang.java.TreeSitterJava
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 import dev.rotalex.rotablock.lang.yaml.TreeSitterYaml
+import androidx.compose.ui.draw.clip
+import dev.rotalex.rotablock.core.block.SlotCategory
+import dev.rotalex.rotablock.core.block.ValueKind
+import dev.rotalex.rotablock.ui.block.BlockPalette
 import dev.rotalex.rotablock.ui.block.CanvasBackground
 import dev.rotalex.rotablock.ui.block.outlineRows
 import io.github.vinceglb.filekit.PlatformFile
@@ -206,112 +216,173 @@ internal fun DocumentsScreen(
         },
         bottomBar = { AppNavigationBar(RotaBlockScreen.Documents, onSelectTab) },
     ) { padding ->
-    Column(
-        modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
-    ) {
-        Text(
-            text = "New document",
-            style = MaterialTheme.typography.titleMedium,
-            color = RotaBlockColors.strongInk,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            documentFormats.forEach { language ->
-                FilterChip(
-                    selected = format == language,
-                    onClick = { format = language },
-                    label = { Text(formatLabel(language)) },
-                )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(vertical = 20.dp),
+        ) {
+            item {
+                Column {
+                    Text(
+                        text = "Your documents",
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (documents.size == 1) {
+                            "1 document in this session"
+                        } else {
+                            "${documents.size} documents in this session"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onNew(format) }) { Text("New document") }
-            OutlinedButton(onClick = onOpenFile) { Text("Open file") }
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = "Start from a pattern",
-            style = MaterialTheme.typography.titleMedium,
-            color = RotaBlockColors.strongInk,
-        )
-        Spacer(Modifier.height(8.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            documentPatterns.forEach { pattern ->
+            item {
                 Surface(
-                    color = RotaBlockColors.outlineSurface,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().clickable { onNewPattern(pattern) },
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = pattern.name,
-                            color = RotaBlockColors.strongInk,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            text = "New document",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = formatLabel(pattern.language),
-                            color = RotaBlockColors.mutedInk,
-                            fontSize = 11.sp,
+                            text = "Pick a format and start from a blank page.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            documentFormats.forEach { language ->
+                                FilterChip(
+                                    selected = format == language,
+                                    onClick = { format = language },
+                                    label = { Text(formatLabel(language)) },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Button(onClick = { onNew(format) }) { Text("New document") }
+                            OutlinedButton(onClick = onOpenFile) { Text("Open file") }
+                        }
                     }
                 }
             }
-        }
-        Text(
-            text = "Documents",
-            style = MaterialTheme.typography.titleMedium,
-            color = RotaBlockColors.strongInk,
-        )
-        Spacer(Modifier.height(8.dp))
-        if (documents.isEmpty()) {
-            Text(
-                text = "No documents yet. Create one or open a file.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = RotaBlockColors.mutedInk,
-            )
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
+            item { SectionTitle("Start from a pattern") }
+            item {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    documentPatterns.forEach { pattern ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.width(168.dp).clickable { onNewPattern(pattern) },
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                FormatBadge(pattern.language)
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = pattern.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = formatLabel(pattern.language),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item { SectionTitle("Documents") }
+            if (documents.isEmpty()) {
+                item {
+                    Text(
+                        text = "No documents yet. Create one above or open a file.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
                 items(documents, key = { document -> document.id }) { document ->
                     Surface(
-                        color = RotaBlockColors.outlineSurface,
-                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth().clickable { onOpen(document.id) },
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(14.dp),
                         ) {
+                            FormatBadge(document.language)
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = document.name,
-                                    color = RotaBlockColors.strongInk,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = "${formatLabel(document.language)} · ${document.text.length} characters",
-                                    color = RotaBlockColors.mutedInk,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            TextButton(onClick = { onRemove(document.id) }) { Text("Remove") }
+                            IconButton(onClick = { onRemove(document.id) }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "Remove ${document.name}")
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text = text, style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+private fun FormatBadge(language: LanguageId) {
+    val palette = remember { BlockPalette() }
+    val (category, valueKind) = when (language) {
+        TreeSitterJson.id -> SlotCategory.EXPRESSION to ValueKind.OBJECT
+        TreeSitterYaml.id -> SlotCategory.STATEMENT to ValueKind.ARRAY
+        TreeSitterJava.id -> SlotCategory.DECLARATION to ValueKind.UNKNOWN
+        else -> SlotCategory.TYPE to ValueKind.BOOLEAN
+    }
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.fill(category, valueKind)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = formatLabel(language).take(2).uppercase(),
+            color = palette.onBlock,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -425,51 +496,135 @@ internal fun ProjectsScreen(
         },
         bottomBar = { AppNavigationBar(RotaBlockScreen.Projects, onSelectTab) },
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(vertical = 20.dp),
         ) {
-            if (projectName == null) {
-                Text(
-                    text = "No project open. Open a folder to work against the files on disk:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onOpenProject) { Text("Open project") }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            item {
+                Column {
                     Text(
-                        text = projectName,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
+                        text = projectName ?: "No project open",
+                        style = MaterialTheme.typography.headlineMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    TextButton(onClick = onCloseProject) { Text("Close project") }
-                }
-                Spacer(Modifier.height(8.dp))
-                if (projectFiles.isEmpty()) {
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "No supported documents in this folder yet.",
+                        text = if (projectName == null) {
+                            "Open a folder to work against the files on disk"
+                        } else if (projectFiles.size == 1) {
+                            "1 document in this folder"
+                        } else {
+                            "${projectFiles.size} documents in this folder"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(projectFiles, key = { file -> file.path }) { file ->
-                            Surface(
-                                color = RotaBlockColors.outlineSurface,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().clickable { onOpenProjectFile(file) },
+                }
+            }
+            if (projectName == null) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Icon(
+                                Icons.Filled.FolderOpen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(32.dp),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = "Work from a folder",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Its documents are listed here, created inside it, and saved in place.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = onOpenProject) { Text("Open project") }
+                        }
+                    }
+                }
+            } else {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(14.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                                contentAlignment = Alignment.Center,
                             ) {
+                                Icon(
+                                    Icons.Filled.FolderOpen,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = file.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = RotaBlockColors.strongInk,
+                                    text = projectName,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                )
+                                Text(
+                                    text = "Project folder",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = onCloseProject) { Text("Close") }
+                        }
+                    }
+                }
+                if (projectFiles.isEmpty()) {
+                    item {
+                        Text(
+                            text = "No supported documents in this folder yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(projectFiles, key = { file -> file.path }) { file ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenProjectFile(file) },
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(14.dp),
+                            ) {
+                                FormatBadge(languageForFileName(file.name))
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = file.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                         }
