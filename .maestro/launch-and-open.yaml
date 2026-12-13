@@ -1,4 +1,4 @@
-appId: dev.rotalex.rotablock
+appId: dev.rotalex.rotablock.debug
 ---
 - launchApp
 - assertVisible: "Your documents"
