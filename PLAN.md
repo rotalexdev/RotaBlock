@@ -1401,6 +1401,43 @@ defect and not a style issue (`§1`):
 A flaky test is quarantined by deletion or by making it deterministic, never by retrying. Retries hide
 the only signal that an incremental path has a race.
 
+### 10.7 CI layers, commands and promotion
+
+| Layer | Where it runs | Command | Gate |
+| --- | --- | --- | --- |
+| Suites (unit, contract, conformance, golden) | Pull-request build | `./gradlew allTests` | Blocking |
+| Screenshots (Roborazzi) | Pull-request build, `:ui:block` | `./gradlew :ui:block:verifyRoborazziDesktop` | Blocking |
+| Mutation (PITest, `:core:engine` desktop) | Nightly `mutation` job | `./gradlew :core:engine:pitestDesktop` | Scheduled, reports only |
+| End to end (Maestro) | Nightly `e2e` job, emulator | `maestro test .maestro/` against the installed debug APK | Scheduled, reports only |
+
+Screenshot goldens are committed under `ui/block/src/desktopTest/snapshots/` and refreshed by recording
+on a CI-equivalent Linux host (`./gradlew :ui:block:recordRoborazziDesktop`), committing the new images
+in the same change that altered the rendering; a verification failure uploads the actual renders as a CI
+artifact for diagnosis. No comparison tolerance is configured: verification is exact, and any tolerance
+may only be introduced per capture with its justification recorded here.
+
+The mutation threshold is 70, ratcheted from the measured baseline (75% of generated mutants, 90.6% of
+covered mutants, `:core:engine`). Surviving mutants are answered with a strengthening test or documented
+as equivalents; they are never suppressed wholesale.
+
+Maestro flows run the open-source CLI only (no cloud service) against the debug package
+`dev.rotalex.rotablock.debug`, because the debug build type carries the `.debug` application-id suffix.
+`launch-and-open` guards the composed-editor-open crash class; `create-insert-persist` creates a document,
+inserts a block through the sheet, stops and relaunches the app, and asserts the document survived, which
+is the Room persistence contract exercised in a real process. Theme persistence is asserted at the
+DataStore layer instead: no dark-only text marker exists for a flow to observe, so a settings-theme flow
+is deliberately absent until such a marker exists. The emulator runs without hardware acceleration
+(software emulation, GPU off, API 30, 4 cores, 4096M RAM); `scripts/dismiss-emulator-anr.sh` dismisses the
+emulator SystemUI ANR dialog before the flows, because that dialog covers the accessibility tree Maestro
+reads.
+
+Promotion rule: the mutation and end-to-end jobs report on schedule and gate nothing until each records
+10 consecutive green scheduled runs; manual dispatches prove the wiring but do not count toward the
+streak, and the streak is recorded here in the change that promotes a job. Scheduled runs execute the
+workflow as committed on the default branch, so no streak accrues for a job the default branch does not
+carry yet. State at adoption (2026-12-13): both jobs green on manual dispatch against `dev` (the flows
+first fully green together in run 49148567514), scheduled streak 0 of 10 for each.
+
 ---
 
 ## 11. Performance budgets
@@ -1437,6 +1474,17 @@ copied into the review summary of the pull request that changes the measured pat
 painting and semantics proportional to the visible region rather than the document: text widths are
 measured once per distinct token (`CachingTextSizer`), and blocks outside the scrolled viewport
 (with a margin) are neither painted nor exposed in the accessibility tree.
+
+CI time budgets, measured on the hosted runners that execute them:
+
+| Job | Budget | Observed at adoption |
+| --- | --- | --- |
+| Pull-request build (suites plus screenshot verification) | ≤ 15 min | 5–8 min |
+| PITest mutation (nightly) | ≤ 30 min | ≈ 2 min |
+| Maestro end to end (nightly/manual) | ≤ 60 min (job timeout) | ≈ 21 min |
+
+A job that exceeds its budget is a defect in the test layer, not a reason to raise the budget silently:
+the change that raises one records the measurement and the reason here.
 
 ---
 
