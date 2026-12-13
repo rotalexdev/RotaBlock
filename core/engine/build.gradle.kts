@@ -2,6 +2,7 @@ import info.solidsoft.gradle.pitest.PitestPluginExtension
 
 plugins {
     alias(rootLibs.plugins.convention.kotlin.multiplatform.library)
+    id("java")
     alias(libs.plugins.pitest)
 }
 
