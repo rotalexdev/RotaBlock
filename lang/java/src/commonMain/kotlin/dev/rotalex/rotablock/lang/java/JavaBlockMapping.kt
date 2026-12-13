@@ -91,6 +91,7 @@ class JavaBlockMapping : BlockMapping {
             label = headerLabel(node.kind),
             valueKind = valueKindOf(node, context),
             jump = node.kind in JavaKinds.jumps,
+            variable = node.kind in JavaKinds.variables,
         )
     }
 

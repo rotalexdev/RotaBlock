@@ -7,7 +7,7 @@ package dev.rotalex.rotablock.ui.block
  * the name that already equals the typed text is not offered back. Matching ignores case, and at
  * most [limit] candidates are returned.
  */
-internal fun completionSuggestions(symbols: List<String>, prefix: String, limit: Int = 8): List<String> {
+fun completionSuggestions(symbols: List<String>, prefix: String, limit: Int = 8): List<String> {
     if (limit <= 0) return emptyList()
     val needle = prefix.trim()
     val prefixMatches = symbols.filter { candidate ->

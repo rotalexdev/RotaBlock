@@ -51,6 +51,7 @@ interface ProjectionContext {
         valueKind: ValueKind = ValueKind.UNKNOWN,
         isError: Boolean = false,
         jump: Boolean = false,
+        variable: Boolean = false,
     ): BlockNode
 
     /**

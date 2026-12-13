@@ -16,6 +16,9 @@ import dev.rotalex.rotablock.core.language.TextRange
  * marks it so a reader knows the text is there but not understood.
  * @property jump whether this block transfers control out of its list, as a `return`, `throw`, `break` or
  * `continue` does. A jump block may only stand last in its slot, and nothing may be placed after one.
+ * @property variable whether this block declares a variable, as a field, local or property declaration does.
+ * A host lists variable blocks apart from the block tree and may edit one through a form built from its
+ * name, type and initializer facets.
  */
 class BlockNode(
     val id: BlockId,
@@ -28,6 +31,7 @@ class BlockNode(
     val valueKind: ValueKind = ValueKind.UNKNOWN,
     val isError: Boolean = false,
     val jump: Boolean = false,
+    val variable: Boolean = false,
 ) {
     /** The fields of this block, in part order. */
     val fields: List<BlockField> = parts.filterIsInstance<BlockPart.Field>().map { it.field }

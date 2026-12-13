@@ -16,6 +16,40 @@ class OutlineRow(val block: BlockNode, val descendantCount: Int, val children: L
 fun outlineRows(root: BlockNode): List<OutlineRow> =
     root.slots.flatMap { slot -> slot.children.map(::outlineRow) }
 
+/**
+ * Every variable declaration below [root], in document order.
+ *
+ * A variable block is one its mapping marked [BlockNode.variable]; the search descends the whole
+ * tree, so fields in a class body and locals in a function body list together.
+ */
+fun variableBlocks(root: BlockNode): List<BlockNode> {
+    val found = mutableListOf<BlockNode>()
+    fun visit(block: BlockNode) {
+        if (block.variable) {
+            found += block
+        }
+        block.slots.forEach { slot -> slot.children.forEach(::visit) }
+    }
+    visit(root)
+    return found
+}
+
+/**
+ * The label a variables list shows for [block]: the text of its first editable `name` field, else
+ * the block's regular [displayLabel].
+ */
+fun variableLabel(block: BlockNode): String {
+    fun named(node: BlockNode): String? {
+        node.fields.firstOrNull { field -> field.editable && field.role == "name" && field.text.isNotBlank() }
+            ?.let { return it.text }
+        node.slots.forEach { slot ->
+            slot.children.forEach { child -> named(child)?.let { return it } }
+        }
+        return null
+    }
+    return named(block) ?: displayLabel(block)
+}
+
 /** The row of [block], built from the subtree it owns. */
 fun outlineRow(block: BlockNode): OutlineRow {
     val children = block.slots.flatMap { slot -> slot.children.map(::outlineRow) }
