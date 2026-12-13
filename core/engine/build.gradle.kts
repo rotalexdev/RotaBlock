@@ -1,3 +1,5 @@
+import info.solidsoft.gradle.pitest.PitestPluginExtension
+
 plugins {
     alias(rootLibs.plugins.convention.kotlin.multiplatform.library)
     alias(libs.plugins.pitest)
@@ -28,13 +30,13 @@ tasks.withType<Test>().configureEach {
 val desktopMainSourceSet = kotlin.sourceSets["desktopMain"]
 val desktopTestSourceSet = kotlin.sourceSets["desktopTest"]
 
-pitest {
-    targetClasses = setOf("dev.rotalex.rotablock.core.engine.*")
-    pitestVersion = libs.versions.pitest.get()
-    junit5PluginVersion = libs.versions.pitestJunit5.get()
-    threads = 4
-    outputFormats = setOf("XML", "HTML")
-    timestampedReports = false
-    mainSourceSets = listOf(desktopMainSourceSet)
-    testSourceSets = listOf(desktopTestSourceSet)
+extensions.configure<PitestPluginExtension> {
+    targetClasses.set(setOf("dev.rotalex.rotablock.core.engine.*"))
+    pitestVersion.set(libs.versions.pitest.get())
+    junit5PluginVersion.set(libs.versions.pitestJunit5.get())
+    threads.set(4)
+    outputFormats.set(setOf("XML", "HTML"))
+    timestampedReports.set(false)
+    mainSourceSets.set(listOf(desktopMainSourceSet))
+    testSourceSets.set(listOf(desktopTestSourceSet))
 }
