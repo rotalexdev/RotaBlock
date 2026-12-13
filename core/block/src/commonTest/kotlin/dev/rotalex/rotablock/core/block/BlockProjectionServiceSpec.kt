@@ -15,33 +15,36 @@ class BlockProjectionServiceSpec : StringSpec({
     val language = LanguageId("kotlin")
     val root = BlockNode(BlockId("root"), NodeKind.ROOT, SlotCategory.STATEMENT, null, TextRange(0, 5), emptyList())
 
-    inner class FakeService : BlockProjectionService {
-        var seenEdit: BlockEdit? = null
-        override fun project(parsed: ParsedFile, language: LanguageId): BlockTree = BlockTree(root, parsed.documentVersion, language)
-        override fun compile(edit: BlockEdit, tree: BlockTree): List<DocumentEdit> {
-            seenEdit = edit
-            return if (tree.block((edit as? BlockEdit.Delete)?.block?.id ?: BlockId("absent")) == null) {
-                emptyList()
-            } else {
-                listOf(DocumentEdit(0, 5, ""))
-            }
-        }
-    }
-
     fun parsed() = ParsedFile(source, 7L, DomNode(NodeKind.ROOT, TextRange(0, 5), source))
     "projectsAParsedFileIntoATreeCarryingItsVersion" {
-        val tree = FakeService().project(parsed(), language)
+        val tree = FakeService(root).project(parsed(), language)
         tree.version shouldBe 7L
         tree.root shouldBeSameInstanceAs root
     }
     "compilesAnEditAgainstTheTreeItWasDerivedFrom" {
-        val service = FakeService()
+        val service = FakeService(root)
         val edit = BlockEdit.Delete(BlockRef(BlockId("root")))
         service.compile(edit, BlockTree(root, 7L, LanguageId("test"))) shouldBe listOf(DocumentEdit(0, 5, ""))
         service.seenEdit shouldBeSameInstanceAs edit
     }
     "aStaleReferenceCompilesToNoEdits" {
-        val service = FakeService()
+        val service = FakeService(root)
         (service.compile(BlockEdit.Delete(BlockRef(BlockId("gone"))), BlockTree(root, 7L, LanguageId("test"))).isEmpty()) shouldBe true
     }
 })
+
+private class FakeService(private val root: BlockNode) : BlockProjectionService {
+    var seenEdit: BlockEdit? = null
+
+    override fun project(parsed: ParsedFile, language: LanguageId): BlockTree =
+        BlockTree(root, parsed.documentVersion, language)
+
+    override fun compile(edit: BlockEdit, tree: BlockTree): List<DocumentEdit> {
+        seenEdit = edit
+        return if (tree.block((edit as? BlockEdit.Delete)?.block?.id ?: BlockId("absent")) == null) {
+            emptyList()
+        } else {
+            listOf(DocumentEdit(0, 5, ""))
+        }
+    }
+}
