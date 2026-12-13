@@ -1,8 +1,9 @@
 package dev.rotalex.rotablock.core.testkit
 
 import dev.rotalex.rotablock.core.block.BlockMapping
-import kotlin.test.Test
-import kotlin.test.assertTrue
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
 /**
  * The suite every [BlockMapping] must pass before its language is considered supported.
@@ -11,17 +12,22 @@ import kotlin.test.assertTrue
  * covers what every mapping owes the engine regardless of language: each kind it decomposes declares the
  * category its blocks will carry, so a slot can decide whether it may hold them.
  */
-abstract class MappingConformance {
+abstract class MappingConformance : StringSpec() {
     /** The mapping under test. */
     protected abstract fun mapping(): BlockMapping
 
-    @Test
-    fun declaresACategoryForEveryHandledKind() {
+    init {
+        "declaresACategoryForEveryHandledKind" {
+            checkDeclaresACategoryForEveryHandledKind()
+        }
+    }
+
+    /** Fails when the mapping under test handles a kind without declaring its category. */
+    internal fun checkDeclaresACategoryForEveryHandledKind() {
         val subject = mapping()
         val missing = subject.handles - subject.categories.keys
-        assertTrue(
-            missing.isEmpty(),
-            "The mapping handles ${missing.map { it.id }} without declaring a category.",
-        )
+        withClue("The mapping handles ${missing.map { it.id }} without declaring a category.") {
+            missing.isEmpty() shouldBe true
+        }
     }
 }

@@ -17,7 +17,9 @@ kotlin {
         commonTest.dependencies {
             implementation(project(":core:engine"))
             implementation(project(":core:testkit"))
-            implementation(kotlin("test"))
+            implementation(libs.kotest.framework.engine)
+            implementation(libs.kotest.assertions.core)
+            implementation(libs.kotest.runner.junit5)
         }
     }
 }
@@ -30,4 +32,8 @@ rotablockJni {
     android {
         abis.set(setOf("arm64-v8a", "armeabi-v7a", "x86_64"))
     }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }

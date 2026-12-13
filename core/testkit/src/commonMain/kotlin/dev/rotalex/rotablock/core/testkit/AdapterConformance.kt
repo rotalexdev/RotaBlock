@@ -5,9 +5,9 @@ import dev.rotalex.rotablock.core.language.LanguageAdapter
 import dev.rotalex.rotablock.core.language.NodeKind
 import dev.rotalex.rotablock.core.language.ParsedFile
 import dev.rotalex.rotablock.core.language.TextRange
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 
 /**
  * The suite every [LanguageAdapter] must pass before its language is considered supported.
@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  * text, it reports ranges inside the document in UTF-16 code units, it keeps children ordered and
  * disjoint, it is deterministic, and it marks what it cannot parse with [NodeKind.ERROR].
  */
-abstract class AdapterConformance {
+abstract class AdapterConformance : StringSpec() {
     /** The adapter under test, created fresh for each test. */
     protected abstract fun adapter(): LanguageAdapter
 
@@ -27,78 +27,72 @@ abstract class AdapterConformance {
     /** Texts the adapter cannot fully parse and must therefore mark with [NodeKind.ERROR]. */
     protected open fun malformedSamples(): List<String> = listOf("???")
 
-    @Test
-    fun parsesEverySampleAtTheRequestedVersion() {
-        samples().forEach { sample ->
-            val file = adapter().parse(sample, VERSION)
-            assertEquals(VERSION, file.documentVersion)
-            assertEquals(sample, file.text())
-            assertEquals(TextRange(0, sample.length), file.root.range)
-            assertEquals(NodeKind.ROOT, file.root.kind)
-        }
-    }
-
-    @Test
-    fun keepsEveryNodeRangeInsideTheDocument() {
-        everyText().forEach { sample ->
-            walk(adapter().parse(sample, VERSION).root).forEach { node ->
-                assertTrue(
-                    node.range.start >= 0 && node.range.end <= sample.length,
-                    "Node ${node.kind.id} has ${node.range} outside a document of ${sample.length} characters.",
-                )
-                assertEquals(sample.substring(node.range.start, node.range.end), node.text())
+    init {
+        "parsesEverySampleAtTheRequestedVersion" {
+            samples().forEach { sample ->
+                val file = adapter().parse(sample, VERSION)
+                file.documentVersion shouldBe VERSION
+                file.text() shouldBe sample
+                file.root.range shouldBe TextRange(0, sample.length)
+                file.root.kind shouldBe NodeKind.ROOT
             }
         }
-    }
 
-    @Test
-    fun ordersChildrenWithoutOverlapAndInsideTheirParent() {
-        everyText().forEach { sample ->
-            walk(adapter().parse(sample, VERSION).root).forEach { node ->
-                var previousEnd = node.range.start
-                node.children.forEach { child ->
-                    assertTrue(
-                        child.range.start >= previousEnd,
-                        "Children of ${node.kind.id} overlap at ${child.range}.",
-                    )
-                    assertTrue(
-                        child.range.end <= node.range.end,
-                        "Child ${child.kind.id} ends outside its parent ${node.kind.id}.",
-                    )
-                    previousEnd = child.range.end
+        "keepsEveryNodeRangeInsideTheDocument" {
+            everyText().forEach { sample ->
+                walk(adapter().parse(sample, VERSION).root).forEach { node ->
+                    withClue(
+                        "Node ${node.kind.id} has ${node.range} outside a document of ${sample.length} characters.",
+                    ) {
+                        (node.range.start >= 0 && node.range.end <= sample.length) shouldBe true
+                    }
+                    node.text() shouldBe sample.substring(node.range.start, node.range.end)
                 }
             }
         }
-    }
 
-    @Test
-    fun keepsUtf16RangesAcrossAstralCharacters() {
-        val sample = "a\uD83D\uDE00b"
-        val file = adapter().parse(sample, VERSION)
-        assertEquals(4, file.root.range.length)
-        walk(file.root).forEach { node ->
-            assertEquals(sample.substring(node.range.start, node.range.end), node.text())
+        "ordersChildrenWithoutOverlapAndInsideTheirParent" {
+            everyText().forEach { sample ->
+                walk(adapter().parse(sample, VERSION).root).forEach { node ->
+                    var previousEnd = node.range.start
+                    node.children.forEach { child ->
+                        withClue("Children of ${node.kind.id} overlap at ${child.range}.") {
+                            (child.range.start >= previousEnd) shouldBe true
+                        }
+                        withClue("Child ${child.kind.id} ends outside its parent ${node.kind.id}.") {
+                            (child.range.end <= node.range.end) shouldBe true
+                        }
+                        previousEnd = child.range.end
+                    }
+                }
+            }
         }
-    }
 
-    @Test
-    fun parsesTheSameTextTheSameWayEveryTime() {
-        everyText().forEach { sample ->
-            val first = dump(adapter().parse(sample, VERSION).root)
-            val second = dump(adapter().parse(sample, VERSION).root)
-            assertEquals(first, second)
-        }
-    }
-
-    @Test
-    fun marksWhatItCannotParseAsAnError() {
-        malformedSamples().forEach { sample ->
+        "keepsUtf16RangesAcrossAstralCharacters" {
+            val sample = "a\uD83D\uDE00b"
             val file = adapter().parse(sample, VERSION)
-            assertEquals(sample, file.text())
-            assertTrue(
-                walk(file.root).any { it.kind == NodeKind.ERROR },
-                "Malformed text \"$sample\" produced no ${NodeKind.ERROR.id} node.",
-            )
+            file.root.range.length shouldBe 4
+            walk(file.root).forEach { node ->
+                node.text() shouldBe sample.substring(node.range.start, node.range.end)
+            }
+        }
+
+        "parsesTheSameTextTheSameWayEveryTime" {
+            everyText().forEach { sample ->
+                val first = dump(adapter().parse(sample, VERSION).root)
+                val second = dump(adapter().parse(sample, VERSION).root)
+                second shouldBe first
+            }
+        }
+
+        "marksWhatItCannotParseAsAnError" {
+            malformedSamples().forEach { sample ->
+                val file = adapter().parse(sample, VERSION)
+                file.text() shouldBe sample
+                withClue("Malformed text \"$sample\" produced no ${NodeKind.ERROR.id} node.") {
+                    walk(file.root).any { it.kind == NodeKind.ERROR } shouldBe true
+                }
+            }
         }
     }
 

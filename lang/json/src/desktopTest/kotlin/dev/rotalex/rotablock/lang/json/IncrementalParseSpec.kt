@@ -1,0 +1,80 @@
+package dev.rotalex.rotablock.lang.json
+
+import dev.rotalex.rotablock.core.language.DomNode
+import java.io.File
+import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
+
+class IncrementalParseSpec : StringSpec({
+    fun document(members: Int, changedValue: Int = 0): String = buildString {
+        append("{\n")
+        for (index in 0 until members) {
+            append("  \"key").append(index).append("\": ")
+            append(if (index == members / 2) changedValue else 0)
+            if (index < members - 1) append(',')
+            append('\n')
+        }
+        append('}')
+    }
+
+    fun shape(node: DomNode): List<String> =
+        listOf("${node.kind.id}|${node.range.start}:${node.range.end}|${node.text()}") +
+            node.children.flatMap { child -> shape(child) }
+    "sequentialParsesMatchFreshParses" {
+        val adapter = TreeSitterJson.adapter()
+        val before = document(200)
+        val after = document(200, changedValue = 7)
+
+        adapter.parse(before, 1L)
+        val reused = adapter.parse(after, 2L)
+        val fresh = TreeSitterJson.adapter().parse(after, 2L)
+
+        shape(reused.root) shouldBe shape(fresh.root)
+    }
+    "sequentialParsesSurviveStructuralEdits" {
+        val adapter = TreeSitterJson.adapter()
+        adapter.parse("""{"a": [1, 2]}""", 1L)
+        val reused = adapter.parse("""{"a": [1, 2, {"b": true}]}""", 2L)
+        val fresh = TreeSitterJson.adapter().parse("""{"a": [1, 2, {"b": true}]}""", 2L)
+
+        shape(reused.root) shouldBe shape(fresh.root)
+    }
+})
+
+class IncrementalParseProbeSpec : StringSpec({
+    fun document(members: Int, changedValue: Int = 0): String = buildString {
+        append("{\n")
+        for (index in 0 until members) {
+            append("  \"key").append(index).append("\": ")
+            append(if (index == members / 2) changedValue else 0)
+            if (index < members - 1) append(',')
+            append('\n')
+        }
+        append('}')
+    }
+
+    fun medianMillis(runs: Int, block: () -> Unit): Double {
+        val samples = List(runs) {
+            val start = System.nanoTime()
+            block()
+            (System.nanoTime() - start) / 1_000_000.0
+        }.sorted()
+        return samples[samples.size / 2]
+    }
+
+    "parseTimingsAreRecorded" {
+        val members = 2000
+        val before = document(members)
+        val after = document(members, changedValue = 1)
+        val fullMillis = medianMillis(5) { TreeSitterJson.adapter().parse(after, 2L) }
+        val adapter = TreeSitterJson.adapter()
+        adapter.parse(before, 1L)
+        val incrementalMillis = medianMillis(5) { adapter.parse(after, 2L) }
+
+        val line = "JSON_PARSE_BUDGET members=$members fullParseMs=$fullMillis incrementalParseMs=$incrementalMillis"
+        println(line)
+        val output = File("build/budget-probe/incremental-parse-timings.txt")
+        output.parentFile.mkdirs()
+        output.writeText(line + "\n")
+        }
+})
