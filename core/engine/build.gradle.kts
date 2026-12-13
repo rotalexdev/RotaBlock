@@ -27,13 +27,15 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
 
-val desktopMainSourceSet = kotlin.sourceSets["desktopMain"]
-val desktopTestSourceSet = kotlin.sourceSets["desktopTest"]
+val desktopMainSourceSet = sourceSets["desktopMain"]
+val desktopTestSourceSet = sourceSets["desktopTest"]
+val pitestVersionValue = libs.versions.findVersion("pitest").get().requiredVersion
+val pitestJunit5VersionValue = libs.versions.findVersion("pitest-junit5").get().requiredVersion
 
 extensions.configure<PitestPluginExtension> {
     targetClasses.set(setOf("dev.rotalex.rotablock.core.engine.*"))
-    pitestVersion.set(libs.versions.pitest.get())
-    junit5PluginVersion.set(libs.versions.pitestJunit5.get())
+    pitestVersion.set(pitestVersionValue)
+    junit5PluginVersion.set(pitestJunit5VersionValue)
     threads.set(4)
     outputFormats.set(setOf("XML", "HTML"))
     timestampedReports.set(false)
