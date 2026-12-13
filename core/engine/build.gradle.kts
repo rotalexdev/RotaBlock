@@ -29,8 +29,8 @@ tasks.withType<Test>().configureEach {
 
 val desktopMainSourceSet = sourceSets["desktopMain"]
 val desktopTestSourceSet = sourceSets["desktopTest"]
-val pitestVersionValue = libs.versions.findVersion("pitest").get().requiredVersion
-val pitestJunit5VersionValue = libs.versions.findVersion("pitest-junit5").get().requiredVersion
+val pitestVersionValue = "1.30.2"
+val pitestJunit5VersionValue = "1.2.3"
 
 extensions.configure<PitestPluginExtension> {
     targetClasses.set(setOf("dev.rotalex.rotablock.core.engine.*"))
