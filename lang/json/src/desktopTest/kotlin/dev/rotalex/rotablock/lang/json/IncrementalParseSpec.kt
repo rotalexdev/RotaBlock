@@ -41,9 +41,8 @@ class IncrementalParseSpec : StringSpec({
     }
 })
 
-
-class IncrementalParseProbeTest {
-    private fun document(members: Int, changedValue: Int = 0): String = buildString {
+class IncrementalParseProbeSpec : StringSpec({
+    fun document(members: Int, changedValue: Int = 0): String = buildString {
         append("{\n")
         for (index in 0 until members) {
             append("  \"key").append(index).append("\": ")
@@ -51,10 +50,9 @@ class IncrementalParseProbeTest {
             if (index < members - 1) append(',')
             append('\n')
         }
-        append('}')
-    }
+        append('}
 
-    private fun medianMillis(runs: Int, block: () -> Unit): Double {
+    fun medianMillis(runs: Int, block: () -> Unit): Double {
         val samples = List(runs) {
             val start = System.nanoTime()
             block()
@@ -63,8 +61,7 @@ class IncrementalParseProbeTest {
         return samples[samples.size / 2]
     }
 
-    @Test
-    fun parseTimingsAreRecorded() {
+    "parseTimingsAreRecorded" {
         val members = 2000
         val before = document(members)
         val after = document(members, changedValue = 1)
@@ -78,5 +75,5 @@ class IncrementalParseProbeTest {
         val output = File("build/budget-probe/incremental-parse-timings.txt")
         output.parentFile.mkdirs()
         output.writeText(line + "\n")
-    }
-}
+        }
+})

@@ -41,6 +41,8 @@ class JsonGoldenSpec : StringSpec({
             BlockTemplate("member", JsonKinds.PAIR, "\"key\": null", ""),
         )
 
+    fun containsError(block: BlockNode): Boolean =
+        block.kind == NodeKind.ERROR || block.slots.any { slot -> slot.children.any(::containsError) }
     fun assertParsesClean(text: String): BlockNode {
         val reparsed = JsonFixture(text)
         withClue("The document \"$text\" still contains an error after the edit.") {
@@ -49,8 +51,6 @@ class JsonGoldenSpec : StringSpec({
         return reparsed.topLevel.single()
     }
 
-    fun containsError(block: BlockNode): Boolean =
-        block.kind == NodeKind.ERROR || block.slots.any { slot -> slot.children.any(::containsError) }
     "deletingTheFirstMemberTakesItsTrailingSeparator" {
         val fixture = JsonFixture("{\"a\": 1, \"b\": 2}")
 
