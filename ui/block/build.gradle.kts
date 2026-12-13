@@ -27,6 +27,7 @@ kotlin {
         }
         named("desktopTest") {
             dependencies {
+                implementation(kotlin("test"))
                 implementation(libs.roborazzi.compose.desktop)
             }
         }

@@ -14,33 +14,37 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
 import io.github.takahirom.roborazzi.captureRoboImage
-import io.kotest.core.spec.style.StringSpec
-import io.kotest.matchers.shouldBe
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class BlockPreviewCaptureSpec : StringSpec({
-    "blockCanvas" {
+class BlockPreviewCaptureTest {
+    @Test
+    fun blockCanvas() {
         runDesktopComposeUiTest(width = 620, height = 420) {
             setContent { BlockCanvas(tree = previewTree) }
             onRoot().captureRoboImage()
         }
     }
 
-    "blockFieldFocus" {
+    @Test
+    fun blockFieldFocus() {
         runDesktopComposeUiTest(width = 620, height = 260) {
             setContent { BlockCanvas(tree = previewTree, focus = BlockFocus.Field(BlockId("pair"), 0)) }
             onRoot().captureRoboImage()
         }
     }
 
-    "blockGhost" {
+    @Test
+    fun blockGhost() {
         runDesktopComposeUiTest(width = 620, height = 260) {
             setContent { BlockCanvas(tree = emptyPreviewTree, focus = BlockFocus.Slot(BlockId("object"), 0)) }
             onRoot().captureRoboImage()
         }
     }
 
-    "blockOutline" {
+    @Test
+    fun blockOutline() {
         runDesktopComposeUiTest(width = 244, height = 300) {
             setContent {
                 MaterialTheme(colorScheme = appScheme) {
@@ -57,7 +61,8 @@ class BlockPreviewCaptureSpec : StringSpec({
         }
     }
 
-    "outlineRowClickReportsTheBlock" {
+    @Test
+    fun outlineRowClickReportsTheBlock() {
         var picked: BlockId? = null
         runDesktopComposeUiTest(width = 244, height = 300) {
             setContent {
@@ -70,9 +75,9 @@ class BlockPreviewCaptureSpec : StringSpec({
             }
             onNodeWithText("\"path\"").performClick()
         }
-        picked shouldBe BlockId("pair")
+        assertEquals(BlockId("pair"), picked)
     }
-})
+}
 
 private val appScheme = lightColorScheme(
     primary = Color(0xFF006A70),
