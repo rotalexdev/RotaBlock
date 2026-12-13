@@ -39,7 +39,7 @@ tasks.register<JavaExec>("pitestDesktop") {
     group = "verification"
     description = "Runs PIT mutation testing over the desktop classes and tests"
     classpath = pitestClasspath
-    mainClass.set("org.pitest.commandline.PitCommandLine")
+    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
 
     val desktopTarget = kotlin.targets.getByName("desktop")
     val desktopMain = desktopTarget.compilations["main"]
