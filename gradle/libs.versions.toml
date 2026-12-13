@@ -5,6 +5,8 @@ androidx-test = "1.6.2"
 androidx-test-ext-junit = "1.2.1"
 filekit = "0.17.1"
 kotest = "6.2.7" # absent from the published catalog; the framework the suites run on
+mockk = "1.14.13" # absent from the published catalog; mocking at platform boundaries only
+turbine = "1.2.1" # absent from the published catalog; flow-sequence assertions in store tests
 ktreesitter = "0.26.0"
 roborazzi = "1.81.0"
 tree-sitter-json = "0.24.8" # the grammar submodule lang/json/tree-sitter-json; pinned with the binding
@@ -20,6 +22,8 @@ filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose
 kotest-framework-engine = { module = "io.kotest:kotest-framework-engine", version.ref = "kotest" } # absent from the published catalog; Kotest spec engine for common tests
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" } # absent from the published catalog; Kotest matchers the suites assert with
 kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" } # absent from the published catalog; Kotest runner on the JUnit platform
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" } # absent from the published catalog; platform-boundary mocking under the fakes-first policy
+turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" } # absent from the published catalog; Turbine flow assertions for Room and DataStore tests
 roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" } # absent from the published catalog; desktop screenshot capture in tests
 
 [plugins]

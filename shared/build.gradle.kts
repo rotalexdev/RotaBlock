@@ -28,7 +28,13 @@ kotlin {
             implementation(rootLibs.jetbrains.compose.ui.tooling.preview)
         }
         commonTest.dependencies {
-            implementation(kotlin("test"))
+            implementation(libs.kotest.framework.engine)
+            implementation(libs.kotest.assertions.core)
+            implementation(libs.kotest.runner.junit5)
+            implementation(libs.mockk)
+        }
+        desktopTest.dependencies {
+            implementation(libs.turbine)
         }
     }
 }
@@ -36,4 +42,8 @@ kotlin {
 dependencies {
     add("kspAndroid", rootLibs.androidx.room.compiler)
     add("kspDesktop", rootLibs.androidx.room.compiler)
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
