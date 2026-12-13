@@ -50,7 +50,8 @@ class IncrementalParseProbeSpec : StringSpec({
             if (index < members - 1) append(',')
             append('\n')
         }
-        append('}
+        append('}')
+    }
 
     fun medianMillis(runs: Int, block: () -> Unit): Double {
         val samples = List(runs) {
