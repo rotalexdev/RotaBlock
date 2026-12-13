@@ -1334,10 +1334,13 @@ a rejected input left the document unchanged; tests exercise the public surface,
 tests live in `commonTest` unless a platform API is required (§5.7); a flaky, order-dependent or
 time-dependent test is a defect.
 
-Suites run on Kotest over the JUnit Platform, migrating module by module starting with
-`:core:language`; the instrumented device budget probe stays on `kotlin.test` until an
-instrumented runner is proven against it (§11), and the conformance subclasses of the testkit
-bases migrate together with those bases, in the `lang:*` group.
+Every suite runs on Kotest over the JUnit Platform (specs in `commonTest`, statements in
+Kotest assertions), migrated module by module from `:core:language` through `:shared`. Two
+documented exceptions stay on `kotlin.test`: the instrumented device budget probe, until an
+instrumented runner is proven against it (§11), and the Roborazzi capture harness, whose
+screenshot naming comes from JUnit — it moves with the verified-goldens work that names captures
+explicitly. Flow-sequence assertions for Room and DataStore use Turbine, and MockK is available
+for platform boundaries only; testkit fakes and in-memory stores remain the default doubles.
 
 ### 10.2 Golden tests for text
 
