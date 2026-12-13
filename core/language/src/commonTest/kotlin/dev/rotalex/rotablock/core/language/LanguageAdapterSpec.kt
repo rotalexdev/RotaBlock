@@ -6,6 +6,7 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.assertions.throwables.shouldThrow
 
 class LanguageAdapterSpec : StringSpec({
+    val adapter = ParenthesisAdapter()
     "exposesItsLanguage" {
         adapter.language shouldBe LanguageId("parentheses")
 
@@ -60,29 +61,8 @@ class LanguageAdapterSpec : StringSpec({
         parsed.root.text() shouldBe "(a)"
 
     }
-}) {
-    private val adapter = ParenthesisAdapter()
+})
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-}
 
 
 private class ParenthesisAdapter : LanguageAdapter {

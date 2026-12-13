@@ -6,6 +6,7 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.assertions.throwables.shouldThrow
 
 class DomNodeSpec : StringSpec({
+    val source = "(a b)"
     "textReturnsTheExactSliceOfItsRange" {
         val node = DomNode(NodeKind.ROOT, TextRange(1, 2), source)
         node.text() shouldBe "a"
@@ -43,20 +44,4 @@ class DomNodeSpec : StringSpec({
         }
 
     }
-}) {
-    private val source = "(a b)"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-}
+})

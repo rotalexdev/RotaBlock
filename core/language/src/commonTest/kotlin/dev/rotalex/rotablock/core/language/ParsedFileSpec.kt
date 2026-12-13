@@ -5,6 +5,8 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 
 class ParsedFileSpec : StringSpec({
+    val source = "f(1)"
+    val root = DomNode(NodeKind.ROOT, TextRange(0, source.length), source)
     "textReturnsTheWholeSource" {
         ParsedFile(source, 1L, root).text() shouldBe "f(1)"
 
@@ -23,15 +25,4 @@ class ParsedFileSpec : StringSpec({
         ParsedFile(empty, 2L, emptyRoot).text() shouldBe ""
 
     }
-}) {
-    private val source = "f(1)"
-    private val root = DomNode(NodeKind.ROOT, TextRange(0, source.length), source)
-
-
-
-
-
-
-
-
-}
+})

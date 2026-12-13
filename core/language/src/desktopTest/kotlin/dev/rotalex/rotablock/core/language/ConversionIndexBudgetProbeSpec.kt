@@ -4,24 +4,6 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 
 class ConversionIndexBudgetProbeSpec : StringSpec({
-    "conversionIndexBuildIsRecordedAndRoundTrips" {
-        val text = document(2000)
-        val millis = medianMillis(5) {
-            val document = Document(text)
-            document.charOffset(document.utf8.size)
-        }
-        val probe = Document(text)
-        probe.charOffset(probe.utf8.size) shouldBe text.length
-        probe.byteOffset(probe.length) shouldBe probe.utf8.size
-
-        val line = "LANGUAGE_BUDGET lines=2000 conversionIndexMs=$millis"
-        println(line)
-        val output = File("build/budget-probe/conversion-index-timings.txt")
-        output.parentFile.mkdirs()
-        output.writeText(line + "\n")
-
-    }
-}) {
     private fun document(lines: Int): String = buildString {
         append("{\n")
         for (index in 0 until lines) {
@@ -40,6 +22,21 @@ class ConversionIndexBudgetProbeSpec : StringSpec({
         }.sorted()
         return samples[samples.size / 2]
     }
+    "conversionIndexBuildIsRecordedAndRoundTrips" {
+        val text = document(2000)
+        val millis = medianMillis(5) {
+            val document = Document(text)
+            document.charOffset(document.utf8.size)
+        }
+        val probe = Document(text)
+        probe.charOffset(probe.utf8.size) shouldBe text.length
+        probe.byteOffset(probe.length) shouldBe probe.utf8.size
 
+        val line = "LANGUAGE_BUDGET lines=2000 conversionIndexMs=$millis"
+        println(line)
+        val output = File("build/budget-probe/conversion-index-timings.txt")
+        output.parentFile.mkdirs()
+        output.writeText(line + "\n")
 
-}
+    }
+})
