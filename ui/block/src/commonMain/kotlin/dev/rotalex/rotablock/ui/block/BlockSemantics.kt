@@ -29,6 +29,9 @@ internal fun blockLabel(block: BlockNode): String =
 /** The label a screen reader reads for [field]: the role name its mapping gave it. */
 internal fun fieldLabel(field: BlockField): String = field.role
 
+/** The label a screen reader reads for the trailing append marker of a slot. */
+internal fun appendLabel(append: PlacedAppend): String = "add block"
+
 /** The label a screen reader reads for the ghost of an empty slot. */
 internal fun ghostLabel(ghost: PlacedGhost): String = "${ghost.label}, empty slot"
 
@@ -41,6 +44,9 @@ internal fun semanticNodes(layout: BlockLayout): List<SemanticNode> {
         node.closingTokens.forEach { token -> nodes += tokenNode(token) }
         node.ghost?.let { ghost -> nodes += ghostNode(ghost) }
         node.children.forEach(::collect)
+        node.append?.let { append ->
+            nodes += SemanticNode(append.rect, appendLabel(append), BlockFocus.Slot(append.blockId, append.slotIndex))
+        }
     }
     layout.blocks.forEach(::collect)
     layout.ghost?.let { ghost -> nodes += ghostNode(ghost) }

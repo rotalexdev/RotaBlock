@@ -59,6 +59,19 @@ class PlacedGhost(
 )
 
 /**
+ * The trailing append marker of a slot that already holds children, placed.
+ *
+ * @property rect the chip it occupies, on its own row after the slot's last child.
+ * @property blockId the block that owns the slot appending adds to.
+ * @property slotIndex the position of that slot within the block's slots.
+ */
+class PlacedAppend(
+    val rect: Rect,
+    val blockId: BlockId,
+    val slotIndex: Int,
+)
+
+/**
  * One block of the surface, placed: its silhouette, the tokens of its opening and closing bars, its
  * mouth and the notch, tab and hat that join it to what surrounds it.
  *
@@ -73,6 +86,8 @@ class PlacedGhost(
  * @property notch whether the top edge carries a notch, which the block above it fills.
  * @property tab whether the bottom edge carries a tab, which the block below it cuts.
  * @property hat whether a hat rises above the top edge, which marks where the surface starts.
+ * @property append the trailing append marker, when a multiple slot already holding children
+ * offers templates to append after its last child.
  */
 class PlacedBlock(
     val block: BlockNode,
@@ -86,6 +101,7 @@ class PlacedBlock(
     val notch: Boolean,
     val tab: Boolean,
     val hat: Boolean,
+    val append: PlacedAppend? = null,
 ) {
     /** Whether the block opens a mouth for its children. */
     val hasMouth: Boolean get() = children.isNotEmpty() || closeHeight > 0f
@@ -242,6 +258,12 @@ private class GhostSpec(
     val slotIndex: Int,
 )
 
+private class AppendSpec(
+    val blockId: BlockId,
+    val slotIndex: Int,
+    val width: Float,
+)
+
 private class Form(
     val block: BlockNode,
     val open: List<TokenSpec>,
@@ -251,6 +273,7 @@ private class Form(
 ) {
     var gapBefore: Float = 0f
     var mouthExtra: Float = 0f
+    var append: AppendSpec? = null
     val hasMouth: Boolean get() = mouth.isNotEmpty() || closing.isNotEmpty()
 }
 
@@ -299,6 +322,7 @@ private fun formOf(
     val closing = mutableListOf<TokenSpec>()
     val mouth = mutableListOf<Form>()
     var ghost: GhostSpec? = null
+    var append: AppendSpec? = null
     var extraMouth = 0f
     var seenSlot = false
     var stopped = false
@@ -315,6 +339,7 @@ private fun formOf(
             width = sizer.width("…", BlockTextStyle.TOKEN),
             spacing = FieldSpacing.Normal,
         )
+        append = null
         stopped = true
     }
     linesOf(block).forEach { line ->
@@ -340,9 +365,11 @@ private fun formOf(
                     return@forEach
                 }
                 seenSlot = true
-                val singular = block.slots.getOrNull(line.slotIndex)?.multiple == false
+                val slot = block.slots.getOrNull(line.slotIndex)
+                val singular = slot?.multiple == false
                 val inline = line.blocks.singleOrNull()?.takeIf { child -> singular && child.slots.isEmpty() }
                 if (inline != null) {
+                    append = null
                     open += tokensOf(
                         block = inline,
                         fields = inline.fields,
@@ -362,6 +389,11 @@ private fun formOf(
                     }
                     if (targetHere && gapTarget!!.index >= line.blocks.size) {
                         extraMouth += gapHeight
+                    }
+                    append = if (line.blocks.isNotEmpty() && slot?.multiple == true && slot.templates.isNotEmpty()) {
+                        AppendSpec(block.id, line.slotIndex, sizer.width("+", BlockTextStyle.GHOST) + metrics.chipPaddingX * 2)
+                    } else {
+                        null
                     }
                 }
             }
@@ -385,6 +417,7 @@ private fun formOf(
         )
     }
     val form = Form(block, open, closing, mouth, ghost)
+    form.append = append
     form.mouthExtra = extraMouth
     val reduced = reduce(form)
     if (reduced !== form) {
@@ -397,7 +430,11 @@ private fun reduce(start: Form): Form {
     var form = start
     while (true) {
         if (form.open.isEmpty() && form.closing.isEmpty() && form.ghost == null && form.mouth.size == 1) {
+            val outerAppend = form.append
             form = form.mouth.single()
+            if (outerAppend != null) {
+                form.append = outerAppend
+            }
             continue
         }
         val child = form.mouth.singleOrNull()
@@ -407,6 +444,7 @@ private fun reduce(start: Form): Form {
             form = Form(child.block, form.open + child.open, child.closing, child.mouth, child.ghost).also { merged ->
                 merged.gapBefore = child.gapBefore
                 merged.mouthExtra = child.mouthExtra + form.mouthExtra
+                merged.append = child.append ?: form.append
             }
             continue
         }
@@ -446,15 +484,20 @@ private fun measure(form: Form, metrics: BlockMetrics): Measured {
     val openHeight = if (form.open.isEmpty() && form.ghost == null) metrics.minBarHeight else metrics.barHeight
     val closeHeight = if (!form.hasMouth) 0f else metrics.barHeight
     val kids = form.mouth.map { child -> measure(child, metrics) }
-    val mouthHeight = if (kids.isEmpty()) {
+    val appendHeight = if (form.append != null && kids.isNotEmpty()) metrics.barHeight else 0f
+    val mouthHeight = (if (kids.isEmpty()) {
         form.mouthExtra
     } else {
         kids.fold(form.mouthExtra) { acc, child -> acc + child.body + child.form.gapBefore }
-    }
+    }) + appendHeight
     val ghostWidth = form.ghost?.let { spec ->
         spec.width + if (form.open.isEmpty()) 0f else gapAfter(form.open.last(), metrics)
     } ?: 0f
-    val mouthWidth = if (kids.isEmpty()) 0f else metrics.mouthIndent + kids.maxOf { it.width }
+    val mouthWidth = if (kids.isEmpty()) {
+        0f
+    } else {
+        metrics.mouthIndent + maxOf(kids.maxOf { it.width }, form.append?.width ?: 0f)
+    }
     val boolean = form.block.valueKind == ValueKind.BOOLEAN && !form.hasMouth
     val lead = if (boolean) metrics.hexCut else 0f
     val width = maxOf(
@@ -506,6 +549,15 @@ private fun place(
         children += placed
         childY = placed.rect.bottom
     }
+    val append = node.form.append?.takeIf { children.isNotEmpty() }?.let { spec ->
+        val top = y + node.openHeight + node.mouthHeight - metrics.barHeight +
+            (metrics.barHeight - metrics.chipHeight) / 2f
+        PlacedAppend(
+            rect = Rect(x + metrics.mouthIndent, top, x + metrics.mouthIndent + spec.width, top + metrics.chipHeight),
+            blockId = spec.blockId,
+            slotIndex = spec.slotIndex,
+        )
+    }
     val closeTop = y + node.openHeight + node.mouthHeight
     val closingTokens = if (node.closeHeight == 0f) {
         emptyList()
@@ -524,6 +576,7 @@ private fun place(
         notch = notch,
         tab = tab,
         hat = hat,
+        append = append,
     )
 }
 

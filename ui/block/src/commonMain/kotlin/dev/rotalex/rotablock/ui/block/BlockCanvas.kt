@@ -144,6 +144,7 @@ enum class CanvasBackground {
  * @property onCommit asks the host to fold the open field into the document and keep it open.
  * @property onInsertAfter receives the block `Enter` asks a sibling after.
  * @property onInsertInto receives the block and slot `Enter` asks a child in.
+ * @property onAppendInto receives the block and slot the trailing append marker asks to add to.
  * @property onReplaceWithText receives the block, the slot and the text `Enter` types into that slot.
  * @property onDelete receives the block a delete asks the host to remove.
  */
@@ -163,6 +164,7 @@ fun BlockCanvas(
     onCommit: () -> Unit = {},
     onInsertAfter: (BlockId) -> Unit = {},
     onInsertInto: (BlockId, Int) -> Unit = { _, _ -> },
+    onAppendInto: (BlockId, Int) -> Unit = { _, _ -> },
     onReplaceWithText: (BlockId, Int, String) -> Unit = { _, _, _ -> },
     onDelete: (BlockId) -> Unit = {},
     onDuplicate: (BlockId) -> Unit = {},
@@ -807,9 +809,15 @@ fun BlockCanvas(
                         detectTapGestures(
                             onTap = { point ->
                                 focusRequester.requestFocus()
-                                val target = focusAt(layout, point)
-                                if (target is BlockFocus.Slot) slotEditingFor = target
-                                onFocus(target)
+                                val append = appendAt(layout, point)
+                                if (append != null) {
+                                    onAppendInto(append.blockId, append.slotIndex)
+                                    onFocus(BlockFocus.Slot(append.blockId, append.slotIndex))
+                                } else {
+                                    val target = focusAt(layout, point)
+                                    if (target is BlockFocus.Slot) slotEditingFor = target
+                                    onFocus(target)
+                                }
                             },
                             onLongPress = { point ->
                                 val target = focusAt(layout, point)
@@ -840,8 +848,9 @@ fun BlockCanvas(
                             onDragStart = { point ->
                                 val picked = focusAt(layout, point)?.id
                                 val isFileHeader = picked != null && picked == tree.root.id
+                                val onAppend = appendAt(layout, point) != null
                                 val range = selectionRangeOffer()
-                                draggingRange = if (isFileHeader) {
+                                draggingRange = if (isFileHeader || onAppend) {
                                     null
                                 } else {
                                     range?.takeIf { candidate ->
@@ -851,7 +860,7 @@ fun BlockCanvas(
                                             }
                                     }
                                 }
-                                dragged = if (isFileHeader) null else draggingRange?.first ?: picked
+                                dragged = if (isFileHeader || onAppend) null else draggingRange?.first ?: picked
                                 dragOrigin = point
                                 dragPoint = point
                                 isDragging = true
@@ -1399,6 +1408,55 @@ private fun DrawScope.paintBlock(
             highlightedGhosts = highlightedGhosts,
         )
     }
+    block.append?.let { append ->
+        paintAppend(append, focus == BlockFocus.Slot(append.blockId, append.slotIndex), palette, measurer, textStyle, metrics)
+    }
+}
+
+private fun DrawScope.paintAppend(
+    append: PlacedAppend,
+    focused: Boolean,
+    palette: BlockPalette,
+    measurer: TextMeasurer,
+    textStyle: TextStyle,
+    metrics: BlockMetrics,
+) {
+    val stroke = Stroke(
+        width = metrics.grid / 2f,
+        pathEffect = PathEffect.dashPathEffect(
+            floatArrayOf(metrics.grid * 2f, metrics.grid * 1.5f),
+        ),
+    )
+    drawRoundRect(
+        color = Color.Black.copy(alpha = 0.18f),
+        topLeft = append.rect.topLeft,
+        size = append.rect.size,
+        cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+    )
+    if (focused) {
+        drawRoundRect(
+            color = palette.focusGhost,
+            topLeft = append.rect.topLeft,
+            size = append.rect.size,
+            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+        )
+    }
+    drawRoundRect(
+        color = if (focused) palette.focusRing else palette.ghostBorder,
+        topLeft = append.rect.topLeft,
+        size = append.rect.size,
+        cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+        style = stroke,
+    )
+    val text = measurer.measure("+", textStyle)
+    drawText(
+        textLayoutResult = text,
+        color = palette.ghostText,
+        topLeft = Offset(
+            x = append.rect.left + (append.rect.width - text.size.width) / 2f,
+            y = append.rect.top + (append.rect.height - text.size.height) / 2f,
+        ),
+    )
 }
 
 private fun focusedField(focus: BlockFocus?, token: PlacedToken): Boolean =
