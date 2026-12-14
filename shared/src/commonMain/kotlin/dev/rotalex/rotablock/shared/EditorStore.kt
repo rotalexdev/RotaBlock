@@ -68,6 +68,9 @@ data class Snapshot(
  * the previous tree where it can.
  * @property apply resolves one edit against the text and the tree it was projected from.
  */
+/** One block parked in the scratch lane: its own text and the category a slot must accept to take it back. */
+internal class ParkedEntry(val text: String, val category: SlotCategory)
+
 class EditorStore(
     text: String,
     private val mapping: BlockMapping? = null,
@@ -119,15 +122,18 @@ class EditorStore(
      *
      * The lane is not part of the snapshot: parking a block deletes it from the document as one
      * undoable interaction, and undoing that interaction brings the document back without touching
-     * the lane. A parked block is never compiled as part of the document and never saved with it;
-     * putting one back is [insertFromScratch], which validates it like a paste.
+     * the lane. A parked block is never compiled as part of the document or saved into its text —
+     * the lane lives beside the document, kept between sessions by the host — and putting one back
+     * is [insertFromScratch], which validates it like a paste.
      */
     val scratchBlocks: List<String>
         get() = parkedBlocks.map { parked -> parked.text }
 
-    private var parkedBlocks by mutableStateOf<List<ParkedBlock>>(emptyList())
+    /** The parked blocks with their categories, in the order they were parked. */
+    val parkedEntries: List<ParkedEntry>
+        get() = parkedBlocks
 
-    private data class ParkedBlock(val text: String, val category: SlotCategory)
+    private var parkedBlocks by mutableStateOf<List<ParkedEntry>>(emptyList())
 
     private val past = ArrayDeque<String>()
 
@@ -796,7 +802,7 @@ class EditorStore(
         val text = textOf(target)
         val category = target.category
         delete(block)
-        parkedBlocks = parkedBlocks + ParkedBlock(text, category)
+        parkedBlocks = parkedBlocks + ParkedEntry(text, category)
     }
 
     /**
@@ -806,6 +812,25 @@ class EditorStore(
     fun takeFromScratch(index: Int) {
         if (index !in parkedBlocks.indices) return
         parkedBlocks = parkedBlocks.toMutableList().also { it.removeAt(index) }
+    }
+
+    /**
+     * Replaces the parked block at [index] with edited [text] and [category], as fragment editing
+     * syncing its page back into the lane does. Nothing happens outside the lane's bounds.
+     */
+    fun replaceParked(index: Int, text: String, category: SlotCategory) {
+        if (index !in parkedBlocks.indices) return
+        parkedBlocks = parkedBlocks.toMutableList().also { it[index] = ParkedEntry(text, category) }
+    }
+
+    /**
+     * Seeds the lane with [entries] kept from an earlier session of this document.
+     *
+     * The host calls this once when the editor opens, before anything is parked; it replaces
+     * whatever the lane holds, so a second call would drop blocks parked since.
+     */
+    fun restoreScratch(entries: List<ParkedEntry>) {
+        parkedBlocks = entries
     }
 
     /**
@@ -838,7 +863,7 @@ class EditorStore(
         parkedBlocks = parkedBlocks.toMutableList().also { it.removeAt(index) }
     }
 
-    private fun scratchReference(entry: ParkedBlock): SlotRef? {
+    private fun scratchReference(entry: ParkedEntry): SlotRef? {
         fun placed(slot: BlockSlot, reference: SlotRef): SlotRef? =
             if (slot.multiple && slot.category.accepts(entry.category)) reference else null
         return when (val current = focus) {

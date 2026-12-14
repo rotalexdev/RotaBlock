@@ -85,6 +85,30 @@ internal fun AdaptiveWorkspace(
         val variables = remember(store.snapshot.tree) { variableBlocks(store.snapshot.tree.root) }
         val creationTarget = remember(store.snapshot.tree) { variableCreationTarget(store.snapshot.tree.root) }
         var variableFormId by remember(store) { mutableStateOf<BlockId?>(null) }
+        var scratchEditIndex by remember(store) { mutableStateOf<Int?>(null) }
+        val scratchSession = remember(store, scratchEditIndex) {
+            val index = scratchEditIndex
+            val entry = index?.let { store.parkedEntries.getOrNull(it) }
+            if (entry == null) {
+                null
+            } else {
+                scratchWrapperFor(store.snapshot.tree.language, entry.category)?.let { wrapper ->
+                    val fragmentStore = EditorStore(
+                        wrapper.wrap(entry.text),
+                        language = store.snapshot.tree.language,
+                    )
+                    scratchPageBlock(fragmentStore.snapshot.tree, wrapper, entry.text)?.let { page ->
+                        ScratchSession(fragmentStore, wrapper, page.id)
+                    }
+                }
+            }
+        }
+        LaunchedEffect(scratchSession?.store?.snapshot?.version, scratchEditIndex) {
+            val session = scratchSession ?: return@LaunchedEffect
+            val index = scratchEditIndex ?: return@LaunchedEffect
+            val page = session.store.snapshot.tree.block(session.pageId) ?: return@LaunchedEffect
+            store.replaceParked(index, scratchTextOf(session.store.snapshot.text, page), page.category)
+        }
         val offer = store.insertOffer()
         val slotCategory = offer?.let { candidate ->
             store.snapshot.tree.block(candidate.reference.owner.id)
@@ -119,7 +143,18 @@ internal fun AdaptiveWorkspace(
             store.focusOn(BlockFocus.Block(id))
             pageId = if (block != null && isPageBlock(block)) id else null
         }
-        when (val layout = workspaceLayout(maxWidth.value.toInt())) {
+        val session = scratchSession
+        if (session != null) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                PageHeader(label = "Scratch", onClose = { scratchEditIndex = null })
+                EditorCanvas(
+                    store = session.store,
+                    canvasBackground = canvasBackground,
+                    pageTree = subtreeTree(session.store.snapshot.tree, session.pageId),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                )
+            }
+        } else when (val layout = workspaceLayout(maxWidth.value.toInt())) {
             WorkspaceLayout.Single -> SingleWorkspace(
                 store = store,
                 canvasBackground = canvasBackground,
@@ -133,6 +168,7 @@ internal fun AdaptiveWorkspace(
                     store.focusOn(BlockFocus.Block(id))
                     variableFormId = id
                 },
+                onEditScratch = { index -> scratchEditIndex = index },
                 onAddVariable = {
                     creationTarget?.let { target ->
                         val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
@@ -169,6 +205,7 @@ internal fun AdaptiveWorkspace(
                     store.focusOn(BlockFocus.Block(id))
                     variableFormId = id
                 },
+                onEditScratch = { index -> scratchEditIndex = index },
                 onAddVariable = {
                     creationTarget?.let { target ->
                         val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
@@ -279,6 +316,7 @@ private fun SingleWorkspace(
     onActivateRow: (BlockId) -> Unit,
     onVariableSelect: (BlockId) -> Unit,
     onAddVariable: () -> Unit,
+    onEditScratch: (Int) -> Unit,
     onClosePage: () -> Unit,
     rows: List<OutlineRow>,
     variables: List<BlockNode>,
@@ -376,7 +414,7 @@ private fun SingleWorkspace(
                         if (pageTree != null) {
                             PageHeader(label = pageLabel.orEmpty(), onClose = onClosePage)
                         }
-                        ScratchLane(store)
+                        ScratchLane(store, onEdit = onEditScratch)
                         EditorCanvas(
                             store = store,
                             canvasBackground = canvasBackground,
@@ -443,6 +481,7 @@ private fun SideWorkspace(
     onActivateRow: (BlockId) -> Unit,
     onVariableSelect: (BlockId) -> Unit,
     onAddVariable: () -> Unit,
+    onEditScratch: (Int) -> Unit,
     onClosePage: () -> Unit,
     rows: List<OutlineRow>,
     variables: List<BlockNode>,
@@ -493,7 +532,7 @@ private fun SideWorkspace(
             if (pageTree != null) {
                 PageHeader(label = pageLabel.orEmpty(), onClose = onClosePage)
             }
-            ScratchLane(store)
+            ScratchLane(store, onEdit = onEditScratch)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (content) {
                 ContentPane.Blocks -> Box(
@@ -608,7 +647,7 @@ private fun HorizontalHairline() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ScratchLane(store: EditorStore) {
+private fun ScratchLane(store: EditorStore, onEdit: (Int) -> Unit = {}) {
     if (store.scratchBlocks.isEmpty()) return
     Surface(color = RotaBlockColors.outlineSurface, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -622,6 +661,8 @@ private fun ScratchLane(store: EditorStore) {
             Spacer(Modifier.height(6.dp))
             store.scratchBlocks.forEachIndexed { index, text ->
                 val category = store.parkedCategory(index)
+                val editable = category != null &&
+                    scratchWrapperFor(store.snapshot.tree.language, category) != null
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).then(
@@ -643,7 +684,9 @@ private fun ScratchLane(store: EditorStore) {
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).then(
+                            if (editable) Modifier.clickable { onEdit(index) } else Modifier,
+                        ),
                     )
                     if (store.canInsertFromScratch(index)) {
                         Text(
