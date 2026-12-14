@@ -32,6 +32,21 @@ class DragSpec : StringSpec({
 
         (acceptsDrop(treeOf(listOf(expression, outer)), DropTarget(BlockId("outer"), 0, 1), BlockId("1"))) shouldBe false
     }
+    "aStatementSlotAcceptsADeclarationBlock" {
+        val local = leaf("int x;", id = "local", category = SlotCategory.DECLARATION)
+
+        val hostTree = treeOf(listOf(outer, local))
+        (acceptsDrop(hostTree, DropTarget(BlockId("outer"), 0, 2), BlockId("local"))) shouldBe true
+    }
+    "aDeclarationSlotRefusesAStatementBlock" {
+        val holder = owner(
+            "decl",
+            listOf(leaf("int f;", id = "f", category = SlotCategory.DECLARATION)),
+            slotCategory = SlotCategory.DECLARATION,
+        )
+
+        (acceptsDrop(treeOf(listOf(holder, first)), DropTarget(BlockId("decl"), 0, 1), BlockId("a"))) shouldBe false
+    }
     "aSlotRefusesThePlaceTheBlockAlreadyHas" {
         (acceptsDrop(tree, DropTarget(BlockId("outer"), 0, 0), BlockId("a"))) shouldBe false
     }

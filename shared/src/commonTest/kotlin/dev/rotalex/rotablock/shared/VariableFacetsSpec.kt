@@ -99,6 +99,44 @@ class VariableFacetsSpec : StringSpec({
         variableFacetsOf(created).type?.text shouldBe "Int"
     }
 
+    "creatingAJavaLocalInAnOpenFunctionPageInsertsIntoItsBody" {
+        val store = EditorStore(
+            "class C { void m() { int a = 1; } }\n",
+            language = TreeSitterJava.id,
+        )
+        val method = all(store).single { block -> block.kind.id.endsWith("method_declaration") }
+        val target = variableCreationTarget(store.snapshot.tree.root, method)
+
+        target shouldNotBe null
+        target!!.template.id shouldBe "local-variable"
+        store.insertTemplateAt(
+            SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount),
+            target.template,
+        )
+
+        store.snapshot.text.contains("int name;") shouldBe true
+        val created = all(store).filter { block -> block.variable }.last()
+        variableFacetsOf(created).name?.text shouldBe "name"
+        variableFacetsOf(created).type?.text shouldBe "int"
+    }
+
+    "creatingAKotlinLocalInAnOpenFunctionPageInsertsIntoItsBody" {
+        val store = EditorStore("fun m() { val a = 1 }\n", language = TreeSitterKotlin.id)
+        val function = all(store).single { block -> block.kind.id.endsWith("function_declaration") }
+        val target = variableCreationTarget(store.snapshot.tree.root, function)
+
+        target shouldNotBe null
+        target!!.template.id shouldBe "local-property"
+        store.insertTemplateAt(
+            SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount),
+            target.template,
+        )
+
+        store.snapshot.text.contains("val name: Int = 0") shouldBe true
+        val created = all(store).filter { block -> block.variable }.last()
+        variableFacetsOf(created).name?.text shouldBe "name"
+    }
+
     "aJsonDocumentHasNoCreationTarget" {
         val store = EditorStore("{}")
 

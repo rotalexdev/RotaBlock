@@ -24,6 +24,16 @@ class KotlinVariableSpec : StringSpec({
         blocksOfKind(fixture, KotlinKinds.FUNCTION_DECLARATION).single().variable shouldBe false
     }
 
+    "aFunctionBodyOffersALocalPropertyTemplate" {
+        val fixture = KotlinFixture("fun m() { g() }\n")
+        val blocks = mutableListOf<BlockNode>()
+        collect(fixture.tree.root, blocks)
+
+        blocks.flatMap { block -> block.slots }
+            .flatMap { slot -> slot.templates }
+            .any { template -> template.id == "local-property" } shouldBe true
+    }
+
     "aSourceFileOffersAPropertyTemplate" {
         val fixture = KotlinFixture("val existing: Int = 1\n")
         val blocks = mutableListOf<BlockNode>()

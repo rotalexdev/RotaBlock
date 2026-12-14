@@ -228,7 +228,7 @@ fun acceptsDrop(tree: BlockTree, target: DropTarget, dragged: BlockId): Boolean 
     val slot = owner.slots.getOrNull(target.slotIndex) ?: return false
     if (!slot.multiple) return false
     val block = tree.block(dragged) ?: return false
-    if (slot.category != block.category) return false
+    if (!slot.category.accepts(block.category)) return false
     if (targetFor(tree, dragged) == target) return false
     if (contains(block, target.ownerId)) return false
     val movedWithin = targetFor(tree, dragged)?.takeIf { position ->

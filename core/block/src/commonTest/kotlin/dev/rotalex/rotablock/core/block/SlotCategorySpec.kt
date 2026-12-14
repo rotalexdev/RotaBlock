@@ -24,6 +24,10 @@ class SlotCategorySpec : StringSpec({
     "aCategoryAcceptsItself" {
         (SlotCategory.STATEMENT.accepts(SlotCategory.STATEMENT)) shouldBe true
     }
+    "aStatementSlotAlsoAcceptsADeclaration" {
+        (SlotCategory.STATEMENT.accepts(SlotCategory.DECLARATION)) shouldBe true
+        (SlotCategory.DECLARATION.accepts(SlotCategory.STATEMENT)) shouldBe false
+    }
     "aCategoryRejectsAnotherCategory" {
         (SlotCategory.STATEMENT.accepts(SlotCategory.EXPRESSION)) shouldBe false
         (SlotCategory.NAME.accepts(SlotCategory.OPAQUE)) shouldBe false

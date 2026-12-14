@@ -82,7 +82,6 @@ internal fun AdaptiveWorkspace(
     BoxWithConstraints(modifier) {
         val rows = remember(store.snapshot.tree) { groupedOutlineRows(store.snapshot.tree.root) }
         val variables = remember(store.snapshot.tree) { variableBlocks(store.snapshot.tree.root) }
-        val creationTarget = remember(store.snapshot.tree) { variableCreationTarget(store.snapshot.tree.root) }
         var variableFormId by remember(store) { mutableStateOf<BlockId?>(null) }
         var scratchEditIndex by remember(store) { mutableStateOf<Int?>(null) }
         val scratchSession = remember(store, scratchEditIndex) {
@@ -136,6 +135,9 @@ internal fun AdaptiveWorkspace(
         var showOutline by remember { mutableStateOf(false) }
         var pageId by remember(store) { mutableStateOf<BlockId?>(null) }
         val pageBlock = pageId?.let { id -> store.snapshot.tree.block(id) }
+        val creationTarget = remember(store.snapshot.tree, pageBlock?.id) {
+            variableCreationTarget(store.snapshot.tree.root, pageBlock)
+        }
         val pageTree = pageId?.let { id -> subtreeTree(store.snapshot.tree, id) }
         fun activateRow(id: BlockId) {
             val block = store.snapshot.tree.block(id)
