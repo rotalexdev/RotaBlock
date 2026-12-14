@@ -16,8 +16,8 @@ class LayoutPolicySpec : StringSpec({
         (LayoutPolicy.NONE.onInsert(1, "x", LayoutContext(element, null, null)).isEmpty()) shouldBe true
     }
     "aCustomSeparatorCarriesBothSides" {
-        val custom = SeparatorStyle.Custom(leading = "", trailing = " -> ")
-        custom.leading shouldBe ""
+        val custom = SeparatorStyle.Custom(leading = ", ", trailing = " -> ")
+        custom.leading shouldBe ", "
         custom.trailing shouldBe " -> "
     }
     "anIndentUnitIsPositive" {

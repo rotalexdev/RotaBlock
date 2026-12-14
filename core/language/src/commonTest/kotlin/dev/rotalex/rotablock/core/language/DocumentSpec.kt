@@ -142,6 +142,36 @@ class DocumentSpec : StringSpec({
         document.byteOffset(6) shouldBe 11
 
     }
+    "byteOffsetCountsBoundaryCodePointsAtTheirExactSizes" {
+        val text = "\u007F\u0080\u07FF\u0800\uFFFF\uD800\uDC00x"
+        val document = Document(text)
+        document.byteOffset(1) shouldBe 1
+        document.byteOffset(2) shouldBe 3
+        document.byteOffset(3) shouldBe 5
+        document.byteOffset(4) shouldBe 8
+        document.byteOffset(5) shouldBe 11
+        document.byteOffset(6) shouldBe 11
+        document.byteOffset(7) shouldBe 15
+        document.byteOffset(8) shouldBe 16
+        document.charOffset(11) shouldBe 5
+        document.charOffset(15) shouldBe 7
+        (document.utf8).toList() shouldBe (text.encodeToByteArray()).toList()
+    }
+    "byteOffsetInsideAPairAfterAsciiReturnsThatCharactersFirstByte" {
+        val document = Document("a\uD83D\uDE00z")
+        document.byteOffset(2) shouldBe 1
+        document.byteOffset(3) shouldBe 5
+    }
+    "aSupplementaryCharacterPastTheFirstCountsFourBytes" {
+        val document = Document("a\uD801\uDC37z")
+        document.byteOffset(3) shouldBe 5
+        document.byteOffset(4) shouldBe 6
+    }
+    "aLoneHighSurrogateAtTheEndCountsAsOneReplacementByte" {
+        val document = Document("a\uD800")
+        document.byteOffset(2) shouldBe 2
+        document.charOffset(2) shouldBe 2
+    }
     "byteOffsetRoundsDownInsideASurrogatePair" {
         val document = Document("\uD83D\uDE00z")
         document.byteOffset(1) shouldBe 0

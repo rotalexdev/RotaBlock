@@ -69,6 +69,11 @@ class BlockEditSpec : StringSpec({
             BlockEdit.WrapRange(target, 0, template)
         }
     }
+    "aRangeOfOneBlockIsAccepted" {
+        BlockEdit.DeleteRange(target, 1).count shouldBe 1
+        BlockEdit.MoveRange(target, 1, position).count shouldBe 1
+        BlockEdit.WrapRange(target, 1, template).count shouldBe 1
+    }
     "variantsWithTheSameContentAreEqual" {
         BlockEdit.Delete(BlockRef(BlockId("b1"))) shouldBe BlockEdit.Delete(target)
         BlockEdit.SetField(BlockRef(BlockId("b1")), 0, "1") shouldBe BlockEdit.SetField(target, 0, "1")
