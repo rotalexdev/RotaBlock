@@ -9,8 +9,14 @@ import dev.rotalex.rotablock.core.block.BlockPart
  * @property block the block the row names.
  * @property descendantCount the number of blocks in the subtree, this block included.
  * @property children the rows of the blocks directly below it, in document order.
+ * @property group whether this row heads a group (such as a class) that offers an add action.
  */
-class OutlineRow(val block: BlockNode, val descendantCount: Int, val children: List<OutlineRow>)
+class OutlineRow(
+    val block: BlockNode,
+    val descendantCount: Int,
+    val children: List<OutlineRow>,
+    val group: Boolean = false,
+)
 
 /** The rows an outline shows for [root]: one per block directly below it, each carrying its subtree. */
 fun outlineRows(root: BlockNode): List<OutlineRow> =

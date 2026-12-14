@@ -35,6 +35,6 @@ class JavaVariableSpec : StringSpec({
         val fixture = JavaFixture("class C { int existing; }\n")
 
         blocksOfKind(fixture, "class_body").single().slots.single().templates.map { it.id } shouldBe
-            listOf("member", "field")
+            listOf("member", "field", "method")
     }
 })

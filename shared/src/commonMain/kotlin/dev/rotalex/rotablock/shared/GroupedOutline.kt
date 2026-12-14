@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.shared
 
 import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.ui.block.OutlineRow
 import dev.rotalex.rotablock.ui.block.outlineRow
 import dev.rotalex.rotablock.ui.block.outlineRows
@@ -49,7 +50,7 @@ internal fun groupedOutlineRows(root: BlockNode): List<OutlineRow> {
             members.filter { member ->
                 !isPageBlock(member) && !isClassBlock(member) && !member.variable
             }.map(::outlineRow)
-        return OutlineRow(classBlock, 1 + children.sumOf { row -> row.descendantCount }, children)
+        return OutlineRow(classBlock, 1 + children.sumOf { row -> row.descendantCount }, children, group = true)
     }
 
     val members = expand(root.slots.flatMap { slot -> slot.children }, FILE_WRAPPERS)
@@ -62,4 +63,26 @@ internal fun groupedOutlineRows(root: BlockNode): List<OutlineRow> {
         !isPageBlock(member) && !isClassBlock(member) && !member.variable
     }
     return functions.map(::outlineRow) + groups.map(::groupRow) + others.map(::outlineRow)
+}
+
+/**
+ * Where a new function may be created inside [classBlock]: the body slot offering a
+ * method/function template, with the child count an append inserts at.
+ */
+internal fun functionCreationTarget(classBlock: BlockNode): VariableCreationTarget? {
+    val bodies = classBlock.slots.flatMap { slot -> slot.children }
+        .filter { block -> suffixOf(block) in BODY_WRAPPERS }
+    bodies.forEach { body ->
+        body.slots.forEachIndexed { slotIndex, slot ->
+            if (slot.multiple && slot.category == SlotCategory.DECLARATION) {
+                slot.templates.firstOrNull { template ->
+                    template.kind.id.endsWith("method_declaration") ||
+                        template.kind.id.endsWith("function_declaration")
+                }?.let { template ->
+                    return VariableCreationTarget(body.id, slotIndex, template, slot.children.size)
+                }
+            }
+        }
+    }
+    return null
 }

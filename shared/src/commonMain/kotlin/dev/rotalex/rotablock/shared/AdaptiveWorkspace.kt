@@ -170,6 +170,17 @@ internal fun AdaptiveWorkspace(
                     variableFormId = id
                 },
                 onEditScratch = { index -> scratchEditIndex = index },
+                onAddFunction = { classId ->
+                    val classBlock = store.snapshot.tree.block(classId)
+                    val target = classBlock?.let { functionCreationTarget(it) }
+                    if (target != null) {
+                        val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
+                        store.insertTemplateAt(reference, target.template)
+                        val created = store.snapshot.tree.block(target.ownerId)
+                            ?.slots?.getOrNull(target.slotIndex)?.children?.getOrNull(target.childCount)
+                        created?.let { activateRow(it.id) }
+                    }
+                },
                 onAddVariable = {
                     creationTarget?.let { target ->
                         val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
@@ -207,6 +218,17 @@ internal fun AdaptiveWorkspace(
                     variableFormId = id
                 },
                 onEditScratch = { index -> scratchEditIndex = index },
+                onAddFunction = { classId ->
+                    val classBlock = store.snapshot.tree.block(classId)
+                    val target = classBlock?.let { functionCreationTarget(it) }
+                    if (target != null) {
+                        val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
+                        store.insertTemplateAt(reference, target.template)
+                        val created = store.snapshot.tree.block(target.ownerId)
+                            ?.slots?.getOrNull(target.slotIndex)?.children?.getOrNull(target.childCount)
+                        created?.let { activateRow(it.id) }
+                    }
+                },
                 onAddVariable = {
                     creationTarget?.let { target ->
                         val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
@@ -318,6 +340,7 @@ private fun SingleWorkspace(
     onVariableSelect: (BlockId) -> Unit,
     onAddVariable: () -> Unit,
     onEditScratch: (Int) -> Unit,
+    onAddFunction: (BlockId) -> Unit,
     onClosePage: () -> Unit,
     rows: List<OutlineRow>,
     variables: List<BlockNode>,
@@ -396,6 +419,7 @@ private fun SingleWorkspace(
                         creationTarget = creationTarget,
                         onVariableSelect = onVariableSelect,
                         onAddVariable = onAddVariable,
+                        onAddFunction = onAddFunction,
                         selected = store.focus?.id,
                         onSelect = { id ->
                             onActivateRow(id)
@@ -483,6 +507,7 @@ private fun SideWorkspace(
     onVariableSelect: (BlockId) -> Unit,
     onAddVariable: () -> Unit,
     onEditScratch: (Int) -> Unit,
+    onAddFunction: (BlockId) -> Unit,
     onClosePage: () -> Unit,
     rows: List<OutlineRow>,
     variables: List<BlockNode>,
@@ -523,6 +548,7 @@ private fun SideWorkspace(
                 creationTarget = creationTarget,
                 onVariableSelect = onVariableSelect,
                 onAddVariable = onAddVariable,
+                onAddFunction = onAddFunction,
                 selected = store.focus?.id,
                 onSelect = onActivateRow,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -571,6 +597,7 @@ private fun OutlinePane(
     creationTarget: VariableCreationTarget? = null,
     onVariableSelect: (BlockId) -> Unit = {},
     onAddVariable: () -> Unit = {},
+    onAddFunction: (BlockId) -> Unit = {},
     bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -619,6 +646,7 @@ private fun OutlinePane(
                 rows = rows,
                 selected = selected,
                 onSelect = onSelect,
+                onAddToGroup = onAddFunction,
                 modifier = Modifier.weight(1f).padding(bottom = 12.dp + bottomInset),
             )
         }

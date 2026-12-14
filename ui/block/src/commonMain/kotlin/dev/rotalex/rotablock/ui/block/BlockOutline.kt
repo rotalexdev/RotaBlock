@@ -12,7 +12,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +46,8 @@ import dev.rotalex.rotablock.core.block.SlotCategory
  * @param modifier the modifier applied to the column holding the rows.
  * @param selected the block the surface has focused, drawn with the selection tint; null when nothing is focused.
  * @param onSelect called with a row's block when the row is activated.
+ * @param onAddToGroup called with a group row's block when its trailing add action is activated, or
+ * `null` when rows offer no add action.
  */
 @Composable
 fun BlockOutline(
@@ -49,14 +55,23 @@ fun BlockOutline(
     modifier: Modifier = Modifier,
     selected: BlockId? = null,
     onSelect: (BlockId) -> Unit = {},
+    onAddToGroup: ((BlockId) -> Unit)? = null,
 ) {
     Column(modifier.verticalScroll(rememberScrollState())) {
-        rows.forEach { row -> OutlineRowView(row, depth = 0, selected = selected, onSelect = onSelect) }
+        rows.forEach { row ->
+            OutlineRowView(row, depth = 0, selected = selected, onSelect = onSelect, onAddToGroup = onAddToGroup)
+        }
     }
 }
 
 @Composable
-private fun OutlineRowView(row: OutlineRow, depth: Int, selected: BlockId?, onSelect: (BlockId) -> Unit) {
+private fun OutlineRowView(
+    row: OutlineRow,
+    depth: Int,
+    selected: BlockId?,
+    onSelect: (BlockId) -> Unit,
+    onAddToGroup: ((BlockId) -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     val label = displayLabel(row.block)
     val isSelected = row.block.id == selected
@@ -103,9 +118,16 @@ private fun OutlineRowView(row: OutlineRow, depth: Int, selected: BlockId?, onSe
                 fontSize = 10.sp,
                 maxLines = 1,
             )
+            if (row.group && onAddToGroup != null) {
+                IconButton(onClick = { onAddToGroup(row.block.id) }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add function")
+                }
+            }
         }
     }
-    row.children.forEach { child -> OutlineRowView(child, depth + 1, selected, onSelect) }
+    row.children.forEach { child ->
+        OutlineRowView(child, depth + 1, selected, onSelect, onAddToGroup)
+    }
 }
 
 private fun blockCount(count: Int): String = if (count == 1) "1 block" else "$count blocks"
