@@ -67,7 +67,6 @@ import dev.rotalex.rotablock.ui.block.templateTransferData
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import dev.rotalex.rotablock.ui.block.BlockOutline
 import dev.rotalex.rotablock.ui.block.OutlineRow
-import dev.rotalex.rotablock.ui.block.outlineRows
 import dev.rotalex.rotablock.ui.block.displayLabel
 import dev.rotalex.rotablock.ui.block.searchBlocks
 import dev.rotalex.rotablock.ui.block.subtreeTree
@@ -81,7 +80,7 @@ internal fun AdaptiveWorkspace(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
-        val rows = remember(store.snapshot.tree) { outlineRows(store.snapshot.tree.root) }
+        val rows = remember(store.snapshot.tree) { groupedOutlineRows(store.snapshot.tree.root) }
         val variables = remember(store.snapshot.tree) { variableBlocks(store.snapshot.tree.root) }
         val creationTarget = remember(store.snapshot.tree) { variableCreationTarget(store.snapshot.tree.root) }
         var variableFormId by remember(store) { mutableStateOf<BlockId?>(null) }
