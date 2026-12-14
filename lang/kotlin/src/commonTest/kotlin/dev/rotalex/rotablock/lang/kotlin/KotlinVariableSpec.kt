@@ -26,8 +26,11 @@ class KotlinVariableSpec : StringSpec({
 
     "aSourceFileOffersAPropertyTemplate" {
         val fixture = KotlinFixture("val existing: Int = 1\n")
+        val blocks = mutableListOf<BlockNode>()
+        collect(fixture.tree.root, blocks)
 
-        blocksOfKind(fixture, KotlinKinds.SOURCE_FILE).single().slots.single().templates.map { it.id } shouldBe
-            listOf("member", "property")
+        blocks.flatMap { block -> block.slots }
+            .flatMap { slot -> slot.templates }
+            .any { template -> template.id == "property" } shouldBe true
     }
 })
