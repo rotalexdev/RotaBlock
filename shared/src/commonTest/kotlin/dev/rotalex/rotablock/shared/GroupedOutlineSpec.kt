@@ -1,5 +1,7 @@
 package dev.rotalex.rotablock.shared
 
+import dev.rotalex.rotablock.core.block.BlockRef
+import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.lang.java.TreeSitterJava
 import dev.rotalex.rotablock.lang.json.TreeSitterJson
 import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
@@ -7,6 +9,7 @@ import dev.rotalex.rotablock.ui.block.displayLabel
 import dev.rotalex.rotablock.ui.block.outlineRows
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 
 class GroupedOutlineSpec : StringSpec({
     "aJavaClassGroupsItsMethodsAndLeavesFieldsToTheVariablesSection" {
@@ -21,6 +24,8 @@ class GroupedOutlineSpec : StringSpec({
         rows.single().block.kind.id.endsWith("class_declaration") shouldBe true
         rows.single().children.map { row -> row.block.kind.id.substringAfterLast('.') } shouldBe
             listOf("method_declaration", "method_declaration")
+        rows.single().group shouldBe true
+        rows.single().children.all { row -> !row.group } shouldBe true
     }
 
     "kotlinTopLevelFunctionsComeBeforeClassGroups" {
@@ -65,6 +70,42 @@ class GroupedOutlineSpec : StringSpec({
         val method = rows.single().children.single()
 
         method.children.isNotEmpty() shouldBe true
+    }
+
+    "addingAJavaMethodInsertsAPageableDeclarationIntoTheClassBody" {
+        val store = EditorStore("class C { void a() { g(); } }\n", language = TreeSitterJava.id)
+        val classBlock = groupedOutlineRows(store.snapshot.tree.root).single().block
+        val target = functionCreationTarget(classBlock)
+
+        target shouldNotBe null
+        target!!.template.id shouldBe "method"
+        store.insertTemplateAt(
+            SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount),
+            target.template,
+        )
+
+        store.snapshot.text.contains("void method()") shouldBe true
+        val created = store.snapshot.tree.block(target.ownerId)!!.slots[target.slotIndex]
+            .children[target.childCount]
+        isPageBlock(created) shouldBe true
+    }
+
+    "addingAKotlinFunctionInsertsAPageableDeclarationIntoTheClassBody" {
+        val store = EditorStore("class C { fun a() { g() } }\n", language = TreeSitterKotlin.id)
+        val classBlock = groupedOutlineRows(store.snapshot.tree.root).single().block
+        val target = functionCreationTarget(classBlock)
+
+        target shouldNotBe null
+        target!!.template.id shouldBe "function"
+        store.insertTemplateAt(
+            SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount),
+            target.template,
+        )
+
+        store.snapshot.text.contains("fun function()") shouldBe true
+        val created = store.snapshot.tree.block(target.ownerId)!!.slots[target.slotIndex]
+            .children[target.childCount]
+        isPageBlock(created) shouldBe true
     }
 
     "aJsonDocumentFallsBackToThePlainTree" {
