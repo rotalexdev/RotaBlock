@@ -62,7 +62,7 @@ class JavaBlockMapping : BlockMapping {
         NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE), label = "Java file")
         JavaKinds.PROGRAM -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
         JavaKinds.CLASS_BODY, JavaKinds.INTERFACE_BODY, JavaKinds.ENUM_BODY -> {
-            container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
+            container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE, FIELD_TEMPLATE))
         }
         JavaKinds.BLOCK, JavaKinds.CONSTRUCTOR_BODY -> {
             container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
@@ -633,6 +633,8 @@ class JavaBlockMapping : BlockMapping {
 }
 
 private val MEMBER_TEMPLATE = BlockTemplate("member", JavaKinds.CLASS_DECLARATION, "class Member {\n\n}\n", "")
+
+private val FIELD_TEMPLATE = BlockTemplate("field", JavaKinds.FIELD_DECLARATION, "int name;\n", "")
 
 private val STATEMENT_TEMPLATE = BlockTemplate("statement", JavaKinds.EXPRESSION_STATEMENT, ";\n", "")
 

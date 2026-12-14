@@ -23,4 +23,11 @@ class JavaVariableSpec : StringSpec({
         blocksOfKind(fixture, "local_variable_declaration").single().variable shouldBe true
         blocksOfKind(fixture, "method_declaration").single().variable shouldBe false
     }
+
+    "aClassBodyOffersAFieldTemplate" {
+        val fixture = JavaFixture("class C { int existing; }\n")
+
+        blocksOfKind(fixture, "class_body").single().slots.single().templates.map { it.id } shouldBe
+            listOf("member", "field")
+    }
 })

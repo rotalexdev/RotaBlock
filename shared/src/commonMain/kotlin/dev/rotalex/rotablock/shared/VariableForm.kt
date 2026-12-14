@@ -17,6 +17,8 @@ import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockRef
+import dev.rotalex.rotablock.core.block.BlockTemplate
+import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.ui.block.completionSuggestions
 
@@ -74,6 +76,38 @@ internal fun variableFacetsOf(block: BlockNode): VariableFacets {
     val name = fieldOf("name")
     val type = fieldOf("type")
     return VariableFacets(name, type, name?.end?.let { end -> initializerOf(end) })
+}
+
+/**
+ * Where a new variable declaration may be created: the first declaration slot in document order
+ * that offers a field or property template, with the child count an append inserts at.
+ */
+internal class VariableCreationTarget(
+    val ownerId: BlockId,
+    val slotIndex: Int,
+    val template: BlockTemplate,
+    val childCount: Int,
+)
+
+/** The first [VariableCreationTarget] below [root], or `null` when no container offers one. */
+internal fun variableCreationTarget(root: BlockNode): VariableCreationTarget? {
+    fun visit(node: BlockNode): VariableCreationTarget? {
+        node.slots.forEachIndexed { slotIndex, slot ->
+            if (slot.multiple && slot.category == SlotCategory.DECLARATION) {
+                slot.templates.firstOrNull { template ->
+                    template.kind.id.endsWith("field_declaration") ||
+                        template.kind.id.endsWith("property_declaration")
+                }?.let { template ->
+                    return VariableCreationTarget(node.id, slotIndex, template, slot.children.size)
+                }
+            }
+        }
+        node.slots.forEach { slot ->
+            slot.children.forEach { child -> visit(child)?.let { return it } }
+        }
+        return null
+    }
+    return visit(root)
 }
 
 /** The form that edits one variable declaration's name, type and initializer facets. */

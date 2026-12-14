@@ -1,6 +1,8 @@
 package dev.rotalex.rotablock.shared
 
 import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockRef
+import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.lang.java.TreeSitterJava
 import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
 import io.kotest.core.spec.style.StringSpec
@@ -61,6 +63,46 @@ class VariableFacetsSpec : StringSpec({
         facets.name?.text shouldBe "total"
         facets.type?.text shouldBe "Long"
         initializerText(store, property) shouldBe "0"
+    }
+
+    "creatingAJavaFieldInsertsAVariableDeclarationWithFacets" {
+        val store = EditorStore("class C { int existing; }\n", language = TreeSitterJava.id)
+        val target = variableCreationTarget(store.snapshot.tree.root)
+
+        target shouldNotBe null
+        target!!.template.id shouldBe "field"
+        store.insertTemplateAt(
+            SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount),
+            target.template,
+        )
+
+        store.snapshot.text.contains("int name;") shouldBe true
+        val created = all(store).filter { block -> block.variable }.last()
+        variableFacetsOf(created).name?.text shouldBe "name"
+        variableFacetsOf(created).type?.text shouldBe "int"
+    }
+
+    "creatingAKotlinPropertyInsertsAVariableDeclarationWithFacets" {
+        val store = EditorStore("val existing: Int = 1\n", language = TreeSitterKotlin.id)
+        val target = variableCreationTarget(store.snapshot.tree.root)
+
+        target shouldNotBe null
+        target!!.template.id shouldBe "property"
+        store.insertTemplateAt(
+            SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount),
+            target.template,
+        )
+
+        store.snapshot.text.contains("val name: Int = 0") shouldBe true
+        val created = all(store).filter { block -> block.variable }.last()
+        variableFacetsOf(created).name?.text shouldBe "name"
+        variableFacetsOf(created).type?.text shouldBe "Int"
+    }
+
+    "aJsonDocumentHasNoCreationTarget" {
+        val store = EditorStore("{}")
+
+        variableCreationTarget(store.snapshot.tree.root) shouldBe null
     }
 
     "typeSymbolsHarvestTypeFieldsInDocumentOrderWithoutDuplicates" {

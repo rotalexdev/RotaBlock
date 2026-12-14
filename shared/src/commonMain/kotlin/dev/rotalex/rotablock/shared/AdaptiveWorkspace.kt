@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.List
@@ -55,7 +56,9 @@ import androidx.compose.ui.unit.dp
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockRef
 import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.block.SlotRef
 import dev.rotalex.rotablock.ui.block.BlockCanvas
 import dev.rotalex.rotablock.ui.block.CanvasBackground
 import dev.rotalex.rotablock.ui.block.PalettePayload
@@ -80,6 +83,7 @@ internal fun AdaptiveWorkspace(
     BoxWithConstraints(modifier) {
         val rows = remember(store.snapshot.tree) { outlineRows(store.snapshot.tree.root) }
         val variables = remember(store.snapshot.tree) { variableBlocks(store.snapshot.tree.root) }
+        val creationTarget = remember(store.snapshot.tree) { variableCreationTarget(store.snapshot.tree.root) }
         var variableFormId by remember(store) { mutableStateOf<BlockId?>(null) }
         val offer = store.insertOffer()
         val slotCategory = offer?.let { candidate ->
@@ -129,9 +133,19 @@ internal fun AdaptiveWorkspace(
                     store.focusOn(BlockFocus.Block(id))
                     variableFormId = id
                 },
+                onAddVariable = {
+                    creationTarget?.let { target ->
+                        val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
+                        store.insertTemplateAt(reference, target.template)
+                        val created = store.snapshot.tree.block(target.ownerId)
+                            ?.slots?.getOrNull(target.slotIndex)?.children?.getOrNull(target.childCount)
+                        created?.let { variableFormId = it.id }
+                    }
+                },
                 onClosePage = { pageId = null },
                 rows = rows,
                 variables = variables,
+                creationTarget = creationTarget,
                 offer = offer,
                 content = content,
                 showOutline = showOutline,
@@ -155,9 +169,19 @@ internal fun AdaptiveWorkspace(
                     store.focusOn(BlockFocus.Block(id))
                     variableFormId = id
                 },
+                onAddVariable = {
+                    creationTarget?.let { target ->
+                        val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
+                        store.insertTemplateAt(reference, target.template)
+                        val created = store.snapshot.tree.block(target.ownerId)
+                            ?.slots?.getOrNull(target.slotIndex)?.children?.getOrNull(target.childCount)
+                        created?.let { variableFormId = it.id }
+                    }
+                },
                 onClosePage = { pageId = null },
                 rows = rows,
                 variables = variables,
+                creationTarget = creationTarget,
                 offer = offer,
                 outlineWidthDp = layout.outlineWidthDp,
                 content = content,
@@ -254,9 +278,11 @@ private fun SingleWorkspace(
     pageLabel: String?,
     onActivateRow: (BlockId) -> Unit,
     onVariableSelect: (BlockId) -> Unit,
+    onAddVariable: () -> Unit,
     onClosePage: () -> Unit,
     rows: List<OutlineRow>,
     variables: List<BlockNode>,
+    creationTarget: VariableCreationTarget?,
     offer: InsertOffer?,
     content: ContentPane,
     showOutline: Boolean,
@@ -328,7 +354,9 @@ private fun SingleWorkspace(
                     showOutline -> OutlinePane(
                         rows = rows,
                         variables = variables,
+                        creationTarget = creationTarget,
                         onVariableSelect = onVariableSelect,
+                        onAddVariable = onAddVariable,
                         selected = store.focus?.id,
                         onSelect = { id ->
                             onActivateRow(id)
@@ -414,9 +442,11 @@ private fun SideWorkspace(
     pageLabel: String?,
     onActivateRow: (BlockId) -> Unit,
     onVariableSelect: (BlockId) -> Unit,
+    onAddVariable: () -> Unit,
     onClosePage: () -> Unit,
     rows: List<OutlineRow>,
     variables: List<BlockNode>,
+    creationTarget: VariableCreationTarget?,
     offer: InsertOffer?,
     outlineWidthDp: Int,
     content: ContentPane,
@@ -450,7 +480,9 @@ private fun SideWorkspace(
             OutlinePane(
                 rows = rows,
                 variables = variables,
+                creationTarget = creationTarget,
                 onVariableSelect = onVariableSelect,
+                onAddVariable = onAddVariable,
                 selected = store.focus?.id,
                 onSelect = onActivateRow,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -496,18 +528,27 @@ private fun OutlinePane(
     selected: BlockId? = null,
     onSelect: (BlockId) -> Unit = {},
     variables: List<BlockNode> = emptyList(),
+    creationTarget: VariableCreationTarget? = null,
     onVariableSelect: (BlockId) -> Unit = {},
+    onAddVariable: () -> Unit = {},
     bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     Surface(color = RotaBlockColors.outlineSurface, modifier = modifier) {
         Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp)) {
-            if (variables.isNotEmpty()) {
-                Text(
-                    text = "Variables",
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                )
+            if (variables.isNotEmpty() || creationTarget != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Variables",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 6.dp),
+                    )
+                    if (creationTarget != null) {
+                        IconButton(onClick = onAddVariable) {
+                            Icon(Icons.Filled.Add, contentDescription = "Add variable")
+                        }
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .heightIn(max = 160.dp)

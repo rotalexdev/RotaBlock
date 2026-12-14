@@ -55,10 +55,10 @@ class KotlinBlockMapping : BlockMapping {
     }
 
     override fun project(node: DomNode, context: ProjectionContext): BlockNode = when (node.kind) {
-        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE), label = "Kotlin file")
-        KotlinKinds.SOURCE_FILE -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
+        NodeKind.ROOT -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE, PROPERTY_TEMPLATE), label = "Kotlin file")
+        KotlinKinds.SOURCE_FILE -> container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE, PROPERTY_TEMPLATE))
         KotlinKinds.CLASS_BODY, KotlinKinds.ENUM_CLASS_BODY -> {
-            container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE))
+            container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE, PROPERTY_TEMPLATE))
         }
         KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY,
         KotlinKinds.LAMBDA_LITERAL -> bodyContainer(node, context)
@@ -661,6 +661,8 @@ class KotlinBlockMapping : BlockMapping {
 }
 
 private val MEMBER_TEMPLATE = BlockTemplate("member", KotlinKinds.CLASS_DECLARATION, "class Member\n", "")
+
+private val PROPERTY_TEMPLATE = BlockTemplate("property", KotlinKinds.PROPERTY_DECLARATION, "val name: Int = 0\n", "")
 
 private val STATEMENT_TEMPLATE = BlockTemplate("statement", KotlinKinds.JUMP_EXPRESSION, "return\n", "")
 
