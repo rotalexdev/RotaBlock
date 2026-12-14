@@ -1432,7 +1432,7 @@ the only signal that an incremental path has a race.
 | --- | --- | --- | --- |
 | Suites (unit, contract, conformance, golden) | Pull-request build | `./gradlew allTests` | Blocking |
 | Screenshots (Roborazzi) | Pull-request build, `:ui:block` | `./gradlew :ui:block:verifyRoborazziDesktop` | Blocking |
-| Mutation (PITest, `:core:engine` desktop) | Nightly `mutation` job | `./gradlew :core:engine:pitestDesktop` | Scheduled, reports only |
+| Mutation (PITest, `:core:engine`, `:core:block`, `:core:language` desktop) | Nightly `mutation` job | `./gradlew :core:engine:pitestDesktop :core:block:pitestDesktop :core:language:pitestDesktop` | Scheduled, reports only |
 | End to end (Maestro) | Nightly `e2e` job, emulator | `maestro test .maestro/` against the installed debug APK | Scheduled, reports only |
 
 Screenshot goldens are committed under `ui/block/src/desktopTest/snapshots/` and refreshed by recording
@@ -1441,9 +1441,14 @@ in the same change that altered the rendering; a verification failure uploads th
 artifact for diagnosis. No comparison tolerance is configured: verification is exact, and any tolerance
 may only be introduced per capture with its justification recorded here.
 
-The mutation threshold is 70, ratcheted from the measured baseline (75% of generated mutants, 90.6% of
-covered mutants, `:core:engine`). Surviving mutants are answered with a strengthening test or documented
-as equivalents; they are never suppressed wholesale.
+Mutation thresholds are ratcheted from measured baselines per module: engine 70 (75% of generated
+mutants, 90.6% of covered), block 65 (69.2% generated, 91.8% covered — its no-coverage share is the
+parts only other modules' suites exercize), language 85 (89.5% generated, 90.5% covered). Surviving
+mutants are answered with a strengthening test or documented as equivalents; they are never suppressed
+wholesale. The standing equivalents are the ones that cannot change observable behaviour: empty/false
+answers of the no-op layout policy, the checkpoint search position in the UTF-8 index (any earlier
+checkpoint scans to the same offset), a negation inside an exception message, and removed compiler
+null-check intrinsics.
 
 Maestro flows run the open-source CLI only (no cloud service) against the debug package
 `dev.rotalex.rotablock.debug`, because the debug build type carries the `.debug` application-id suffix.
@@ -1505,7 +1510,7 @@ CI time budgets, measured on the hosted runners that execute them:
 | Job | Budget | Observed at adoption |
 | --- | --- | --- |
 | Pull-request build (suites plus screenshot verification) | ≤ 15 min | 5–8 min |
-| PITest mutation (nightly) | ≤ 30 min | ≈ 2 min |
+| PITest mutation (nightly, three core modules) | ≤ 30 min | ≈ 3 min |
 | Maestro end to end (nightly/manual) | ≤ 60 min (job timeout) | ≈ 21 min |
 
 A job that exceeds its budget is a defect in the test layer, not a reason to raise the budget silently:

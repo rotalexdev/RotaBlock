@@ -18,6 +18,11 @@ class ReferencesSpec : StringSpec({
         val children = listOf(BlockId("a"), BlockId("b"))
         SlotRef(BlockRef(BlockId("owner")), 0, children.size).index shouldBe children.size
     }
+    "aSlotReferenceAcceptsZeroSlotAndZeroIndex" {
+        val reference = SlotRef(BlockRef(BlockId("owner")), 0, 0)
+        reference.slotIndex shouldBe 0
+        reference.index shouldBe 0
+    }
     "aSlotReferenceRejectsANegativeSlotIndex" {
         shouldThrow<IllegalArgumentException> { SlotRef(BlockRef(BlockId("owner")), -1, 0) }
     }
