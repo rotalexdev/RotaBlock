@@ -89,8 +89,21 @@ internal class VariableCreationTarget(
     val childCount: Int,
 )
 
-/** The first [VariableCreationTarget] below [root], or `null` when no container offers one. */
-internal fun variableCreationTarget(root: BlockNode): VariableCreationTarget? {
+/**
+ * The first [VariableCreationTarget] for a new variable, or `null` when no container offers one.
+ *
+ * With a function [pageBlock] open, the target is the local template its body offers, so the
+ * outline adds the variable to that function; a page whose body offers none keeps the field
+ * target below [root].
+ */
+internal fun variableCreationTarget(root: BlockNode, pageBlock: BlockNode? = null): VariableCreationTarget? {
+    if (pageBlock != null) {
+        localTarget(pageBlock)?.let { return it }
+    }
+    return fieldTarget(root)
+}
+
+private fun fieldTarget(root: BlockNode): VariableCreationTarget? {
     fun visit(node: BlockNode): VariableCreationTarget? {
         node.slots.forEachIndexed { slotIndex, slot ->
             if (slot.multiple && slot.category == SlotCategory.DECLARATION) {
@@ -108,6 +121,26 @@ internal fun variableCreationTarget(root: BlockNode): VariableCreationTarget? {
         return null
     }
     return visit(root)
+}
+
+private fun localTarget(pageBlock: BlockNode): VariableCreationTarget? {
+    fun visit(node: BlockNode): VariableCreationTarget? {
+        node.slots.forEachIndexed { slotIndex, slot ->
+            if (slot.multiple && slot.category == SlotCategory.STATEMENT) {
+                slot.templates.firstOrNull { template ->
+                    template.kind.id.endsWith("local_variable_declaration") ||
+                        template.kind.id.endsWith("property_declaration")
+                }?.let { template ->
+                    return VariableCreationTarget(node.id, slotIndex, template, slot.children.size)
+                }
+            }
+        }
+        node.slots.forEach { slot ->
+            slot.children.forEach { child -> visit(child)?.let { return it } }
+        }
+        return null
+    }
+    return visit(pageBlock)
 }
 
 /** The form that edits one variable declaration's name, type and initializer facets. */

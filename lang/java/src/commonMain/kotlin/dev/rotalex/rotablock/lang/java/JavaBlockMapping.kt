@@ -65,7 +65,7 @@ class JavaBlockMapping : BlockMapping {
             container(node, context, SlotCategory.DECLARATION, listOf(MEMBER_TEMPLATE, FIELD_TEMPLATE))
         }
         JavaKinds.BLOCK, JavaKinds.CONSTRUCTOR_BODY -> {
-            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
+            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE, LOCAL_TEMPLATE))
         }
         JavaKinds.ARRAY_INITIALIZER -> container(node, context, SlotCategory.EXPRESSION, listOf(ELEMENT_TEMPLATE))
         JavaKinds.IF_STATEMENT, JavaKinds.WHILE_STATEMENT -> conditional(node, context)
@@ -637,6 +637,8 @@ private val MEMBER_TEMPLATE = BlockTemplate("member", JavaKinds.CLASS_DECLARATIO
 private val FIELD_TEMPLATE = BlockTemplate("field", JavaKinds.FIELD_DECLARATION, "int name;\n", "")
 
 private val STATEMENT_TEMPLATE = BlockTemplate("statement", JavaKinds.EXPRESSION_STATEMENT, ";\n", "")
+
+private val LOCAL_TEMPLATE = BlockTemplate("local-variable", JavaKinds.LOCAL_VARIABLE_DECLARATION, "int name;\n", "")
 
 private val ELEMENT_TEMPLATE = BlockTemplate("element", JavaKinds.CLASS_LITERAL, "null", "")
 

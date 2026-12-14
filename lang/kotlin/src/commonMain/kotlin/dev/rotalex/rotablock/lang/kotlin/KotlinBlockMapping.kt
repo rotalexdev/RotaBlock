@@ -69,7 +69,7 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.JUMP_EXPRESSION -> jump(node, context)
         KotlinKinds.IMPORT_LIST -> container(node, context, SlotCategory.DECLARATION, emptyList())
         KotlinKinds.STATEMENTS -> {
-            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
+            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE, LOCAL_PROPERTY_TEMPLATE))
         }
         in KotlinKinds.literals -> context.block(
             node.kind,
@@ -600,13 +600,13 @@ class KotlinBlockMapping : BlockMapping {
     private fun bodyContainer(node: DomNode, context: ProjectionContext): BlockNode {
         val statements = node.children.singleOrNull { child -> child.kind == KotlinKinds.STATEMENTS }
         return if (statements == null) {
-            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE))
+            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE, LOCAL_PROPERTY_TEMPLATE))
         } else {
             container(
                 node,
                 context,
                 SlotCategory.STATEMENT,
-                listOf(STATEMENT_TEMPLATE),
+                listOf(STATEMENT_TEMPLATE, LOCAL_PROPERTY_TEMPLATE),
                 members = statements.children,
             )
         }
@@ -665,6 +665,8 @@ private val MEMBER_TEMPLATE = BlockTemplate("member", KotlinKinds.CLASS_DECLARAT
 private val PROPERTY_TEMPLATE = BlockTemplate("property", KotlinKinds.PROPERTY_DECLARATION, "val name: Int = 0\n", "")
 
 private val STATEMENT_TEMPLATE = BlockTemplate("statement", KotlinKinds.JUMP_EXPRESSION, "return\n", "")
+
+private val LOCAL_PROPERTY_TEMPLATE = BlockTemplate("local-property", KotlinKinds.PROPERTY_DECLARATION, "val name: Int = 0\n", "")
 
 private val NUMBER_TYPE_NAMES = setOf(
     "Byte", "Short", "Int", "Long", "Float", "Double", "UByte", "UShort", "UInt", "ULong",
