@@ -30,15 +30,15 @@ internal fun scratchWrapperFor(language: LanguageId, category: SlotCategory): Sc
             SlotCategory.DECLARATION -> ScratchWrapper("class Scratch {\n", "\n}\n")
             SlotCategory.STATEMENT -> ScratchWrapper("class Scratch {\n    void scratch() {\n", "\n    }\n}\n")
             SlotCategory.EXPRESSION -> ScratchWrapper(
-                "class Scratch {\n    Object scratch() {\n        return (\n",
-                "\n        );\n    }\n}\n",
+                "class Scratch {\n    Object scratch() {\n        return ",
+                ";\n    }\n}\n",
             )
             else -> null
         }
         TreeSitterKotlin.id -> when (category) {
             SlotCategory.DECLARATION -> ScratchWrapper("class Scratch {\n", "\n}\n")
             SlotCategory.STATEMENT -> ScratchWrapper("fun scratch() {\n", "\n}\n")
-            SlotCategory.EXPRESSION -> ScratchWrapper("fun scratch(): Any? {\n    return (\n", "\n    )\n}\n")
+            SlotCategory.EXPRESSION -> ScratchWrapper("fun scratch(): Any? {\n    return ", "\n}\n")
             else -> null
         }
         TreeSitterJson.id, TreeSitterYaml.id -> ScratchWrapper("", "")
