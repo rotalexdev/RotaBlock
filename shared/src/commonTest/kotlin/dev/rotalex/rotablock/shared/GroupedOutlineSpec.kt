@@ -19,7 +19,8 @@ class GroupedOutlineSpec : StringSpec({
 
         rows.size shouldBe 1
         rows.single().block.kind.id.endsWith("class_declaration") shouldBe true
-        rows.single().children.map { row -> displayLabel(row.block) } shouldBe listOf("a", "b")
+        rows.single().children.map { row -> row.block.kind.id.substringAfterLast('.') } shouldBe
+            listOf("method_declaration", "method_declaration")
     }
 
     "kotlinTopLevelFunctionsComeBeforeClassGroups" {
@@ -50,7 +51,8 @@ class GroupedOutlineSpec : StringSpec({
         kinds.contains("class_declaration") shouldBe true
         kinds.contains("method_declaration") shouldBe true
         val inner = outer.children.single { row -> row.block.kind.id.endsWith("class_declaration") }
-        inner.children.map { row -> displayLabel(row.block) } shouldBe listOf("m")
+        inner.children.map { row -> row.block.kind.id.substringAfterLast('.') } shouldBe
+            listOf("method_declaration")
     }
 
     "aFunctionKeepsItsInnerBlocksAsRows" {

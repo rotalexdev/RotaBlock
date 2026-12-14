@@ -41,7 +41,9 @@ private fun expand(blocks: List<BlockNode>, transparent: Set<String>): List<Bloc
  */
 internal fun groupedOutlineRows(root: BlockNode): List<OutlineRow> {
     fun groupRow(classBlock: BlockNode): OutlineRow {
-        val members = expand(classBlock.slots.flatMap { slot -> slot.children }, BODY_WRAPPERS)
+        val bodies = classBlock.slots.flatMap { slot -> slot.children }
+            .filter { block -> suffixOf(block) in BODY_WRAPPERS }
+        val members = expand(bodies.flatMap { body -> body.slots.flatMap { slot -> slot.children } }, BODY_WRAPPERS)
         val children = members.filter(::isPageBlock).map(::outlineRow) +
             members.filter(::isClassBlock).map(::groupRow) +
             members.filter { member ->
