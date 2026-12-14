@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.shared
 
 import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.SlotCategory
 import dev.rotalex.rotablock.core.block.BlockTree
 import dev.rotalex.rotablock.ui.block.BlockFocus
 import io.kotest.core.spec.style.StringSpec
@@ -100,5 +101,38 @@ class EditorStoreScratchSpec : StringSpec({
 
         (store.scratchBlocks.isEmpty()) shouldBe true
         store.snapshot.text shouldBe "[1]"
+    }
+    "replacingAParkedBlockUpdatesItsTextAndCategory" {
+        val store = EditorStore("[1, 2]")
+        store.parkBlock(elements(store.snapshot.tree).first().id)
+
+        store.replaceParked(0, "9", SlotCategory.EXPRESSION)
+
+        store.scratchBlocks shouldBe listOf("9")
+        store.parkedCategory(0) shouldBe SlotCategory.EXPRESSION
+        store.snapshot.text shouldBe "[2]"
+    }
+    "replacingOutOfBoundsDoesNothing" {
+        val store = EditorStore("[1, 2]")
+        store.parkBlock(elements(store.snapshot.tree).first().id)
+
+        store.replaceParked(4, "9", SlotCategory.EXPRESSION)
+
+        store.scratchBlocks shouldBe listOf("1")
+    }
+    "restoringScratchSeedsTheLane" {
+        val store = EditorStore("[1, 2]")
+
+        store.restoreScratch(
+            listOf(
+                ParkedEntry("7", SlotCategory.EXPRESSION),
+                ParkedEntry("8", SlotCategory.EXPRESSION),
+            ),
+        )
+
+        store.scratchBlocks shouldBe listOf("7", "8")
+        store.parkedEntries.map { entry -> entry.category } shouldBe
+            listOf(SlotCategory.EXPRESSION, SlotCategory.EXPRESSION)
+        store.snapshot.text shouldBe "[1, 2]"
     }
 })

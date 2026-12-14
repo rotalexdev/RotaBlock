@@ -50,6 +50,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +81,7 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.path
 import io.github.vinceglb.filekit.writeString
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Where the app can be: the document library, or one document being edited. */
@@ -799,6 +802,21 @@ internal fun DocumentEditorScreen(
     onAbout: () -> Unit,
 ) {
     val store = remember(document.id) { EditorStore(document.text, language = document.language) }
+    val scratchDataStore = rememberScratchDataStore()
+    val scratchStore = remember(scratchDataStore) { ScratchStore(scratchDataStore) }
+    val laneKey = document.file?.path ?: document.id
+    var laneSeeded by remember(document.id) { mutableStateOf(false) }
+    LaunchedEffect(document.id, laneKey) {
+        store.restoreScratch(scratchStore.lane(laneKey).first())
+        laneSeeded = true
+    }
+    LaunchedEffect(store, laneKey) {
+        snapshotFlow { store.parkedEntries }.collect { entries ->
+            if (laneSeeded) {
+                scratchStore.save(laneKey, entries)
+            }
+        }
+    }
     DisposableEffect(store) {
         onDispose { onPersist(store.snapshot.text) }
     }
