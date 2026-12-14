@@ -1456,9 +1456,11 @@ Maestro flows run the open-source CLI only (no cloud service) against the debug 
 `dev.rotalex.rotablock.debug`, because the debug build type carries the `.debug` application-id suffix.
 `launch-and-open` guards the composed-editor-open crash class; `create-insert-persist` creates a document,
 inserts a block through the sheet, stops and relaunches the app, and asserts the document survived, which
-is the Room persistence contract exercised in a real process. Theme persistence is asserted at the
-DataStore layer instead: no dark-only text marker exists for a flow to observe, so a settings-theme flow
-is deliberately absent until such a marker exists. The emulator runs without hardware acceleration
+is the Room persistence contract exercised in a real process. `settings-theme` chooses Dark in Settings,
+stops and relaunches the app, and observes the theme through the root semantics marker the theme applies
+(`theme-<mode>` content description), so DataStore persistence is asserted in a real process too.
+`outline-variables` creates a Java document, adds a field from the outline's Variables section, renames
+it in the variable form and sees the new name listed. The emulator runs without hardware acceleration
 (software emulation, GPU off, API 30, 4 cores, 4096M RAM); `scripts/dismiss-emulator-anr.sh` dismisses the
 emulator SystemUI ANR dialog before the flows, because that dialog covers the accessibility tree Maestro
 reads.

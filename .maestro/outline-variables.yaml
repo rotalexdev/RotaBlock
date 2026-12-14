@@ -1,0 +1,23 @@
+appId: dev.rotalex.rotablock.debug
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Your documents"
+    timeout: 180000
+- tapOn: "Java"
+- tapOn:
+    text: "New document"
+    index: 1
+- assertVisible: "Blocks"
+- tapOn: "Outline"
+- assertVisible: "Variables"
+- tapOn: "Add variable"
+- assertVisible: "Variable"
+- tapOn: "Name"
+- eraseText: 4
+- inputText: "count"
+- assertVisible: "count"
+- tapOn: "Apply"
+- assertVisible: "count"
+- pressKey: Back
+- assertVisible: "Untitled.java"

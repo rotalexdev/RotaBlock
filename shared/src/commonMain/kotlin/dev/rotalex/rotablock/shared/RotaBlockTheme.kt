@@ -1,6 +1,7 @@
 package dev.rotalex.rotablock.shared
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -8,6 +9,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -15,7 +18,15 @@ internal fun RotaBlockTheme(themeMode: ThemeMode = ThemeMode.System, content: @C
     val dark = resolveDark(themeMode, isSystemInDarkTheme())
     MaterialExpressiveTheme(
         colorScheme = if (dark) RotaBlockDarkColorScheme else RotaBlockLightColorScheme,
-        content = content,
+        content = {
+            Box(
+                modifier = Modifier.semantics(mergeDescendants = false) {
+                    contentDescription = "theme-" + themeMode.name.lowercase()
+                },
+            ) {
+                content()
+            }
+        },
     )
 }
 
