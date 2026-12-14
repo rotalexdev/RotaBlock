@@ -23,4 +23,11 @@ class KotlinVariableSpec : StringSpec({
         blocksOfKind(fixture, KotlinKinds.PROPERTY_DECLARATION).all { block -> block.variable } shouldBe true
         blocksOfKind(fixture, KotlinKinds.FUNCTION_DECLARATION).single().variable shouldBe false
     }
+
+    "aSourceFileOffersAPropertyTemplate" {
+        val fixture = KotlinFixture("val existing: Int = 1\n")
+
+        blocksOfKind(fixture, KotlinKinds.SOURCE_FILE).single().slots.single().templates.map { it.id } shouldBe
+            listOf("member", "property")
+    }
 })
