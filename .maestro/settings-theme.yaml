@@ -1,0 +1,17 @@
+appId: dev.rotalex.rotablock.debug
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Your documents"
+    timeout: 180000
+- tapOn: "More options"
+- tapOn: "Settings"
+- assertVisible: "Theme"
+- tapOn: "System"
+- tapOn: "Dark"
+- tapOn: "Back"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "theme-dark"
+    timeout: 180000
