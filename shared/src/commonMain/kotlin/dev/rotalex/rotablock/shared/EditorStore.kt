@@ -69,7 +69,7 @@ data class Snapshot(
  * @property apply resolves one edit against the text and the tree it was projected from.
  */
 /** One block parked in the scratch lane: its own text and the category a slot must accept to take it back. */
-internal class ParkedEntry(val text: String, val category: SlotCategory)
+class ParkedEntry(val text: String, val category: SlotCategory)
 
 class EditorStore(
     text: String,
