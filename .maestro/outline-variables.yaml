@@ -14,16 +14,16 @@ appId: dev.rotalex.rotablock.debug
 - tapOn: "Add variable"
 - assertVisible: "Variable"
 - tapOn: "Name"
-- pressKey: ArrowRight
-- pressKey: ArrowRight
-- pressKey: ArrowRight
-- pressKey: ArrowRight
-- pressKey: ArrowRight
-- pressKey: ArrowRight
-- pressKey: ArrowRight
-- pressKey: ArrowRight
-- pressKey: ArrowRight
-- pressKey: ArrowRight
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
 - eraseText: 50
 - inputText: "count"
 - assertVisible: "count"
