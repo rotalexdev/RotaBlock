@@ -14,7 +14,17 @@ appId: dev.rotalex.rotablock.debug
 - tapOn: "Add variable"
 - assertVisible: "Variable"
 - tapOn: "Name"
-- eraseText: 4
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- pressKey: ArrowRight
+- eraseText: 50
 - inputText: "count"
 - assertVisible: "count"
 - tapOn: "Apply"
