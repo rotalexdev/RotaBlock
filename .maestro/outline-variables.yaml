@@ -32,6 +32,8 @@ appId: dev.rotalex.rotablock.debug
 - pressKey: Back
 - swipe:
     direction: UP
+- swipe:
+    direction: UP
 - extendedWaitUntil:
     visible: "Untitled.java"
     timeout: 60000

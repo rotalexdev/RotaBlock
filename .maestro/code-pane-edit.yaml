@@ -10,7 +10,8 @@ appId: dev.rotalex.rotablock.debug
 - assertVisible: "Blocks"
 - tapOn: "Code"
 - assertVisible: "Apply"
-- tapOn: "{"
+- tapOn:
+    point: "18%, 27%"
 - pressKey: Remote Dpad Right
 - pressKey: Remote Dpad Right
 - pressKey: Remote Dpad Right
