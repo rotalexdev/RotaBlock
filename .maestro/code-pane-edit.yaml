@@ -25,7 +25,7 @@ appId: dev.rotalex.rotablock.debug
 - eraseText: 50
 - inputText: "{\"a\": 1}"
 - tapOn: "Apply"
-- assertVisible: "\"a\": 1"
+- assertVisible: "{\"a\": 1}"
 - tapOn: "Blocks"
 - pressKey: Back
 - swipe:
