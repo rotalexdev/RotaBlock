@@ -1460,7 +1460,8 @@ is the Room persistence contract exercised in a real process. `settings-theme` c
 stops and relaunches the app, and observes the theme through the root semantics marker the theme applies
 (`theme-<mode>` content description), so DataStore persistence is asserted in a real process too.
 `outline-variables` creates a Java document, adds a field from the outline's Variables section, renames
-it in the variable form and sees the new name listed. The emulator runs without hardware acceleration
+it in the variable form and sees the new name listed. `code-pane-edit` replaces a new JSON document's
+text in the code pane, applies it, and sees the committed text and the document back in the library. The emulator runs without hardware acceleration
 (software emulation, GPU off, API 30, 4 cores, 4096M RAM); `scripts/dismiss-emulator-anr.sh` dismisses the
 emulator SystemUI ANR dialog before the flows, because that dialog covers the accessibility tree Maestro
 reads.
