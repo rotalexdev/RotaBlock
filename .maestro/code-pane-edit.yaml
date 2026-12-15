@@ -1,0 +1,34 @@
+appId: dev.rotalex.rotablock.debug
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Your documents"
+    timeout: 180000
+- tapOn:
+    text: "New document"
+    index: 1
+- assertVisible: "Blocks"
+- tapOn: "Code"
+- assertVisible: "Apply"
+- tapOn: "{"
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- eraseText: 50
+- inputText: "{\"a\": 1}"
+- tapOn: "Apply"
+- assertVisible: "\"a\": 1"
+- tapOn: "Blocks"
+- pressKey: Back
+- swipe:
+    direction: UP
+- extendedWaitUntil:
+    visible: "Untitled.json"
+    timeout: 60000
