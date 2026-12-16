@@ -43,6 +43,22 @@ fun linesOf(block: BlockNode): List<BlockLine> {
             pendingOwners.clear()
         }
     }
+    fun inlineFieldsOf(node: BlockNode): List<Pair<BlockField, BlockId>>? {
+        if (node.slots.any { slot -> slot.multiple }) return null
+        val flattened = mutableListOf<Pair<BlockField, BlockId>>()
+        node.parts.forEach { part ->
+            when (part) {
+                is BlockPart.Field -> flattened += part.field to node.id
+                is BlockPart.Slot -> {
+                    val only = part.slot.children.singleOrNull() ?: return null
+                    val inner = inlineFieldsOf(only) ?: return null
+                    flattened += inner
+                }
+            }
+        }
+        return flattened
+    }
+
     var slotIndex = 0
     block.parts.forEach { part ->
         when (part) {
@@ -53,22 +69,16 @@ fun linesOf(block: BlockNode): List<BlockLine> {
             is BlockPart.Slot -> {
                 val only = part.slot.children.singleOrNull()
                 val ghost = ghostOf(part.slot)
-                val inlineTokens = if (ghost == null) {
-                    only?.takeIf { child ->
-                        !part.slot.multiple &&
-                            (child.parts.none { inner ->
-                                inner is BlockPart.Slot && inner.slot.children.isNotEmpty()
-                            } || (block.category == SlotCategory.DECLARATION &&
-                                part.slot.category == SlotCategory.EXPRESSION &&
-                                child.parts.filterIsInstance<BlockPart.Slot>()
-                                    .all { inner -> !inner.slot.multiple }))
-                    }?.fields
+                val inlineFields = if (ghost == null && !part.slot.multiple && only != null) {
+                    inlineFieldsOf(only)
                 } else {
                     null
                 }
-                if (inlineTokens != null && inlineTokens.isNotEmpty()) {
-                    pending += inlineTokens
-                    repeat(inlineTokens.size) { pendingOwners += only!!.id }
+                if (inlineFields != null && inlineFields.isNotEmpty()) {
+                    inlineFields.forEach { (field, owner) ->
+                        pending += field
+                        pendingOwners += owner
+                    }
                 } else {
                     flush()
                     if (ghost == null) {
