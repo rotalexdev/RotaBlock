@@ -864,7 +864,6 @@ fun BlockCanvas(
                                     setZoom = { candidate -> zoom = candidate },
                                 )
                                 if (next != zoom) {
-                                    // zoom state already updated by the callback above
                                 }
                             }
                         }
