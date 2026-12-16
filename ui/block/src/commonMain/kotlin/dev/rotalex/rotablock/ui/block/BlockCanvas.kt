@@ -1597,52 +1597,61 @@ private fun DrawScope.paintGhost(
     textStyle: TextStyle,
     metrics: BlockMetrics,
 ) {
-    val stroke = Stroke(
-        width = metrics.grid / 2f,
-        pathEffect = PathEffect.dashPathEffect(
-            floatArrayOf(metrics.grid * 2f, metrics.grid * 1.5f),
-        ),
-    )
-    val shadow = Color.Black.copy(alpha = 0.18f)
+    val radius = when (ghost.valueKind) {
+        ValueKind.NUMBER -> CornerRadius(ghost.rect.height / 2f, ghost.rect.height / 2f)
+        ValueKind.STRING, ValueKind.TYPE -> CornerRadius(metrics.grid * 0.75f, metrics.grid * 0.75f)
+        ValueKind.OBJECT, ValueKind.ARRAY -> CornerRadius(minOf(ghost.rect.height / 2.4f, metrics.grid * 2f), minOf(ghost.rect.height / 2.4f, metrics.grid * 2f))
+        else -> CornerRadius(metrics.corner, metrics.corner)
+    }
     if (ghost.boolean) {
-        drawPath(hexagonOf(ghost.rect, metrics), shadow)
-        if (focused) {
-            drawPath(hexagonOf(ghost.rect, metrics), palette.focusGhost)
+        val path = hexagonOf(ghost.rect, metrics)
+        drawPath(path, palette.hole)
+        if (ghost.valueKind == ValueKind.TYPE) {
+            drawPath(path, palette.socket.copy(alpha = 0.5f), style = Stroke(width = metrics.grid * 0.25f))
         }
-        drawPath(
-            hexagonOf(ghost.rect, metrics),
-            if (focused) palette.focusRing else palette.ghostBorder,
-            style = stroke,
-        )
+        if (focused) {
+            drawPath(path, palette.focusGhost)
+            drawPath(path, palette.focusRing, style = Stroke(width = metrics.grid * 0.55f))
+        }
     } else {
         drawRoundRect(
-            color = shadow,
+            color = palette.hole,
             topLeft = ghost.rect.topLeft,
             size = ghost.rect.size,
-            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+            cornerRadius = radius,
         )
+        if (ghost.valueKind == ValueKind.TYPE) {
+            drawRoundRect(
+                color = palette.socket.copy(alpha = 0.5f),
+                topLeft = ghost.rect.topLeft,
+                size = ghost.rect.size,
+                cornerRadius = radius,
+                style = Stroke(width = metrics.grid * 0.25f),
+            )
+        }
         if (focused) {
             drawRoundRect(
                 color = palette.focusGhost,
                 topLeft = ghost.rect.topLeft,
                 size = ghost.rect.size,
-                cornerRadius = CornerRadius(metrics.corner, metrics.corner),
+                cornerRadius = radius,
+            )
+            drawRoundRect(
+                color = palette.focusRing,
+                topLeft = ghost.rect.topLeft,
+                size = ghost.rect.size,
+                cornerRadius = radius,
+                style = Stroke(width = metrics.grid * 0.55f),
             )
         }
-        drawRoundRect(
-            color = if (focused) palette.focusRing else palette.ghostBorder,
-            topLeft = ghost.rect.topLeft,
-            size = ghost.rect.size,
-            cornerRadius = CornerRadius(metrics.corner, metrics.corner),
-            style = stroke,
-        )
     }
     val text = measurer.measure(ghost.label, textStyle)
+    val pad = metrics.chipPaddingX * 0.875f + if (ghost.boolean) metrics.hexCut else 0f
     drawText(
         textLayoutResult = text,
-        color = palette.ghostText,
+        color = palette.ghostText.copy(alpha = 0.85f),
         topLeft = Offset(
-            x = ghost.rect.left + (ghost.rect.width - text.size.width) / 2f,
+            x = ghost.rect.left + pad,
             y = ghost.rect.top + (ghost.rect.height - text.size.height) / 2f,
         ),
     )
