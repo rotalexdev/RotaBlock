@@ -376,13 +376,9 @@ private fun formOf(
                 val inline = line.blocks.singleOrNull()?.takeIf { child -> singular && child.slots.isEmpty() }
                 if (inline != null) {
                     append = null
-                    open += tokensOf(
-                        block = inline,
-                        fields = inline.fields,
-                        sizer = sizer,
-                        metrics = metrics,
-                        pointed = inline.valueKind == ValueKind.BOOLEAN,
-                    )
+                    open += inline.fields.mapIndexed { position, field ->
+                        tokenOf(field, inline.valueKind, inline.valueKind == ValueKind.BOOLEAN, sizer, metrics, inline.id, position)
+                    }.filterNotNull()
                 } else {
                     val targetHere = gapTarget != null && block.id == gapTarget.ownerId &&
                         line.slotIndex == gapTarget.slotIndex
