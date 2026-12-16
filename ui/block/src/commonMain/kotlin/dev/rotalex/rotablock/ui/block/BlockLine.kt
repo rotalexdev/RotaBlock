@@ -58,7 +58,9 @@ fun linesOf(block: BlockNode): List<BlockLine> {
                         !part.slot.multiple &&
                             (child.parts.none { inner ->
                                 inner is BlockPart.Slot && inner.slot.children.isNotEmpty()
-                            } || (block.category == SlotCategory.DECLARATION && child.hasMouthLike()))
+                            } || (block.category == SlotCategory.DECLARATION &&
+                                part.slot.category == SlotCategory.EXPRESSION &&
+                                pending.lastOrNull()?.text?.trim() == "=" && child.hasMouthLike()))
                     }?.fields
                 } else {
                     null
