@@ -36,10 +36,11 @@ class GroupedOutlineSpec : StringSpec({
 
         val rows = groupedOutlineRows(store.snapshot.tree.root)
 
-        rows.size shouldBe 2
-        rows[0].block.kind.id.endsWith("function_declaration") shouldBe true
-        rows[1].block.kind.id.endsWith("class_declaration") shouldBe true
-        rows[1].children.map { row -> row.block.kind.id.substringAfterLast('.') } shouldBe
+        rows.size shouldBe 3
+        rows[0].group shouldBe true
+        rows[1].block.kind.id.endsWith("function_declaration") shouldBe true
+        rows[2].block.kind.id.endsWith("class_declaration") shouldBe true
+        rows[2].children.map { row -> row.block.kind.id.substringAfterLast('.') } shouldBe
             listOf("function_declaration")
     }
 

@@ -75,7 +75,7 @@ internal fun groupedOutlineRows(root: BlockNode): List<OutlineRow> {
  * offering a method/function template, with the child count an append inserts at.
  */
 internal fun fileFunctionTarget(root: BlockNode): VariableCreationTarget? {
-    fun visit(node: BlockNode): VariableCreationTarget? {
+    fun candidates(node: BlockNode): VariableCreationTarget? {
         node.slots.forEachIndexed { slotIndex, slot ->
             if (slot.multiple && slot.category == SlotCategory.DECLARATION) {
                 slot.templates.firstOrNull { template ->
@@ -86,12 +86,14 @@ internal fun fileFunctionTarget(root: BlockNode): VariableCreationTarget? {
                 }
             }
         }
-        node.slots.forEach { slot ->
-            slot.children.forEach { child -> visit(child)?.let { return it } }
-        }
         return null
     }
-    return visit(root)
+
+    candidates(root)?.let { return it }
+    val wrappers = root.slots.flatMap { slot -> slot.children }
+        .filter { block -> suffixOf(block) in FILE_WRAPPERS }
+    wrappers.forEach { block -> candidates(block)?.let { return it } }
+    return null
 }
 
 /**
