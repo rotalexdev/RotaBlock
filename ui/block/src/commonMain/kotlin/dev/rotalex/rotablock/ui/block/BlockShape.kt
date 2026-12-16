@@ -15,10 +15,10 @@ class BlockCorner(val point: Offset, val radius: Float)
 /**
  * The corners of [block]'s silhouette, walked clockwise from the top left.
  *
- * The shape is a rectangle whose left edge is a spine, whose top edge carries the notch cut by the block
- * above, whose right side folds into a mouth when the block owns children, and whose bottom edge carries
- * the tab the block below cuts. Consecutive blocks meet tab to notch, so a stack is one silhouette and
- * never a list of cards.
+ * The shape is a rectangle whose left edge is a spine, whose top edge carries the trapezoid notch cut by
+ * the block above, whose right side folds into a mouth when the block owns children, and whose bottom edge
+ * carries the matching tab the block below cuts. Consecutive blocks meet tab to notch, so a stack is one
+ * silhouette and never a list of cards. A hat block's top shoulders round at [BlockMetrics.hatCorner].
  */
 fun outlineOf(block: PlacedBlock, metrics: BlockMetrics): List<BlockCorner> {
     val x = block.rect.left
@@ -50,14 +50,14 @@ fun outlineOf(block: PlacedBlock, metrics: BlockMetrics): List<BlockCorner> {
         corners += BlockCorner(Offset(atX, atY), rounding)
     }
 
-    corner(x, y)
+    corner(x, y, if (block.hat) metrics.hatCorner else radius)
     if (block.notch) {
         corner(notchLeft, y, 0f)
-        corner(notchLeft, y + depth)
-        corner(notchRight, y + depth)
+        corner(notchLeft + metrics.notchSlope, y + depth, 0f)
+        corner(notchRight - metrics.notchSlope, y + depth, 0f)
         corner(notchRight, y, 0f)
     }
-    corner(right, y)
+    corner(right, y, if (block.hat) metrics.hatCorner else radius)
     if (block.hasMouth) {
         corner(right, openBottom)
         corner(mouthLeft, openBottom)
@@ -67,8 +67,8 @@ fun outlineOf(block: PlacedBlock, metrics: BlockMetrics): List<BlockCorner> {
     corner(right, bottom)
     if (block.tab) {
         corner(notchRight, bottom, 0f)
-        corner(notchRight, bottom + depth)
-        corner(notchLeft, bottom + depth)
+        corner(notchRight - metrics.notchSlope, bottom + depth, 0f)
+        corner(notchLeft + metrics.notchSlope, bottom + depth, 0f)
         corner(notchLeft, bottom, 0f)
     }
     corner(x, bottom)

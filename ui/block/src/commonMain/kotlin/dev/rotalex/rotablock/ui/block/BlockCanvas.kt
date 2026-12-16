@@ -1382,7 +1382,7 @@ private fun DrawScope.paintBlock(
         drawPath(silhouette, palette.focusRing, style = Stroke(width = metrics.grid * 1.5f))
     }
     drawPath(silhouette, fill)
-    drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid / 4f))
+    drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid * 0.375f))
     val pointedChip = !block.boolean
     block.tokens.forEach { token ->
         paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyle, metrics)
@@ -1479,20 +1479,11 @@ private fun silhouetteOf(block: PlacedBlock, metrics: BlockMetrics): Path {
     val start = before(0)
     path.moveTo(start.x, start.y)
     corners.forEachIndexed { index, corner ->
-        val isHatTop = block.hat && index == 1
-        if (isHatTop) {
-            val from = after(0)
-            val to = before(1)
-            val raised = corners[0].point.y - metrics.hatControl
-            val span = (to.x - from.x) * 0.25f
-            path.cubicTo(from.x + span, raised, to.x - span, raised, to.x, to.y)
-        } else {
-            val entry = before(index)
-            path.lineTo(entry.x, entry.y)
-            if (corner.radius > 0f) {
-                val exit = after(index)
-                path.quadraticTo(corner.point.x, corner.point.y, exit.x, exit.y)
-            }
+        val entry = before(index)
+        path.lineTo(entry.x, entry.y)
+        if (corner.radius > 0f) {
+            val exit = after(index)
+            path.quadraticTo(corner.point.x, corner.point.y, exit.x, exit.y)
         }
     }
     path.close()
@@ -1532,12 +1523,15 @@ private fun DrawScope.paintToken(
     textStyle: TextStyle,
     metrics: BlockMetrics,
 ) {
-    val radius = CornerRadius(metrics.corner, metrics.corner)
     if (token.chip) {
-        if (pointedChip && token.lead > 0f) {
-            drawPath(hexagonOf(token.rect, metrics), palette.chip(fill))
-        } else {
-            drawRoundRect(palette.chip(fill), topLeft = token.rect.topLeft, size = token.rect.size, cornerRadius = radius)
+        val chip = palette.chip(fill)
+        when {
+            token.valueKind == ValueKind.BOOLEAN && pointedChip -> drawPath(hexagonOf(token.rect, metrics), chip)
+            token.valueKind == ValueKind.NUMBER ->
+                drawRoundRect(chip, topLeft = token.rect.topLeft, size = token.rect.size, cornerRadius = CornerRadius(token.rect.height / 2f, token.rect.height / 2f))
+            token.valueKind == ValueKind.STRING || token.valueKind == ValueKind.TYPE ->
+                drawRoundRect(chip, topLeft = token.rect.topLeft, size = token.rect.size, cornerRadius = CornerRadius(metrics.grid * 0.75f, metrics.grid * 0.75f))
+            else -> drawRoundRect(chip, topLeft = token.rect.topLeft, size = token.rect.size, cornerRadius = CornerRadius(metrics.corner, metrics.corner))
         }
     }
     if (edited) return
@@ -1642,7 +1636,7 @@ private fun DrawScope.paintGhost(
         textLayoutResult = text,
         color = palette.ghostText,
         topLeft = Offset(
-            x = ghost.rect.left + metrics.chipPaddingX,
+            x = ghost.rect.left + (ghost.rect.width - text.size.width) / 2f,
             y = ghost.rect.top + (ghost.rect.height - text.size.height) / 2f,
         ),
     )
@@ -1855,8 +1849,8 @@ private fun DrawScope.paintDragged(
 ) {
     val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
-    withTransform({ translate(0f, metrics.grid * 1.5f) }) {
-        drawPath(silhouette, Color.Black.copy(alpha = 0.18f))
+    withTransform({ translate(0f, metrics.liftShadow) }) {
+        drawPath(silhouette, Color.Black.copy(alpha = 0.26f))
     }
     drawPath(silhouette, fill.copy(alpha = 0.85f))
     drawPath(silhouette, palette.stroke(fill).copy(alpha = 0.55f), style = Stroke(width = metrics.grid * 0.5f))
