@@ -422,14 +422,15 @@ private fun formOf(
             ),
         )
     }
-    if (closing.size == 1 && open.isNotEmpty() && mouth.isEmpty()) {
-        val only = closing.single()
-        if (only.text.trim().length == 1 && !only.chip) {
-            open += only
-            closing = emptyList()
-        }
+    val closingLine = if (closing.size == 1 && open.isNotEmpty() && mouth.isEmpty() &&
+        closing.single().text.trim().length == 1 && !closing.single().chip
+    ) {
+        open += closing.single()
+        emptyList()
+    } else {
+        closing
     }
-    val form = Form(block, open, closing, mouth, ghost)
+    val form = Form(block, open, closingLine, mouth, ghost)
     form.append = append
     form.mouthExtra = extraMouth
     val reduced = reduce(form)
