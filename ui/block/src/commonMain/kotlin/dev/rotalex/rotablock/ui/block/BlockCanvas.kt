@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.focus.FocusRequester
@@ -365,6 +366,7 @@ fun BlockCanvas(
     }
     val verticalScroll = rememberScrollState()
     val horizontalScroll = rememberScrollState()
+    val zoomScope = androidx.compose.runtime.rememberCoroutineScope()
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(layout, focus?.id) {
         val placed = focus?.id?.let { id -> findPlaced(layout.blocks, id) } ?: return@LaunchedEffect
@@ -838,10 +840,32 @@ fun BlockCanvas(
                             },
                         )
                     }
-                    .pointerInput(zoom) {
-                        detectTransformGestures { _, _, pinchZoom, _ ->
+                    .pointerInput(Unit) {
+                        detectTransformGestures { centroid, _, pinchZoom, _ ->
                             if (pinchZoom != 1f) {
-                                zoom = CanvasZoom.scaled(zoom, pinchZoom)
+                                val next = CanvasZoom.anchored(
+                                    zoom = zoom,
+                                    factor = pinchZoom,
+                                    centroid = centroid,
+                                    scroll = Offset(
+                                        horizontalScroll.value.toFloat(),
+                                        verticalScroll.value.toFloat(),
+                                    ),
+                                    contentSize = androidx.compose.ui.geometry.Size(
+                                        paintLayout.width,
+                                        paintLayout.height,
+                                    ),
+                                    onScroll = { x, y ->
+                                        zoomScope.launch {
+                                            horizontalScroll.scrollTo(x.toInt())
+                                            verticalScroll.scrollTo(y.toInt())
+                                        }
+                                    },
+                                    setZoom = { candidate -> zoom = candidate },
+                                )
+                                if (next != zoom) {
+                                    // zoom state already updated by the callback above
+                                }
                             }
                         }
                     }
