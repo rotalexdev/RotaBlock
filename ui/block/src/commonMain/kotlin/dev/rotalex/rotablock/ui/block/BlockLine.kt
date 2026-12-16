@@ -45,7 +45,7 @@ fun linesOf(block: BlockNode): List<BlockLine> {
     fun pendingOperatorIsShort(): Boolean {
         val last = pending.lastOrNull() ?: return false
         val text = last.text.trim()
-        return !last.editable && text.length == 1 && text.single() in "=;,:"
+        return !last.editable && text.length == 1 && text.single() in "=;"
     }
 
     var slotIndex = 0
