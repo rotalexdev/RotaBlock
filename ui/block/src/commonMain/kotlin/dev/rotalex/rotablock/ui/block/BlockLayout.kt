@@ -308,9 +308,27 @@ private fun tokensOf(
     sizer: TextSizer,
     metrics: BlockMetrics,
     pointed: Boolean = false,
+    owners: List<BlockId> = emptyList(),
 ): List<TokenSpec> = fields.mapIndexedNotNull { position, field ->
-    val fieldIndex = block.fields.indexOf(field).takeIf { it >= 0 } ?: position
-    tokenOf(field, block.valueKind, pointed, sizer, metrics, block.id, fieldIndex)
+    val owner = owners.getOrNull(position)
+    val ownerBlock = if (owner != null && owner != block.id) {
+        findBlock(block, owner)
+    } else {
+        block
+    }
+    val fieldIndex = ownerBlock.fields.indexOf(field).takeIf { it >= 0 } ?: position
+    tokenOf(field, ownerBlock.valueKind, pointed, sizer, metrics, ownerBlock.id, fieldIndex)
+}
+
+private fun findBlock(root: BlockNode, id: BlockId): BlockNode {
+    if (root.id == id) return root
+    root.slots.forEach { slot ->
+        slot.children.forEach { child ->
+            val found = findBlock(child, id)
+            if (found.id == id) return found
+        }
+    }
+    return root
 }
 
 private fun formOf(
@@ -349,7 +367,7 @@ private fun formOf(
         if (stopped) return@forEach
         when (line) {
             is BlockLine.Tokens -> {
-                val specs = tokensOf(block, line.fields, sizer, metrics)
+                val specs = tokensOf(block, line.fields, sizer, metrics, owners = line.owners)
                 if (seenSlot) closing += specs else open += specs
             }
             is BlockLine.Hole -> {
