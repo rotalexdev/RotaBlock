@@ -367,7 +367,7 @@ private fun formOf(
         if (stopped) return@forEach
         when (line) {
             is BlockLine.Tokens -> {
-                val specs = tokensOf(block, line.fields, sizer, metrics, owners = line.owners)
+                val specs = tokensOf(block, line.fields, sizer, metrics, pointed = true, owners = line.owners)
                 if (seenSlot) closing += specs else open += specs
             }
             is BlockLine.Hole -> {
