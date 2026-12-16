@@ -159,8 +159,11 @@ fun layoutBlocks(
         val label = emptySlot?.let { slot -> ghostOf(slot)?.label }
         val ghost = label?.let { text ->
             val boolean = emptySlot?.valueKind == ValueKind.BOOLEAN
-            val width = sizer.width(text, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
-                if (boolean) metrics.hexCut * 2 else 0f
+            val width = maxOf(
+                sizer.width(text, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
+                    if (boolean) metrics.hexCut * 2 else 0f,
+                metrics.socketMinWidth,
+            )
             PlacedGhost(
                 label = text,
                 rect = Rect(Offset.Zero, Size(width, metrics.chipHeight)),
@@ -355,8 +358,11 @@ private fun formOf(
                     return@forEach
                 }
                 seenSlot = true
-                val width = sizer.width(line.ghost.label, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
-                    if (line.ghost.boolean) metrics.hexCut * 2 else 0f
+                val width = maxOf(
+                    sizer.width(line.ghost.label, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
+                        if (line.ghost.boolean) metrics.hexCut * 2 else 0f,
+                    metrics.socketMinWidth,
+                )
                 ghost = GhostSpec(line.ghost.label, width, line.ghost.boolean, block.id, line.slotIndex)
             }
             is BlockLine.Children -> {

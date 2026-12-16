@@ -260,7 +260,7 @@ class BlockLayoutSpec : StringSpec({
         val cut = corners.filter { it.point.y > notched.rect.top && it.point.y < notched.rect.bottom }
         cut.size shouldBe 2
         cut[0].point.y - notched.rect.top shouldBe testMetrics.notchHeight
-        cut[1].point.x - cut[0].point.x shouldBe testMetrics.notchWidth
+        cut[1].point.x - cut[0].point.x shouldBe testMetrics.notchWidth - 2 * testMetrics.notchSlope
     }
     "anInlineBooleanKeepsItsPointedShape" {
         val value = leaf("true", id = "value", valueKind = ValueKind.BOOLEAN)

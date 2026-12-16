@@ -88,6 +88,18 @@ class BlockMetrics(val grid: Float = 4f) {
     /** The height of a bar that carries content: a chip plus padding above and below. */
     val barHeight: Float = chipHeight + 2 * (2 * grid)
 
+    /** How far the notch and tab walls slope inward, jigsaw style instead of right angles. */
+    val notchSlope: Float = 0.75f * grid
+
+    /** The corner radius of a hat block's top shoulders, well above the plain corner. */
+    val hatCorner: Float = 3.5f * grid
+
+    /** How far a lifted block's shadow falls below it. */
+    val liftShadow: Float = 0.325f * grid
+
+    /** The narrowest a ghost socket may be drawn, so its label never touches the border. */
+    val socketMinWidth: Float = 9 * grid
+
     /** How far a boolean's pointed end reaches past its bar, on each side. */
     val hexCut: Float = notchHeight
 
