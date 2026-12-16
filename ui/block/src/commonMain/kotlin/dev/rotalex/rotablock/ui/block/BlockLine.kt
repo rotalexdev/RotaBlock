@@ -51,17 +51,21 @@ fun linesOf(block: BlockNode): List<BlockLine> {
             }
             is BlockPart.Slot -> {
                 val only = part.slot.children.singleOrNull()
-                val inlineTokens = only?.takeIf { child ->
-                    !part.slot.multiple && child.parts.none { inner ->
-                        inner is BlockPart.Slot && inner.slot.children.isNotEmpty()
-                    }
-                }?.fields
+                val ghost = ghostOf(part.slot)
+                val inlineTokens = if (ghost == null) {
+                    only?.takeIf { child ->
+                        !part.slot.multiple && child.parts.none { inner ->
+                            inner is BlockPart.Slot && inner.slot.children.isNotEmpty()
+                        }
+                    }?.fields
+                } else {
+                    null
+                }
                 if (inlineTokens != null && inlineTokens.isNotEmpty()) {
                     pending += inlineTokens
                     repeat(inlineTokens.size) { pendingOwners += only!!.id }
                 } else {
                     flush()
-                    val ghost = ghostOf(part.slot)
                     if (ghost == null) {
                         lines += BlockLine.Children(slotIndex, part.slot.children)
                     } else {
