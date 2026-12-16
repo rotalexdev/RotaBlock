@@ -56,7 +56,7 @@ internal fun groupedOutlineRows(root: BlockNode): List<OutlineRow> {
     val members = expand(root.slots.flatMap { slot -> slot.children }, FILE_WRAPPERS)
     val functions = members.filter(::isPageBlock)
     val groups = members.filter(::isClassBlock)
-    if (functions.isEmpty() && groups.isEmpty()) {
+    if (functions.isEmpty() && groups.isEmpty() && fileFunctionTarget(root) == null) {
         return outlineRows(root)
     }
     val others = members.filter { member ->

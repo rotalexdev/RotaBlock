@@ -93,7 +93,8 @@ class GroupedOutlineSpec : StringSpec({
 
     "addingAKotlinFunctionInsertsAPageableDeclarationIntoTheClassBody" {
         val store = EditorStore("class C { fun a() { g() } }\n", language = TreeSitterKotlin.id)
-        val classBlock = groupedOutlineRows(store.snapshot.tree.root).single().block
+        val classBlock = groupedOutlineRows(store.snapshot.tree.root)
+            .single { row -> row.block.kind.id.endsWith("class_declaration") }.block
         val target = functionCreationTarget(classBlock)
 
         target shouldNotBe null
