@@ -108,6 +108,52 @@ class GroupedOutlineSpec : StringSpec({
         isPageBlock(created) shouldBe true
     }
 
+    "aKotlinFileWithAFunctionStartsWithAFileHeaderGroup" {
+        val store = EditorStore("fun top() { g() }\n", language = TreeSitterKotlin.id)
+
+        val rows = groupedOutlineRows(store.snapshot.tree.root)
+
+        rows.size shouldBe 2
+        rows[0].group shouldBe true
+        rows[0].block.id shouldBe store.snapshot.tree.root.id
+        rows[1].block.kind.id.endsWith("function_declaration") shouldBe true
+    }
+
+    "aKotlinFileWithoutFunctionsStillOffersTheFileHeader" {
+        val store = EditorStore("val x: Int = 1\n", language = TreeSitterKotlin.id)
+
+        val rows = groupedOutlineRows(store.snapshot.tree.root)
+
+        rows.first().group shouldBe true
+        rows.first().block.id shouldBe store.snapshot.tree.root.id
+    }
+
+    "aJavaFileHasNoFileHeader" {
+        val store = EditorStore("class C { void m() { g(); } }\n", language = TreeSitterJava.id)
+
+        val rows = groupedOutlineRows(store.snapshot.tree.root)
+
+        rows.single().group shouldBe true
+        rows.single().block.kind.id.endsWith("class_declaration") shouldBe true
+    }
+
+    "addingAFileLevelFunctionInsertsAPageableDeclaration" {
+        val store = EditorStore("val x: Int = 1\n", language = TreeSitterKotlin.id)
+        val target = fileFunctionTarget(store.snapshot.tree.root)
+
+        target shouldNotBe null
+        target!!.template.id shouldBe "function"
+        store.insertTemplateAt(
+            SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount),
+            target.template,
+        )
+
+        store.snapshot.text.contains("fun function()") shouldBe true
+        val created = store.snapshot.tree.block(target.ownerId)!!.slots[target.slotIndex]
+            .children[target.childCount]
+        isPageBlock(created) shouldBe true
+    }
+
     "aJsonDocumentFallsBackToThePlainTree" {
         val store = EditorStore("""{"a": [1, 2]}""", language = TreeSitterJson.id)
 
