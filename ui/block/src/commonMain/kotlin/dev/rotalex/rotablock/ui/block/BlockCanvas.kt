@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -1380,9 +1381,13 @@ private fun DrawScope.paintBlock(
     val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
     val silhouette = silhouetteOf(block, metrics)
     if (focus == BlockFocus.Block(block.block.id)) {
-        drawPath(silhouette, palette.focusRing, style = Stroke(width = metrics.grid * 1.5f))
+        drawPath(silhouette, palette.focusRing, style = Stroke(width = metrics.grid * 0.55f))
+    }
+    withTransform({ translate(0f, metrics.liftShadow) }) {
+        drawPath(silhouette, Color.Black.copy(alpha = 0.26f))
     }
     drawPath(silhouette, fill)
+    bevel(silhouette, block, metrics)
     drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid * 0.375f))
     val pointedChip = !block.boolean
     block.tokens.forEach { token ->
@@ -1525,7 +1530,7 @@ private fun DrawScope.paintToken(
     metrics: BlockMetrics,
 ) {
     if (token.chip) {
-        val chip = palette.chip(fill)
+        val chip = palette.socket
         when {
             token.valueKind == ValueKind.BOOLEAN && pointedChip -> drawPath(hexagonOf(token.rect, metrics), chip)
             token.valueKind == ValueKind.NUMBER ->
@@ -1548,7 +1553,7 @@ private fun DrawScope.paintToken(
     val text = measurer.measure(token.text, textStyle)
     drawText(
         textLayoutResult = text,
-        color = palette.onBlock,
+        color = if (token.chip) palette.socketText(token.valueKind) else palette.onBlock,
         topLeft = Offset(
             x = token.rect.left + inset + token.lead,
             y = token.rect.top + (token.rect.height - text.size.height) / 2f,
@@ -1839,6 +1844,17 @@ private suspend fun ensureVisible(state: ScrollState, start: Float, end: Float, 
         else -> return
     }
     state.scrollTo(target.toInt().coerceIn(0, state.maxValue))
+}
+
+private fun DrawScope.bevel(silhouette: Path, block: PlacedBlock, metrics: BlockMetrics) {
+    val edge = metrics.bevelEdge
+    val light = Color.White.copy(alpha = 0.24f)
+    clipRect(block.rect.left, block.rect.top, block.rect.right, block.rect.top + edge * 1.6f) {
+        drawPath(silhouette, light, style = Stroke(width = edge * 2f))
+    }
+    clipRect(block.rect.left, block.rect.top, block.rect.left + edge * 1.6f, block.rect.bottom) {
+        drawPath(silhouette, light.copy(alpha = 0.16f), style = Stroke(width = edge * 2f))
+    }
 }
 
 private fun DrawScope.paintDragged(

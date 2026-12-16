@@ -59,10 +59,10 @@ class BlockMetrics(val grid: Float = 4f) {
     val corner: Float = grid
 
     /** The width of the notch cut into the top of a stacked block and of the tab below it. */
-    val notchWidth: Float = 9 * grid
+    val notchWidth: Float = 4 * grid
 
     /** How deep the notch and its tab reach. */
-    val notchHeight: Float = 2 * grid
+    val notchHeight: Float = 0.875f * grid
 
     /** The distance from a block's left edge to the left of its notch. */
     val notchOffset: Float = 3 * grid
@@ -90,6 +90,12 @@ class BlockMetrics(val grid: Float = 4f) {
 
     /** How far the notch and tab walls slope inward, jigsaw style instead of right angles. */
     val notchSlope: Float = 0.75f * grid
+
+    /** The width of the arm a C-block's mouth leaves on its left edge. */
+    val armWidth: Float = 3.5f * grid
+
+    /** How far a raised block's light bevel reaches in from its top and left edges. */
+    val bevelEdge: Float = 0.35f * grid
 
     /** The corner radius of a hat block's top shoulders, well above the plain corner. */
     val hatCorner: Float = 3.5f * grid
