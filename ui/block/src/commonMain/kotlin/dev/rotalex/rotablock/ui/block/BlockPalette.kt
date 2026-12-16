@@ -35,6 +35,8 @@ class BlockPalette(
     val error: Color = Color(0xFFB3261E),
     val canvasGuide: Color = Color(0xFF9E9E9E).copy(alpha = 0.35f),
     val socket: Color = Color(0xFFFFFFFF),
+    /** The solid fill of an empty socket: the hole a value will occupy, in both themes. */
+    val hole: Color = Color(0xFF2B2B33),
 ) {
     /**
      * The fill of a block with [category] holding a value of [valueKind].

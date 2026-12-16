@@ -56,6 +56,7 @@ class PlacedGhost(
     val boolean: Boolean,
     val blockId: BlockId,
     val slotIndex: Int,
+    val valueKind: ValueKind = ValueKind.UNKNOWN,
 )
 
 /**
@@ -170,6 +171,7 @@ fun layoutBlocks(
                 boolean = boolean,
                 blockId = tree.root.id,
                 slotIndex = emptyIndex,
+                valueKind = emptySlot?.valueKind ?: ValueKind.UNKNOWN,
             )
         }
         return BlockLayout(emptyList(), ghost?.rect?.right ?: 0f, ghost?.rect?.bottom ?: 0f, ghost)
@@ -259,6 +261,7 @@ private class GhostSpec(
     val boolean: Boolean,
     val blockId: BlockId,
     val slotIndex: Int,
+    val valueKind: ValueKind = ValueKind.UNKNOWN,
 )
 
 private class AppendSpec(
@@ -376,12 +379,13 @@ private fun formOf(
                     return@forEach
                 }
                 seenSlot = true
+                val ghostKind = block.slots.getOrNull(line.slotIndex)?.valueKind ?: ValueKind.UNKNOWN
                 val width = maxOf(
                     sizer.width(line.ghost.label, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
                         if (line.ghost.boolean) metrics.hexCut * 2 else 0f,
                     metrics.socketMinWidth,
                 )
-                ghost = GhostSpec(line.ghost.label, width, line.ghost.boolean, block.id, line.slotIndex)
+                ghost = GhostSpec(line.ghost.label, width, line.ghost.boolean, block.id, line.slotIndex, ghostKind)
             }
             is BlockLine.Children -> {
                 if (block.id in collapsed) {
@@ -564,6 +568,7 @@ private fun place(
             boolean = spec.boolean,
             blockId = spec.blockId,
             slotIndex = spec.slotIndex,
+            valueKind = spec.valueKind,
         )
     }
     val children = mutableListOf<PlacedBlock>()
