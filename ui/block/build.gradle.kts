@@ -30,6 +30,9 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.roborazzi.compose.desktop)
+                implementation(project(":core:engine"))
+                implementation(project(":lang:java"))
+                implementation(project(":lang:kotlin"))
             }
         }
     }

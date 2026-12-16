@@ -307,10 +307,28 @@ private fun tokensOf(
     fields: List<BlockField>,
     sizer: TextSizer,
     metrics: BlockMetrics,
-    pointed: Boolean = false,
+    owners: List<BlockId> = emptyList(),
 ): List<TokenSpec> = fields.mapIndexedNotNull { position, field ->
-    val fieldIndex = block.fields.indexOf(field).takeIf { it >= 0 } ?: position
-    tokenOf(field, block.valueKind, pointed, sizer, metrics, block.id, fieldIndex)
+    val owner = owners.getOrNull(position)
+    val ownerBlock = if (owner != null && owner != block.id) {
+        findBlock(block, owner)
+    } else {
+        block
+    }
+    val fieldIndex = ownerBlock.fields.indexOf(field).takeIf { it >= 0 } ?: position
+    val pointed = ownerBlock.id != block.id && ownerBlock.valueKind == ValueKind.BOOLEAN
+    tokenOf(field, ownerBlock.valueKind, pointed, sizer, metrics, ownerBlock.id, fieldIndex)
+}
+
+private fun findBlock(root: BlockNode, id: BlockId): BlockNode {
+    if (root.id == id) return root
+    root.slots.forEach { slot ->
+        slot.children.forEach { child ->
+            val found = findBlock(child, id)
+            if (found.id == id) return found
+        }
+    }
+    return root
 }
 
 private fun formOf(
@@ -349,7 +367,7 @@ private fun formOf(
         if (stopped) return@forEach
         when (line) {
             is BlockLine.Tokens -> {
-                val specs = tokensOf(block, line.fields, sizer, metrics)
+                val specs = tokensOf(block, line.fields, sizer, metrics, owners = line.owners)
                 if (seenSlot) closing += specs else open += specs
             }
             is BlockLine.Hole -> {
@@ -376,13 +394,11 @@ private fun formOf(
                 val inline = line.blocks.singleOrNull()?.takeIf { child -> singular && child.slots.isEmpty() }
                 if (inline != null) {
                     append = null
-                    open += tokensOf(
-                        block = inline,
-                        fields = inline.fields,
-                        sizer = sizer,
-                        metrics = metrics,
-                        pointed = inline.valueKind == ValueKind.BOOLEAN,
-                    )
+                    open += inline.fields.mapIndexed { position, field ->
+                        tokenOf(field, inline.valueKind, inline.valueKind == ValueKind.BOOLEAN, sizer, metrics, block.id, position)
+                    }.filterNotNull().map { spec ->
+                        TokenSpec(spec.text, spec.style, spec.chip, spec.valueKind, inline.id, spec.fieldIndex, spec.role, spec.lead, spec.width, spec.spacing)
+                    }
                 } else {
                     val targetHere = gapTarget != null && block.id == gapTarget.ownerId &&
                         line.slotIndex == gapTarget.slotIndex
@@ -422,7 +438,15 @@ private fun formOf(
             ),
         )
     }
-    val form = Form(block, open, closing, mouth, ghost)
+    val closingLine = if (closing.size == 1 && open.isNotEmpty() && mouth.isEmpty() &&
+        closing.single().text.trim().length == 1 && !closing.single().chip
+    ) {
+        open += closing.single()
+        emptyList()
+    } else {
+        closing
+    }
+    val form = Form(block, open, closingLine, mouth, ghost)
     form.append = append
     form.mouthExtra = extraMouth
     val reduced = reduce(form)
