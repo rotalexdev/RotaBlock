@@ -38,19 +38,37 @@ class BlockLineSpec : StringSpec({
     }
     "aFilledSlotBecomesItsChildren" {
         val child = leaf("x", id = "child")
+        val withMouth = owner("nested", listOf(leaf("y", id = "y")))
         val block = withParts(
             id = "statement",
-            parts = listOf(BlockPart.Slot(slotOf(SlotCategory.STATEMENT, listOf(child)))),
+            parts = listOf(BlockPart.Slot(slotOf(SlotCategory.STATEMENT, listOf(withMouth)))),
         )
 
         val lines = linesOf(block)
 
         val children = lines.single().shouldBeInstanceOf<BlockLine.Children>()
         children.slotIndex shouldBe 0
-        children.blocks shouldBe listOf(child)
+        children.blocks shouldBe listOf(withMouth)
+    }
+    "aSingleLeafChildReadsInline" {
+        val child = leaf("x", id = "child")
+        val block = withParts(
+            id = "statement",
+            parts = listOf(
+                BlockPart.Field(field("before", editable = false)),
+                BlockPart.Slot(slotOf(SlotCategory.STATEMENT, listOf(child))),
+                BlockPart.Field(field("after", editable = false)),
+            ),
+        )
+
+        val lines = linesOf(block)
+
+        lines.size shouldBe 1
+        (lines.single().shouldBeInstanceOf<BlockLine.Tokens>().fields.map { it.text }) shouldBe
+            listOf("before", "x", "after")
     }
     "linesKeepPartOrderAroundSlots" {
-        val nested = leaf("nested", id = "nested")
+        val nested = owner("nested", listOf(leaf("inner", id = "inner")))
         val block = withParts(
             id = "mixed",
             parts = listOf(
@@ -68,13 +86,14 @@ class BlockLineSpec : StringSpec({
         (lines[2].shouldBeInstanceOf<BlockLine.Tokens>().fields.single().text) shouldBe "close"
     }
     "slotIndexesCountSlotsOnly" {
+        val mouthChild = owner("nested", listOf(leaf("inner", id = "inner")))
         val block = withParts(
             id = "twoSlots",
             parts = listOf(
                 BlockPart.Field(field("open", editable = false)),
                 BlockPart.Slot(slotOf(SlotCategory.STATEMENT, emptyList())),
                 BlockPart.Field(field("separator", editable = false)),
-                BlockPart.Slot(slotOf(SlotCategory.EXPRESSION, listOf(leaf("y", id = "y")))),
+                BlockPart.Slot(slotOf(SlotCategory.EXPRESSION, listOf(mouthChild))),
             ),
         )
 
