@@ -8,6 +8,9 @@ import dev.rotalex.rotablock.core.block.BlockPart
  * One rendered line of a block: fields read together, or a slot that is either a hole or holds blocks.
  *
  * The lines keep part order, so rendering them in order reproduces the block's own content.
+ * A slot whose single child is a leaf or a C-shaped opener (only its opening bar) renders its
+ * child's tokens on this line instead of below it: a lone name or call header reads inline,
+ * and only a child with a mouth of its own (or a ghost) breaks below.
  */
 sealed interface BlockLine {
     /** Consecutive fields rendered on one line, in part order. */
@@ -35,12 +38,22 @@ fun linesOf(block: BlockNode): List<BlockLine> {
         when (part) {
             is BlockPart.Field -> pending += part.field
             is BlockPart.Slot -> {
-                flush()
-                val ghost = ghostOf(part.slot)
-                if (ghost == null) {
-                    lines += BlockLine.Children(slotIndex, part.slot.children)
+                val only = part.slot.children.singleOrNull()
+                val inlineTokens = only?.takeIf { child ->
+                    !part.slot.multiple && child.parts.none { inner ->
+                        inner is BlockPart.Slot && inner.slot.children.isNotEmpty()
+                    }
+                }?.fields
+                if (inlineTokens != null && inlineTokens.isNotEmpty()) {
+                    pending += inlineTokens
                 } else {
-                    lines += BlockLine.Hole(slotIndex, ghost)
+                    flush()
+                    val ghost = ghostOf(part.slot)
+                    if (ghost == null) {
+                        lines += BlockLine.Children(slotIndex, part.slot.children)
+                    } else {
+                        lines += BlockLine.Hole(slotIndex, ghost)
+                    }
                 }
                 slotIndex += 1
             }

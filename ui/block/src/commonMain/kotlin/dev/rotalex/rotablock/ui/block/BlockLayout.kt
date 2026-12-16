@@ -422,6 +422,13 @@ private fun formOf(
             ),
         )
     }
+    if (closing.size == 1 && open.isNotEmpty() && mouth.isEmpty()) {
+        val only = closing.single()
+        if (only.text.trim().length == 1 && !only.chip) {
+            open += only
+            closing = emptyList()
+        }
+    }
     val form = Form(block, open, closing, mouth, ghost)
     form.append = append
     form.mouthExtra = extraMouth
