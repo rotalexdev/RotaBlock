@@ -172,6 +172,6 @@ class GroupedOutlineSpec : StringSpec({
         val plain = outlineRows(store.snapshot.tree.root)
 
         grouped.first().group shouldBe true
-        grouped.drop(1).map { row -> row.block.id } shouldBe plain.map { row -> row.block.id }
+        grouped.drop(1).map { row -> row.block.id } shouldBe plain.filter { row -> !row.block.variable }.map { row -> row.block.id }
     }
 })
