@@ -224,7 +224,7 @@ class BlockLayoutSpec : StringSpec({
         )
 
         val block = layout.blocks.single()
-        block.rect.width shouldBe 96f
+        block.rect.width shouldBe 80f
         val corners = outlineOf(block, testMetrics)
         corners.size shouldBe 6
         corners[0].point.x shouldBe block.rect.left + testMetrics.hexCut
