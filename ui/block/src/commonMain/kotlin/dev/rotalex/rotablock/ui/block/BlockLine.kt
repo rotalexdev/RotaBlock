@@ -4,6 +4,7 @@ import dev.rotalex.rotablock.core.block.BlockField
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockPart
+import dev.rotalex.rotablock.core.block.SlotCategory
 
 /**
  * One rendered line of a block: fields read together, or a slot that is either a hole or holds blocks.
@@ -42,12 +43,6 @@ fun linesOf(block: BlockNode): List<BlockLine> {
             pendingOwners.clear()
         }
     }
-    fun pendingOperatorIsShort(): Boolean {
-        val last = pending.lastOrNull() ?: return false
-        val text = last.text.trim()
-        return !last.editable && text.length == 1 && text.single() in "=;"
-    }
-
     var slotIndex = 0
     block.parts.forEach { part ->
         when (part) {
@@ -63,7 +58,7 @@ fun linesOf(block: BlockNode): List<BlockLine> {
                         !part.slot.multiple &&
                             (child.parts.none { inner ->
                                 inner is BlockPart.Slot && inner.slot.children.isNotEmpty()
-                            } || pendingOperatorIsShort())
+                            } || (block.category == SlotCategory.DECLARATION && child.hasMouthLike()))
                     }?.fields
                 } else {
                     null
@@ -86,3 +81,8 @@ fun linesOf(block: BlockNode): List<BlockLine> {
     flush()
     return lines
 }
+
+private fun BlockNode.hasMouthLike(): Boolean =
+    parts.any { part ->
+        part is BlockPart.Slot && part.slot.children.isNotEmpty()
+    }
