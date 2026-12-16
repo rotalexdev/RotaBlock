@@ -165,12 +165,13 @@ class GroupedOutlineSpec : StringSpec({
         grouped.map { row -> row.block.id } shouldBe plain.map { row -> row.block.id }
     }
 
-    "aKotlinFileWithOnlyAPropertyFallsBackToThePlainTree" {
+    "aKotlinFileWithOnlyAPropertyKeepsItsPlainRowsAfterTheHeader" {
         val store = EditorStore("val x: Int = 1\n", language = TreeSitterKotlin.id)
 
         val grouped = groupedOutlineRows(store.snapshot.tree.root)
         val plain = outlineRows(store.snapshot.tree.root)
 
-        grouped.map { row -> row.block.id } shouldBe plain.map { row -> row.block.id }
+        grouped.first().group shouldBe true
+        grouped.drop(1).map { row -> row.block.id } shouldBe plain.map { row -> row.block.id }
     }
 })
