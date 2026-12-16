@@ -377,8 +377,10 @@ private fun formOf(
                 if (inline != null) {
                     append = null
                     open += inline.fields.mapIndexed { position, field ->
-                        tokenOf(field, inline.valueKind, inline.valueKind == ValueKind.BOOLEAN, sizer, metrics, inline.id, position)
-                    }.filterNotNull()
+                        tokenOf(field, inline.valueKind, inline.valueKind == ValueKind.BOOLEAN, sizer, metrics, block.id, position)
+                    }.filterNotNull().map { spec ->
+                        TokenSpec(spec.text, spec.style, spec.chip, spec.valueKind, inline.id, spec.fieldIndex, spec.role, spec.lead, spec.width, spec.spacing)
+                    }
                 } else {
                     val targetHere = gapTarget != null && block.id == gapTarget.ownerId &&
                         line.slotIndex == gapTarget.slotIndex
