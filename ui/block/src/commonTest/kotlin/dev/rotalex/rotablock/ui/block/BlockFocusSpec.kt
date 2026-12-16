@@ -152,7 +152,7 @@ class BlockFocusSpec : StringSpec({
 
         val layout = layoutOf(listOf(pair))
 
-        val booleanToken = layout.blocks.single().tokens.last()
+        val booleanToken = layout.blocks.single().tokens.single { token -> token.text == "true" }
         booleanToken.blockId shouldBe BlockId("value")
         focusAt(layout, booleanToken.rect.center) shouldBe BlockFocus.Field(BlockId("value"), 0)
     }

@@ -278,7 +278,7 @@ class BlockLayoutSpec : StringSpec({
 
         val placed = layout.blocks.single()
         placed.boolean shouldBe false
-        val booleanToken = placed.tokens.last()
+        val booleanToken = placed.tokens.single { token -> token.text == "true" }
         booleanToken.lead shouldBe testMetrics.hexCut
         placed.rect.right - testMetrics.barPadding shouldBe booleanToken.rect.left + booleanToken.rect.width
     }
