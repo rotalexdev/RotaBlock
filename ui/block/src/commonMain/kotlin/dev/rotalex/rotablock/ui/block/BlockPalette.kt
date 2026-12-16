@@ -19,6 +19,7 @@ import dev.rotalex.rotablock.core.block.ValueKind
  * @property focusGhost the emphasis an empty slot carries while it holds the focus.
  * @property error the fill of a block whose text the parser could not read, which no family may reuse.
  * @property canvasGuide the colour of the dot or line guides painted behind the blocks.
+ * @property socket the fixed white fill of a literal's socket, in both themes.
  */
 class BlockPalette(
     val declaration: Color = Color(0xFFC2185B),
@@ -33,6 +34,7 @@ class BlockPalette(
     val focusGhost: Color = Color(0x337C4DFF),
     val error: Color = Color(0xFFB3261E),
     val canvasGuide: Color = Color(0xFF9E9E9E).copy(alpha = 0.35f),
+    val socket: Color = Color(0xFFFFFFFF),
 ) {
     /**
      * The fill of a block with [category] holding a value of [valueKind].
@@ -62,4 +64,24 @@ class BlockPalette(
 
     /** The tint a chip is filled with on a block filled with [fill]. */
     fun chip(fill: Color): Color = lerp(fill, Color.White, 0.18f)
+
+    /**
+     * The text colour of a literal of [kind] inside its white [socket].
+     *
+     * The socket stays white in both themes, so its text takes fixed dark tones per kind — green
+     * for text, blue for numbers, magenta for booleans — and the socket's own ink for the rest.
+     */
+    fun socketText(kind: ValueKind): Color = when (kind) {
+        ValueKind.STRING -> Color(0xFF067D17)
+        ValueKind.NUMBER -> Color(0xFF1750EB)
+        ValueKind.BOOLEAN -> Color(0xFF9B2393)
+        else -> Color(0xFF37474F)
+    }
+
+    /** [fill] darkened by [depth] socket nestings, so layered reporters read apart. */
+    fun deepened(fill: Color, depth: Int): Color {
+        if (depth <= 0) return fill
+        val factor = 1f - 0.07f * depth.coerceAtMost(3)
+        return Color(fill.red * factor, fill.green * factor, fill.blue * factor, fill.alpha)
+    }
 }

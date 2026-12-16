@@ -4,6 +4,7 @@ import dev.rotalex.rotablock.core.block.BlockField
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.BlockNode
 import dev.rotalex.rotablock.core.block.BlockPart
+import dev.rotalex.rotablock.core.block.SlotCategory
 
 /**
  * One rendered line of a block: fields read together, or a slot that is either a hole or holds blocks.
@@ -42,6 +43,22 @@ fun linesOf(block: BlockNode): List<BlockLine> {
             pendingOwners.clear()
         }
     }
+    fun inlineFieldsOf(node: BlockNode): List<Pair<BlockField, BlockId>>? {
+        if (node.slots.any { slot -> slot.multiple }) return null
+        val flattened = mutableListOf<Pair<BlockField, BlockId>>()
+        node.parts.forEach { part ->
+            when (part) {
+                is BlockPart.Field -> flattened += part.field to node.id
+                is BlockPart.Slot -> {
+                    val only = part.slot.children.singleOrNull() ?: return null
+                    val inner = inlineFieldsOf(only) ?: return null
+                    flattened += inner
+                }
+            }
+        }
+        return flattened
+    }
+
     var slotIndex = 0
     block.parts.forEach { part ->
         when (part) {
@@ -51,17 +68,19 @@ fun linesOf(block: BlockNode): List<BlockLine> {
             }
             is BlockPart.Slot -> {
                 val only = part.slot.children.singleOrNull()
-                val inlineTokens = only?.takeIf { child ->
-                    !part.slot.multiple && child.parts.none { inner ->
-                        inner is BlockPart.Slot && inner.slot.children.isNotEmpty()
+                val ghost = ghostOf(part.slot)
+                val inlineFields = if (ghost == null && !part.slot.multiple && only != null) {
+                    inlineFieldsOf(only)
+                } else {
+                    null
+                }
+                if (inlineFields != null && inlineFields.isNotEmpty()) {
+                    inlineFields.forEach { (field, owner) ->
+                        pending += field
+                        pendingOwners += owner
                     }
-                }?.fields
-                if (inlineTokens != null && inlineTokens.isNotEmpty()) {
-                    pending += inlineTokens
-                    repeat(inlineTokens.size) { pendingOwners += only!!.id }
                 } else {
                     flush()
-                    val ghost = ghostOf(part.slot)
                     if (ghost == null) {
                         lines += BlockLine.Children(slotIndex, part.slot.children)
                     } else {
@@ -75,3 +94,8 @@ fun linesOf(block: BlockNode): List<BlockLine> {
     flush()
     return lines
 }
+
+private fun BlockNode.hasMouthLike(): Boolean =
+    parts.any { part ->
+        part is BlockPart.Slot && part.slot.children.isNotEmpty()
+    }

@@ -391,7 +391,11 @@ private fun formOf(
                 seenSlot = true
                 val slot = block.slots.getOrNull(line.slotIndex)
                 val singular = slot?.multiple == false
-                val inline = line.blocks.singleOrNull()?.takeIf { child -> singular && child.slots.isEmpty() }
+                val inline = line.blocks.singleOrNull()?.takeIf { child ->
+                    singular && (child.slots.isEmpty() ||
+                        (block.category == SlotCategory.DECLARATION && slot?.category == SlotCategory.EXPRESSION &&
+                            child.slots.none { inner -> inner.multiple }))
+                }
                 if (inline != null) {
                     append = null
                     open += inline.fields.mapIndexed { position, field ->
