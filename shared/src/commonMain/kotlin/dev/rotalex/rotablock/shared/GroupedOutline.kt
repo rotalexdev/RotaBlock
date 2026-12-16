@@ -56,13 +56,44 @@ internal fun groupedOutlineRows(root: BlockNode): List<OutlineRow> {
     val members = expand(root.slots.flatMap { slot -> slot.children }, FILE_WRAPPERS)
     val functions = members.filter(::isPageBlock)
     val groups = members.filter(::isClassBlock)
-    if (functions.isEmpty() && groups.isEmpty()) {
+    if (functions.isEmpty() && groups.isEmpty() && fileFunctionTarget(root) == null) {
         return outlineRows(root)
     }
     val others = members.filter { member ->
         !isPageBlock(member) && !isClassBlock(member) && !member.variable
     }
-    return functions.map(::outlineRow) + groups.map(::groupRow) + others.map(::outlineRow)
+    val header = if (fileFunctionTarget(root) != null) {
+        listOf(OutlineRow(root, 1, emptyList(), group = true))
+    } else {
+        emptyList()
+    }
+    return header + functions.map(::outlineRow) + groups.map(::groupRow) + others.map(::outlineRow)
+}
+
+/**
+ * Where a new file-level function may be created: the first declaration slot below [root]
+ * offering a method/function template, with the child count an append inserts at.
+ */
+internal fun fileFunctionTarget(root: BlockNode): VariableCreationTarget? {
+    fun candidates(node: BlockNode): VariableCreationTarget? {
+        node.slots.forEachIndexed { slotIndex, slot ->
+            if (slot.multiple && slot.category == SlotCategory.DECLARATION) {
+                slot.templates.firstOrNull { template ->
+                    template.kind.id.endsWith("method_declaration") ||
+                        template.kind.id.endsWith("function_declaration")
+                }?.let { template ->
+                    return VariableCreationTarget(node.id, slotIndex, template, slot.children.size)
+                }
+            }
+        }
+        return null
+    }
+
+    candidates(root)?.let { return it }
+    val wrappers = root.slots.flatMap { slot -> slot.children }
+        .filter { block -> suffixOf(block) in FILE_WRAPPERS }
+    wrappers.forEach { block -> candidates(block)?.let { return it } }
+    return null
 }
 
 /**

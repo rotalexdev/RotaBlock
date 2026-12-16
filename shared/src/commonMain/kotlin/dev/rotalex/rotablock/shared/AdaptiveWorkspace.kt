@@ -172,7 +172,9 @@ internal fun AdaptiveWorkspace(
                 onEditScratch = { index -> scratchEditIndex = index },
                 onAddFunction = { classId ->
                     val classBlock = store.snapshot.tree.block(classId)
-                    val target = classBlock?.let { functionCreationTarget(it) }
+                    val target = classBlock?.let { block ->
+                        functionCreationTarget(block) ?: fileFunctionTarget(block)
+                    }
                     if (target != null) {
                         val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
                         store.insertTemplateAt(reference, target.template)
@@ -220,7 +222,9 @@ internal fun AdaptiveWorkspace(
                 onEditScratch = { index -> scratchEditIndex = index },
                 onAddFunction = { classId ->
                     val classBlock = store.snapshot.tree.block(classId)
-                    val target = classBlock?.let { functionCreationTarget(it) }
+                    val target = classBlock?.let { block ->
+                        functionCreationTarget(block) ?: fileFunctionTarget(block)
+                    }
                     if (target != null) {
                         val reference = SlotRef(BlockRef(target.ownerId), target.slotIndex, target.childCount)
                         store.insertTemplateAt(reference, target.template)
