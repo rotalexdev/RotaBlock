@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -273,11 +274,13 @@ private val SIDE_CANVAS_ORIGIN_TOP = 20.dp
 private enum class ContentPane(val label: String) {
     Blocks("Blocks"),
     Code("Code"),
+    Preview("Preview"),
 }
 
 private enum class CompactPane(val label: String) {
     Blocks("Blocks"),
     Code("Code"),
+    Preview("Preview"),
     Outline("Outline"),
 }
 
@@ -285,12 +288,14 @@ private val ContentPane.compact: CompactPane
     get() = when (this) {
         ContentPane.Blocks -> CompactPane.Blocks
         ContentPane.Code -> CompactPane.Code
+        ContentPane.Preview -> CompactPane.Preview
     }
 
 private val CompactPane.content: ContentPane
     get() = when (this) {
         CompactPane.Blocks, CompactPane.Outline -> ContentPane.Blocks
         CompactPane.Code -> ContentPane.Code
+        CompactPane.Preview -> ContentPane.Preview
     }
 
 /** Whether [block] opens as its own page from the outline: a function or constructor declaration. */
@@ -406,6 +411,7 @@ private fun SingleWorkspace(
                     when (pane) {
                         CompactPane.Blocks -> Icons.Filled.ViewModule
                         CompactPane.Code -> Icons.Filled.Code
+                        CompactPane.Preview -> Icons.Filled.PhoneAndroid
                         CompactPane.Outline -> Icons.Filled.List
                     }
                 },
@@ -433,6 +439,11 @@ private fun SingleWorkspace(
                         modifier = Modifier.fillMaxSize(),
                     )
                     content == ContentPane.Code -> CodePane(
+                        store = store,
+                        bottomInset = CONTENT_BOTTOM_INSET,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    content == ContentPane.Preview -> PreviewPane(
                         store = store,
                         bottomInset = CONTENT_BOTTOM_INSET,
                         modifier = Modifier.fillMaxSize(),
@@ -526,7 +537,11 @@ private fun SideWorkspace(
             options = ContentPane.entries,
             selected = content,
             icon = { pane ->
-                if (pane == ContentPane.Blocks) Icons.Filled.ViewModule else Icons.Filled.Code
+                when (pane) {
+                    ContentPane.Blocks -> Icons.Filled.ViewModule
+                    ContentPane.Code -> Icons.Filled.Code
+                    ContentPane.Preview -> Icons.Filled.PhoneAndroid
+                }
             },
             label = { pane -> pane.label },
             onSelect = onSelect,
@@ -581,6 +596,11 @@ private fun SideWorkspace(
                     )
                 }
                 ContentPane.Code -> CodePane(
+                    store = store,
+                    bottomInset = CONTENT_BOTTOM_INSET,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                ContentPane.Preview -> PreviewPane(
                     store = store,
                     bottomInset = CONTENT_BOTTOM_INSET,
                     modifier = Modifier.fillMaxSize(),

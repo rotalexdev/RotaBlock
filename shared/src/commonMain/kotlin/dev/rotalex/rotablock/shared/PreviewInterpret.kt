@@ -1,0 +1,103 @@
+package dev.rotalex.rotablock.shared
+
+import dev.rotalex.rotablock.core.block.BlockNode
+import dev.rotalex.rotablock.core.block.BlockPart
+import dev.rotalex.rotablock.core.block.BlockTree
+import dev.rotalex.rotablock.core.block.SlotCategory
+import dev.rotalex.rotablock.lang.kotlin.TreeSitterKotlin
+
+/** The render tree of a generated Compose screen, interpreted from the document's blocks. */
+sealed interface PreviewNode {
+    /** A vertical stack of [children]. */
+    class Column(val children: List<PreviewNode>) : PreviewNode
+
+    /** A horizontal stack of [children]. */
+    class Row(val children: List<PreviewNode>) : PreviewNode
+
+    /** A box stacking [children] on top of each other. */
+    class Box(val children: List<PreviewNode>) : PreviewNode
+
+    /** A line of [text]. */
+    class Text(val text: String) : PreviewNode
+
+    /** A button labeled by its body subtree's texts. */
+    class Button(val label: String) : PreviewNode
+
+    /** A text field showing [value]. */
+    class TextField(val value: String) : PreviewNode
+
+    /** Empty vertical space of [heightDp]. */
+    class Spacer(val heightDp: Int) : PreviewNode
+
+    /** A call outside the supported subset, named for the reader. */
+    class Unsupported(val name: String) : PreviewNode
+}
+
+private fun BlockNode.calleeName(): String? {
+    val fields = fields
+    val nameField = fields.firstOrNull { field -> field.role == "name" || field.role == "qualifier" }
+    return nameField?.text?.substringAfterLast('.')?.trim()
+}
+
+private fun BlockNode.stringLiteral(): String? {
+    val field = fields.firstOrNull { candidate -> candidate.editable && candidate.text.startsWith("\"") }
+        ?: return null
+    return field.text.trim().removeSurrounding("\"")
+}
+
+private fun BlockNode.childrenOfSlots(): List<BlockNode> =
+    slots.flatMap { slot -> slot.children }
+
+private fun BlockNode.labelText(): String {
+    val literal = stringLiteral()
+    if (literal != null) return literal
+    val name = fields.firstOrNull { field -> field.editable }?.text
+    return name.orEmpty()
+}
+
+private fun interpret(node: BlockNode): PreviewNode? {
+    val name = node.calleeName() ?: return null
+    val kids = node.childrenOfSlots()
+    return when (name) {
+        "Column" -> PreviewNode.Column(kids.mapNotNull(::interpret))
+        "Row" -> PreviewNode.Row(kids.mapNotNull(::interpret))
+        "Box" -> PreviewNode.Box(kids.mapNotNull(::interpret))
+        "Text" -> PreviewNode.Text(node.labelText())
+        "Button" -> PreviewNode.Button(kids.firstOrNull()?.labelText().orEmpty().ifBlank { "Button" })
+        "TextField" -> PreviewNode.TextField(node.labelText())
+        "Spacer" -> PreviewNode.Spacer(16)
+        else -> PreviewNode.Unsupported(name)
+    }
+}
+
+private fun findScreenBody(root: BlockNode): BlockNode? {
+    var found: BlockNode? = null
+    fun visit(node: BlockNode) {
+        if (found != null) return
+        val name = node.calleeName()
+        if (name == "HomeScreen" || name == "setContent") {
+            found = node
+            return
+        }
+        node.slots.forEach { slot -> slot.children.forEach(::visit) }
+    }
+    visit(root)
+    return found
+}
+
+/**
+ * The render tree of the generated screen in [tree], or `null` when the document has no
+ * screen to show: either it is not Kotlin, or no composable screen can be found in it.
+ */
+internal fun previewTreeOf(tree: BlockTree): PreviewNode? {
+    if (tree.language != TreeSitterKotlin.id) return null
+    val screen = findScreenBody(tree.root) ?: return null
+    val body = screen.childrenOfSlots()
+    val nodes = body.flatMap { child ->
+        when (val interpreted = interpret(child)) {
+            null -> emptyList()
+            else -> listOf(interpreted)
+        }
+    }
+    return if (nodes.isEmpty()) null else PreviewNode.Column(nodes)
+}
