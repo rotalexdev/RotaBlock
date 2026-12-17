@@ -155,6 +155,10 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             """.trimIndent() + "\n",
         ),
         TemplateFile(
+            "app/src/main/res/resources.properties",
+            "unqualifiedResLocale=en\n",
+        ),
+        TemplateFile(
             "README.md",
             """
             # $appName

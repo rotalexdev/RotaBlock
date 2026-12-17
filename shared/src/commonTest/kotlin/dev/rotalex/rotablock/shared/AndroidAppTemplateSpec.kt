@@ -15,6 +15,7 @@ class AndroidAppTemplateSpec : StringSpec({
             "app/build.gradle.kts",
             "app/src/main/AndroidManifest.xml",
             "app/src/main/java/com/example/demo/MainActivity.kt",
+            "app/src/main/res/resources.properties",
             "README.md",
             ".gitignore",
             "gradle.properties",
