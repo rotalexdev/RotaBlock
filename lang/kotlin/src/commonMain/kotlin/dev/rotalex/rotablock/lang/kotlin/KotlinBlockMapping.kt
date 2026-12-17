@@ -600,13 +600,13 @@ class KotlinBlockMapping : BlockMapping {
     private fun bodyContainer(node: DomNode, context: ProjectionContext): BlockNode {
         val statements = node.children.singleOrNull { child -> child.kind == KotlinKinds.STATEMENTS }
         return if (statements == null) {
-            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE, LOCAL_PROPERTY_TEMPLATE))
+            container(node, context, SlotCategory.STATEMENT, listOf(STATEMENT_TEMPLATE, LOCAL_PROPERTY_TEMPLATE) + COMPOSE_TEMPLATES)
         } else {
             container(
                 node,
                 context,
                 SlotCategory.STATEMENT,
-                listOf(STATEMENT_TEMPLATE, LOCAL_PROPERTY_TEMPLATE),
+                listOf(STATEMENT_TEMPLATE, LOCAL_PROPERTY_TEMPLATE) + COMPOSE_TEMPLATES,
                 members = statements.children,
             )
         }
@@ -669,6 +669,16 @@ private val FUNCTION_TEMPLATE = BlockTemplate("function", KotlinKinds.FUNCTION_D
 private val STATEMENT_TEMPLATE = BlockTemplate("statement", KotlinKinds.JUMP_EXPRESSION, "return\n", "")
 
 private val LOCAL_PROPERTY_TEMPLATE = BlockTemplate("local-property", KotlinKinds.PROPERTY_DECLARATION, "val name: Int = 0\n", "")
+
+private val COMPOSE_TEMPLATES = listOf(
+    BlockTemplate("column", KotlinKinds.CALL_EXPRESSION, "Column {\n\n}\n", ""),
+    BlockTemplate("row", KotlinKinds.CALL_EXPRESSION, "Row {\n\n}\n", ""),
+    BlockTemplate("box", KotlinKinds.CALL_EXPRESSION, "Box {\n\n}\n", ""),
+    BlockTemplate("text", KotlinKinds.CALL_EXPRESSION, "Text(text = \"\")\n", ""),
+    BlockTemplate("button", KotlinKinds.CALL_EXPRESSION, "Button(onClick = {}) {\n\n}\n", ""),
+    BlockTemplate("text-field", KotlinKinds.CALL_EXPRESSION, "TextField(value = \"\", onValueChange = {})\n", ""),
+    BlockTemplate("spacer", KotlinKinds.CALL_EXPRESSION, "Spacer(modifier = Modifier)\n", ""),
+)
 
 private val NUMBER_TYPE_NAMES = setOf(
     "Byte", "Short", "Int", "Long", "Float", "Double", "UByte", "UShort", "UInt", "ULong",
