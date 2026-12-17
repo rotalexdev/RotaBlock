@@ -76,10 +76,10 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             }
 
             dependencies {
-                implementation(libs.androidx.activity.compose)
-                implementation(libs.androidx.compose.material3)
-                implementation(libs.androidx.compose.ui)
-                implementation(libs.androidx.compose.foundation)
+                implementation(rootLibs.androidx.activity.compose)
+                implementation(rootLibs.androidx.compose.material3)
+                implementation(rootLibs.androidx.compose.ui)
+                implementation(rootLibs.androidx.compose.foundation)
             }
             """.trimIndent() + "\n",
         ),
