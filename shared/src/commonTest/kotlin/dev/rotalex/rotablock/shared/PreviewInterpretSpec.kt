@@ -22,6 +22,7 @@ class PreviewInterpretSpec : StringSpec({
         )
 
         val node = previewTreeOf(store.snapshot.tree)
+        println("PREVIEW_SHAPE: " + describe(node))
 
         val column = node.shouldBeInstanceOf<PreviewNode.Column>()
         column.children.size shouldBe 1
@@ -43,6 +44,7 @@ class PreviewInterpretSpec : StringSpec({
         )
 
         val node = previewTreeOf(store.snapshot.tree)
+        println("PREVIEW_SHAPE: " + describe(node))
         val column = node.shouldBeInstanceOf<PreviewNode.Column>()
         val inner = column.children.single().shouldBeInstanceOf<PreviewNode.Column>()
 
@@ -59,3 +61,15 @@ class PreviewInterpretSpec : StringSpec({
         (previewTreeOf(store.snapshot.tree) == null) shouldBe true
     }
 })
+
+private fun describe(node: PreviewNode?): String = when (node) {
+    null -> "null"
+    is PreviewNode.Column -> "Column" + node.children.map { describe(it) }
+    is PreviewNode.Row -> "Row" + node.children.map { describe(it) }
+    is PreviewNode.Box -> "Box" + node.children.map { describe(it) }
+    is PreviewNode.Text -> "Text(" + node.text + ")"
+    is PreviewNode.Button -> "Button(" + node.label + ")"
+    is PreviewNode.TextField -> "TextField(" + node.value + ")"
+    is PreviewNode.Spacer -> "Spacer"
+    is PreviewNode.Unsupported -> "Unsupported(" + node.name + ")"
+}
