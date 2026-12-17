@@ -76,7 +76,7 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             }
 
             dependencies {
-                implementation(rootLibs.androidx.activity.compose)
+                implementation("androidx.activity:activity-compose:1.10.1")
                 implementation(rootLibs.androidx.compose.material3)
                 implementation(rootLibs.androidx.compose.ui)
                 implementation(rootLibs.androidx.compose.foundation)
