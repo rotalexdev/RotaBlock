@@ -35,7 +35,7 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
                     mavenCentral()
                 }
                 versionCatalogs {
-                    create("libs") {
+                    create("rootLibs") {
                         from("io.github.alexanderrotela20.catalog:version-catalog:1.2.7")
                     }
                 }
@@ -48,10 +48,10 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             "build.gradle.kts",
             """
             plugins {
-                alias(libs.plugins.android.application) apply false
-                alias(libs.plugins.kotlin.serialization) apply false
-                alias(libs.plugins.compose.compiler) apply false
-                alias(libs.plugins.convention.android.application.compose) apply false
+                alias(rootLibs.plugins.android.application) apply false
+                alias(rootLibs.plugins.kotlin.serialization) apply false
+                alias(rootLibs.plugins.compose.compiler) apply false
+                alias(rootLibs.plugins.convention.android.application.compose) apply false
             }
             """.trimIndent() + "\n",
         ),
@@ -59,10 +59,10 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             "app/build.gradle.kts",
             """
             plugins {
-                alias(libs.plugins.android.application)
-                alias(libs.plugins.kotlin.serialization)
-                alias(libs.plugins.compose.compiler)
-                alias(libs.plugins.convention.android.application.compose)
+                alias(rootLibs.plugins.android.application)
+                alias(rootLibs.plugins.kotlin.serialization)
+                alias(rootLibs.plugins.compose.compiler)
+                alias(rootLibs.plugins.convention.android.application.compose)
             }
 
             android {
