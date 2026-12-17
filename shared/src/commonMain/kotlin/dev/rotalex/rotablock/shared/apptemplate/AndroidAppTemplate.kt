@@ -49,6 +49,7 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             """
             plugins {
                 alias(libs.plugins.android.application) apply false
+                alias(libs.plugins.kotlin.serialization) apply false
                 alias(libs.plugins.compose.compiler) apply false
                 alias(libs.plugins.convention.android.application.compose) apply false
             }
@@ -59,6 +60,7 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             """
             plugins {
                 alias(libs.plugins.android.application)
+                alias(libs.plugins.kotlin.serialization)
                 alias(libs.plugins.compose.compiler)
                 alias(libs.plugins.convention.android.application.compose)
             }
