@@ -35,7 +35,7 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
                     mavenCentral()
                 }
                 versionCatalogs {
-                    create("libs") {
+                    create("rootLibs") {
                         from("io.github.alexanderrotela20.catalog:version-catalog:1.2.7")
                     }
                 }
@@ -48,9 +48,10 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             "build.gradle.kts",
             """
             plugins {
-                alias(libs.plugins.android.application) apply false
-                alias(libs.plugins.kotlin.android) apply false
-                alias(libs.plugins.compose.compiler) apply false
+                alias(rootLibs.plugins.android.application) apply false
+                alias(rootLibs.plugins.kotlin.serialization) apply false
+                alias(rootLibs.plugins.compose.compiler) apply false
+                alias(rootLibs.plugins.convention.android.application.compose) apply false
             }
             """.trimIndent() + "\n",
         ),
@@ -58,35 +59,27 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             "app/build.gradle.kts",
             """
             plugins {
-                alias(libs.plugins.android.application)
-                alias(libs.plugins.kotlin.android)
-                alias(libs.plugins.compose.compiler)
+                alias(rootLibs.plugins.android.application)
+                alias(rootLibs.plugins.kotlin.serialization)
+                alias(rootLibs.plugins.compose.compiler)
+                alias(rootLibs.plugins.convention.android.application.compose)
             }
 
             android {
                 namespace = "$pkg"
-                compileSdk = libs.versions.androidCompileSdk.get().toInt()
 
                 defaultConfig {
                     applicationId = "$pkg"
-                    minSdk = libs.versions.androidMinSdk.get().toInt()
-                    targetSdk = libs.versions.androidTargetSdk.get().toInt()
                     versionCode = 1
                     versionName = "1.0"
-                }
-
-                buildFeatures {
-                    compose = true
                 }
             }
 
             dependencies {
-                implementation(platform(libs.androidx.compose.bom))
-                implementation(libs.androidx.activity.compose)
-                implementation(libs.androidx.compose.material3)
-                implementation(libs.androidx.compose.ui)
-                implementation(libs.androidx.compose.foundation)
-                debugImplementation(libs.androidx.compose.ui.tooling)
+                implementation("androidx.activity:activity-compose:1.10.1")
+                implementation(rootLibs.androidx.compose.material3)
+                implementation(rootLibs.androidx.compose.ui)
+                implementation(rootLibs.androidx.compose.foundation)
             }
             """.trimIndent() + "\n",
         ),
@@ -127,6 +120,7 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             import androidx.compose.material3.MaterialTheme
             import androidx.compose.material3.Scaffold
             import androidx.compose.material3.Text
+            import androidx.compose.material3.ExperimentalMaterial3Api
             import androidx.compose.material3.TopAppBar
             import androidx.compose.runtime.Composable
             import androidx.compose.ui.Modifier
@@ -144,6 +138,7 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
                 }
             }
 
+            @OptIn(ExperimentalMaterial3Api::class)
             @Composable
             fun HomeScreen() {
                 Scaffold(
@@ -160,6 +155,10 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
                 }
             }
             """.trimIndent() + "\n",
+        ),
+        TemplateFile(
+            "app/src/main/res/resources.properties",
+            "unqualifiedResLocale=en\n",
         ),
         TemplateFile(
             "README.md",
