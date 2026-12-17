@@ -93,11 +93,9 @@ internal fun previewTreeOf(tree: BlockTree): PreviewNode? {
     if (tree.language != TreeSitterKotlin.id) return null
     val screen = findScreenBody(tree.root) ?: return null
     val body = screen.childrenOfSlots()
-    val nodes = body.flatMap { child ->
-        when (val interpreted = interpret(child)) {
-            null -> emptyList()
-            else -> listOf(interpreted)
-        }
+    val nodes = body.mapNotNull(::interpret)
+    val flattened = nodes.flatMap { node ->
+        if (node is PreviewNode.Column && body.size == 1) node.children else listOf(node)
     }
-    return if (nodes.isEmpty()) null else PreviewNode.Column(nodes)
+    return if (flattened.isEmpty()) null else PreviewNode.Column(flattened)
 }
