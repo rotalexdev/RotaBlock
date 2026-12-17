@@ -48,6 +48,9 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             "build.gradle.kts",
             """
             plugins {
+                alias(libs.plugins.android.application) apply false
+                id("org.jetbrains.kotlin.android") version libs.versions.kotlin.get() apply false
+                alias(libs.plugins.compose.compiler) apply false
                 alias(libs.plugins.convention.android.application.compose) apply false
             }
             """.trimIndent() + "\n",
@@ -56,6 +59,9 @@ fun androidComposeProject(appName: String, applicationId: String): List<Template
             "app/build.gradle.kts",
             """
             plugins {
+                alias(libs.plugins.android.application)
+                id("org.jetbrains.kotlin.android") version libs.versions.kotlin.get()
+                alias(libs.plugins.compose.compiler)
                 alias(libs.plugins.convention.android.application.compose)
             }
 
