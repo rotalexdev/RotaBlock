@@ -34,9 +34,15 @@ sealed interface PreviewNode {
 }
 
 private fun BlockNode.calleeName(): String? {
-    val fields = fields
-    val nameField = fields.firstOrNull { field -> field.role == "name" || field.role == "qualifier" }
-    return nameField?.text?.substringAfterLast('.')?.trim()
+    fun firstCallName(node: BlockNode): String? {
+        node.fields.firstOrNull { field -> field.role == "qualifier" || field.role == "name" }
+            ?.let { return it.text.substringAfterLast('.').trim() }
+        node.slots.forEach { slot ->
+            slot.children.forEach { child -> firstCallName(child)?.let { return it } }
+        }
+        return null
+    }
+    return firstCallName(this)
 }
 
 private fun BlockNode.firstStringLiteral(): String? {
