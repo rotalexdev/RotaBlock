@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -80,7 +81,11 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.path
+import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
+import dev.rotalex.rotablock.shared.apptemplate.TemplateFile
+import dev.rotalex.rotablock.shared.apptemplate.androidComposeProject
+import dev.rotalex.rotablock.shared.apptemplate.zipProject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -432,7 +437,7 @@ internal fun AppTopBar(
 }
 
 @Composable
-private fun OverflowMenu(onSettings: () -> Unit, onAbout: () -> Unit) {
+private fun OverflowMenu(onSettings: () -> Unit, onAbout: () -> Unit, onExportProject: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -447,6 +452,16 @@ private fun OverflowMenu(onSettings: () -> Unit, onAbout: () -> Unit) {
                     onSettings()
                 },
             )
+            if (onExportProject != null) {
+                DropdownMenuItem(
+                    text = { Text("Export project") },
+                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        onExportProject()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("About") },
                 leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
@@ -821,6 +836,23 @@ internal fun DocumentEditorScreen(
         onDispose { onPersist(store.snapshot.text) }
     }
     val scope = rememberCoroutineScope()
+    val exportProjectLauncher = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
+        if (file != null) {
+            scope.launch {
+                val files = androidComposeProject(
+                    appName = document.name.substringBeforeLast('.'),
+                    applicationId = "com.example.app",
+                ).map { template ->
+                    if (template.path.endsWith("MainActivity.kt")) {
+                        TemplateFile(template.path, store.snapshot.text)
+                    } else {
+                        template
+                    }
+                }
+                file.write(zipProject(files))
+            }
+        }
+    }
     val saveLauncher = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         if (file != null) {
             scope.launch {
@@ -840,6 +872,11 @@ internal fun DocumentEditorScreen(
                 onBack = onBack,
                 onSettings = onSettings,
                 onAbout = onAbout,
+                onExportProject = if (document.language == TreeSitterKotlin.id) {
+                    { exportProjectLauncher.launch(suggestedName = "app", defaultExtension = "zip") }
+                } else {
+                    null
+                },
                 onUndo = { store.undo() },
                 onRedo = { store.redo() },
                 onSave = {
@@ -877,6 +914,7 @@ private fun DocumentToolbar(
     onRedo: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
+    onExportProject: (() -> Unit)? = null,
 ) {
     TopAppBar(
         title = {
@@ -911,7 +949,7 @@ private fun DocumentToolbar(
             IconButton(onClick = onSave) {
                 Icon(Icons.Filled.Save, contentDescription = "Save")
             }
-            OverflowMenu(onSettings = onSettings, onAbout = onAbout)
+            OverflowMenu(onSettings = onSettings, onAbout = onAbout, onExportProject = onExportProject)
         },
     )
 }
