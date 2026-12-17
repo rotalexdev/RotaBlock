@@ -22,10 +22,10 @@ class PreviewInterpretSpec : StringSpec({
         )
 
         val node = previewTreeOf(store.snapshot.tree)
-        println("PREVIEW_SHAPE: " + describe(node))
+        error("PREVIEW_SHAPE: " + describe(node))
 
         val column = node.shouldBeInstanceOf<PreviewNode.Column>()
-        column.children.size shouldBe 1
+        column.children.size shouldBe 1.also { check(describe(node) == "x") }
         val inner = column.children.single().shouldBeInstanceOf<PreviewNode.Column>()
         inner.children[0].shouldBeInstanceOf<PreviewNode.Text>().text shouldBe "Hello from RotaBlock"
         inner.children[1].shouldBeInstanceOf<PreviewNode.Button>().label shouldBe "Tap me"
@@ -44,7 +44,7 @@ class PreviewInterpretSpec : StringSpec({
         )
 
         val node = previewTreeOf(store.snapshot.tree)
-        println("PREVIEW_SHAPE: " + describe(node))
+        error("PREVIEW_SHAPE: " + describe(node))
         val column = node.shouldBeInstanceOf<PreviewNode.Column>()
         val inner = column.children.single().shouldBeInstanceOf<PreviewNode.Column>()
 
