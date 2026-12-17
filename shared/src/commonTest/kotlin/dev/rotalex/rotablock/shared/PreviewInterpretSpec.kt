@@ -24,9 +24,10 @@ class PreviewInterpretSpec : StringSpec({
         val node = previewTreeOf(store.snapshot.tree)
 
         val column = node.shouldBeInstanceOf<PreviewNode.Column>()
-        column.children.size shouldBe 2
-        column.children[0].shouldBeInstanceOf<PreviewNode.Text>().text shouldBe "Hello from RotaBlock"
-        column.children[1].shouldBeInstanceOf<PreviewNode.Button>().label shouldBe "Tap me"
+        column.children.size shouldBe 1
+        val inner = column.children.single().shouldBeInstanceOf<PreviewNode.Column>()
+        inner.children[0].shouldBeInstanceOf<PreviewNode.Text>().text shouldBe "Hello from RotaBlock"
+        inner.children[1].shouldBeInstanceOf<PreviewNode.Button>().label shouldBe "Tap me"
     }
     "anUnsupportedCallBecomesANamedPlaceholder" {
         val store = EditorStore(
@@ -43,8 +44,9 @@ class PreviewInterpretSpec : StringSpec({
 
         val node = previewTreeOf(store.snapshot.tree)
         val column = node.shouldBeInstanceOf<PreviewNode.Column>()
+        val inner = column.children.single().shouldBeInstanceOf<PreviewNode.Column>()
 
-        column.children.single().shouldBeInstanceOf<PreviewNode.Unsupported>().name shouldBe "LazyColumn"
+        inner.children.single().shouldBeInstanceOf<PreviewNode.Unsupported>().name shouldBe "LazyColumn"
     }
     "aJsonDocumentHasNoPreview" {
         val store = EditorStore("""{"a": 1}""")
