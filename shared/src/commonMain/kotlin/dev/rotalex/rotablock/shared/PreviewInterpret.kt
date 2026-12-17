@@ -39,20 +39,29 @@ private fun BlockNode.calleeName(): String? {
     return nameField?.text?.substringAfterLast('.')?.trim()
 }
 
-private fun BlockNode.stringLiteral(): String? {
-    val field = fields.firstOrNull { candidate -> candidate.editable && candidate.text.startsWith("\"") }
-        ?: return null
-    return field.text.trim().removeSurrounding("\"")
+private fun BlockNode.firstStringLiteral(): String? {
+    fields.firstOrNull { candidate -> candidate.editable && candidate.text.trim().startsWith("\"") }
+        ?.let { return it.text.trim().removeSurrounding("\"") }
+    slots.forEach { slot ->
+        slot.children.forEach { child -> child.firstStringLiteral()?.let { return it } }
+    }
+    return null
 }
 
 private fun BlockNode.childrenOfSlots(): List<BlockNode> =
     slots.flatMap { slot -> slot.children }
 
 private fun BlockNode.labelText(): String {
-    val literal = stringLiteral()
-    if (literal != null) return literal
-    val name = fields.firstOrNull { field -> field.editable }?.text
-    return name.orEmpty()
+    firstStringLiteral()?.let { return it }
+    fun visit(node: BlockNode): String? {
+        node.fields.firstOrNull { field -> field.editable && field.role != "qualifier" }
+            ?.let { return it.text }
+        node.slots.forEach { slot ->
+            slot.children.forEach { child -> visit(child)?.let { return it } }
+        }
+        return null
+    }
+    return visit(this).orEmpty()
 }
 
 private fun interpret(node: BlockNode): PreviewNode? {
