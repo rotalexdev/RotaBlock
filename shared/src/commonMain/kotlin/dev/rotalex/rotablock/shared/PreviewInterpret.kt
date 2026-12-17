@@ -79,11 +79,14 @@ private fun interpret(node: BlockNode): PreviewNode? {
     }
 }
 
+private fun BlockNode.declaredName(): String? =
+    fields.firstOrNull { field -> field.editable }?.text?.trim()
+
 private fun findScreenBody(root: BlockNode): BlockNode? {
     var found: BlockNode? = null
     fun visit(node: BlockNode) {
         if (found != null) return
-        val name = node.calleeName()
+        val name = node.declaredName() ?: node.calleeName()
         if (name == "HomeScreen" || name == "setContent") {
             found = node
             return
