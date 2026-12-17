@@ -81,7 +81,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.path
-import io.github.vinceglb.filekit.writeBytes
+import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
 import dev.rotalex.rotablock.shared.apptemplate.TemplateFile
 import dev.rotalex.rotablock.shared.apptemplate.androidComposeProject
@@ -849,7 +849,7 @@ internal fun DocumentEditorScreen(
                         template
                     }
                 }
-                file.writeBytes(zipProject(files))
+                file.write(zipProject(files))
             }
         }
     }
