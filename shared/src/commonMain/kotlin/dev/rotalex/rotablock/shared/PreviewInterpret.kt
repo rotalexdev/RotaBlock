@@ -112,8 +112,10 @@ internal fun previewTreeOf(tree: BlockTree): PreviewNode? {
     val screen = findScreenBody(tree.root) ?: return null
     val body = screen.childrenOfSlots()
     val nodes = body.mapNotNull(::interpret)
-    val flattened = nodes.flatMap { node ->
-        if (node is PreviewNode.Column && body.size == 1) node.children else listOf(node)
+    val roots = if (nodes.size == 1 && nodes.single() is PreviewNode.Column) {
+        (nodes.single() as PreviewNode.Column).children
+    } else {
+        nodes
     }
-    return if (flattened.isEmpty()) null else PreviewNode.Column(flattened)
+    return if (roots.isEmpty()) null else PreviewNode.Column(roots)
 }
