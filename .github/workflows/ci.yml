@@ -38,7 +38,7 @@ jobs:
           export GENERATED_APP_DIR=/tmp/opencode/generated-app
           rm -rf "$GENERATED_APP_DIR"
           ./gradlew :shared:desktopTest --tests "dev.rotalex.rotablock.shared.GeneratedAppMaterializeSpec" --stacktrace
-          cp -r gradle/wrapper "$GENERATED_APP_DIR/gradle/"
+          mkdir -p "$GENERATED_APP_DIR/gradle" && cp -r gradle/wrapper "$GENERATED_APP_DIR/gradle/"
           cp gradlew "$GENERATED_APP_DIR/"
           cp gradlew.bat "$GENERATED_APP_DIR/"
           cd "$GENERATED_APP_DIR"
