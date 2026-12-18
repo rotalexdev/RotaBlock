@@ -86,7 +86,7 @@ private fun interpret(node: BlockNode): PreviewNode? {
 }
 
 private fun BlockNode.declaredName(): String? =
-    fields.firstOrNull { field -> field.editable }?.text?.trim()
+    fields.firstOrNull { field -> field.editable }?.text?.trim()?.substringBefore('(')?.trim()
 
 private fun findScreenBody(root: BlockNode): BlockNode? {
     var found: BlockNode? = null
@@ -112,10 +112,11 @@ internal fun previewTreeOf(tree: BlockTree): PreviewNode? {
     val screen = findScreenBody(tree.root) ?: return null
     val body = screen.childrenOfSlots()
     val nodes = body.mapNotNull(::interpret)
-    val roots = if (nodes.size == 1 && nodes.single() is PreviewNode.Column) {
-        (nodes.single() as PreviewNode.Column).children
+    if (nodes.isEmpty()) return null
+    val single = nodes.singleOrNull()
+    return if (single is PreviewNode.Column && body.size == 1) {
+        PreviewNode.Column(single.children)
     } else {
-        nodes
+        PreviewNode.Column(nodes)
     }
-    return if (roots.isEmpty()) null else PreviewNode.Column(roots)
 }
