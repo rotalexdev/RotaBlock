@@ -86,14 +86,18 @@ private fun interpret(node: BlockNode): PreviewNode? {
 }
 
 private fun BlockNode.declaredName(): String? =
-    fields.firstOrNull { field -> field.editable }?.text?.trim()?.substringBefore('(')?.trim()
+    fields.firstOrNull { field -> field.role == "name" }
+        ?.text?.trim()?.substringBefore('(')?.trim()
+        ?: fields.firstOrNull { field -> field.editable }
+            ?.text?.trim()?.substringBefore('(')?.trim()
+        ?: label
 
 private fun findScreenBody(root: BlockNode): BlockNode? {
     var found: BlockNode? = null
     fun visit(node: BlockNode) {
         if (found != null) return
         val name = node.declaredName() ?: node.calleeName()
-        if (name == "HomeScreen" || name == "setContent") {
+        if (name == "HomeScreen" || name == "setContent" || node.kind.id.endsWith("function_declaration") && name == "HomeScreen") {
             found = node
             return
         }
