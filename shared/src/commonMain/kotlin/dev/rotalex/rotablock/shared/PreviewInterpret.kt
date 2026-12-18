@@ -92,12 +92,23 @@ private fun BlockNode.declaredName(): String? =
             ?.text?.trim()?.substringBefore('(')?.trim()
         ?: label
 
+private val COMPOSE_NAMES = setOf("Column", "Row", "Box", "Text", "Button", "TextField", "Spacer")
+
+private fun BlockNode.containsComposeCall(): Boolean {
+    if (calleeName() in COMPOSE_NAMES) return true
+    slots.forEach { slot ->
+        slot.children.forEach { child -> if (child.containsComposeCall()) return true }
+    }
+    return false
+}
+
 private fun findScreenBody(root: BlockNode): BlockNode? {
     var found: BlockNode? = null
     fun visit(node: BlockNode) {
         if (found != null) return
         val name = node.declaredName() ?: node.calleeName()
-        if (name == "HomeScreen" || name == "setContent" || node.kind.id.endsWith("function_declaration") && name == "HomeScreen") {
+        val named = name == "HomeScreen" || name == "setContent"
+        if (named || node.containsComposeCall()) {
             found = node
             return
         }
