@@ -63,6 +63,7 @@ class KotlinBlockMapping : BlockMapping {
         KotlinKinds.FUNCTION_BODY, KotlinKinds.CONTROL_STRUCTURE_BODY,
         KotlinKinds.LAMBDA_LITERAL -> bodyContainer(node, context)
         KotlinKinds.IF_EXPRESSION, KotlinKinds.WHILE_STATEMENT -> conditional(node, context)
+        KotlinKinds.TRY_EXPRESSION -> tryExpression(node, context)
         KotlinKinds.PROPERTY_DECLARATION -> property(node, context)
         KotlinKinds.CALL_EXPRESSION, KotlinKinds.NAVIGATION_EXPRESSION -> collapsedCall(node, context)
         KotlinKinds.ANNOTATED_LAMBDA -> annotatedLambda(node, context)
@@ -499,6 +500,58 @@ class KotlinBlockMapping : BlockMapping {
                 context.field("close", slice(context, cursor, node.range.end), editable = false),
             )
         }
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
+            anchor = node,
+            label = headerLabel(node.kind),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun tryExpression(node: DomNode, context: ProjectionContext): BlockNode {
+        val parts = mutableListOf<BlockPart>()
+        var cursor = node.range.start
+        fun chrome(to: Int) {
+            if (to > cursor) {
+                parts += BlockPart.Field(
+                    context.field(
+                        "separator",
+                        slice(context, cursor, to),
+                        editable = false,
+                        range = TextRange(cursor, to),
+                    ),
+                )
+                cursor = to
+            }
+        }
+        fun slot(child: DomNode) {
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.OPAQUE,
+                    children = listOfNotNull(context.child(child)),
+                    multiple = false,
+                    range = child.range,
+                ),
+            )
+            cursor = child.range.end
+        }
+        node.children.forEach { child ->
+            val clauseBody = when {
+                child.kind.id.endsWith("catch_block") || child.kind.id.endsWith("finally_block") ->
+                    child.children.lastOrNull { it.kind == KotlinKinds.STATEMENTS }
+                else -> null
+            }
+            if (clauseBody != null) {
+                chrome(clauseBody.range.start)
+                slot(clauseBody)
+            } else {
+                chrome(child.range.start)
+                slot(child)
+            }
+        }
+        chrome(node.range.end)
         return context.block(
             node.kind,
             node.range,
