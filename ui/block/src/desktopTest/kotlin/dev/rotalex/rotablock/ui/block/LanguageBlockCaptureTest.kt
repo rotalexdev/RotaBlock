@@ -91,6 +91,141 @@ class LanguageBlockCaptureTest {
     }
 
     @Test
+    fun kotlinControlFlow() {
+        val text = """
+            fun grade(score: Int): String {
+                if (score >= 90) {
+                    return "A"
+                } else if (score >= 75) {
+                    return "B"
+                } else {
+                    return "C"
+                }
+            }
+
+            fun count() {
+                var total = 0
+                for (item in listOf(1, 2, 3)) {
+                    total += item
+                }
+                while (total < 10) {
+                    total++
+                }
+                when (total) {
+                    10 -> println("ten")
+                    else -> println("other")
+                }
+            }
+        """.trimIndent() + "\n"
+        val tree = treeOf(text, KotlinBlockMapping(), TreeSitterKotlin.id, TreeSitterKotlin.adapter())
+        capture("kotlinControlFlow", height = 1750) { BlockCanvas(tree = tree) }
+    }
+
+    @Test
+    fun kotlinExceptions() {
+        val text = """
+            fun read(): Int {
+                try {
+                    return parse("42")
+                } catch (e: NumberFormatException) {
+                    println(e.message)
+                    return 0
+                } finally {
+                    println("done")
+                }
+            }
+
+            fun fail() {
+                throw IllegalStateException("bad")
+            }
+        """.trimIndent() + "\n"
+        val tree = treeOf(text, KotlinBlockMapping(), TreeSitterKotlin.id, TreeSitterKotlin.adapter())
+        capture("kotlinExceptions", height = 760) { BlockCanvas(tree = tree) }
+    }
+
+    @Test
+    fun kotlinTypes() {
+        val text = """
+            class Box<T>(val value: T) {
+                fun describe(): String {
+                    val text = value as? String ?: "none"
+                    val count: Int = (value as Int) + 1
+                    return "${'$'}text:${'$'}count"
+                }
+            }
+        """.trimIndent() + "\n"
+        val tree = treeOf(text, KotlinBlockMapping(), TreeSitterKotlin.id, TreeSitterKotlin.adapter())
+        capture("kotlinTypes", height = 640) { BlockCanvas(tree = tree) }
+    }
+
+    @Test
+    fun kotlinChains() {
+        val text = """
+            data class User(val name: String, val age: Int)
+
+            fun make() {
+                val user = User(name = "Ada", age = 36)
+                val label = user.name.trim().uppercase().replace("A", "a")
+                println(label)
+            }
+        """.trimIndent() + "\n"
+        val tree = treeOf(text, KotlinBlockMapping(), TreeSitterKotlin.id, TreeSitterKotlin.adapter())
+        capture("kotlinChains", height = 640) { BlockCanvas(tree = tree) }
+    }
+
+    @Test
+    fun javaControlFlow() {
+        val text = """
+            class Flow {
+                int grade(int score) {
+                    if (score >= 90) {
+                        return 4;
+                    } else if (score >= 75) {
+                        return 3;
+                    } else {
+                        return 2;
+                    }
+                }
+
+                void loop() {
+                    for (int i = 0; i < 3; i++) {
+                        System.out.println(i);
+                    }
+                    while (true) {
+                        break;
+                    }
+                }
+            }
+        """.trimIndent() + "\n"
+        val tree = treeOf(text, JavaBlockMapping(), TreeSitterJava.id, TreeSitterJava.adapter())
+        capture("javaControlFlow", height = 1750) { BlockCanvas(tree = tree) }
+    }
+
+    @Test
+    fun javaExceptions() {
+        val text = """
+            class Store {
+                String[] names = {"Ada", "Alan"};
+
+                int read(String raw) {
+                    try {
+                        return Integer.parseInt(raw);
+                    } catch (NumberFormatException e) {
+                        return -1;
+                    }
+                }
+
+                void show() {
+                    Object value = (String) names[0];
+                    System.out.println(value);
+                }
+            }
+        """.trimIndent() + "\n"
+        val tree = treeOf(text, JavaBlockMapping(), TreeSitterJava.id, TreeSitterJava.adapter())
+        capture("javaExceptions", height = 1300) { BlockCanvas(tree = tree) }
+    }
+
+    @Test
     fun kotlinLambdas() {
         val text = """
             fun main() {
