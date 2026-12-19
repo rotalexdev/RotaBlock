@@ -1427,14 +1427,12 @@ private fun DrawScope.paintBlock(
     }
     drawPath(silhouette, fill)
     if (raised) bevel(silhouette, block, metrics)
-    if (block.isLiteral) {
-        if (block.block.valueKind == ValueKind.TYPE) {
-            drawPath(
-                silhouette,
-                palette.socketText(ValueKind.TYPE).copy(alpha = 0.3f),
-                style = Stroke(width = metrics.grid / 4f),
-            )
-        }
+    if (block.isLiteral && block.block.valueKind == ValueKind.TYPE) {
+        drawPath(
+            silhouette,
+            palette.socketText(ValueKind.TYPE).copy(alpha = 0.3f),
+            style = Stroke(width = metrics.grid / 4f),
+        )
     } else {
         drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid * 0.375f))
     }
