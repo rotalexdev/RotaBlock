@@ -51,6 +51,8 @@ jobs:
           name: block-previews
           path: |
             ui/block/build/outputs/roborazzi
+            shared/build/test-results/desktopTest
+            shared/build/reports/tests/desktopTest
             ui/block/src/desktopTest/snapshots/desktop/*_actual.png
             ui/block/src/desktopTest/snapshots/desktop/*_compare.png
             lang/json/build/budget-probe
