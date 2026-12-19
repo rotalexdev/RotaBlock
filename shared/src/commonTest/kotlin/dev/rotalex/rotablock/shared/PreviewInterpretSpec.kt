@@ -56,15 +56,3 @@ class PreviewInterpretSpec : StringSpec({
         (previewTreeOf(store.snapshot.tree) == null) shouldBe true
     }
 })
-
-private fun describe(node: PreviewNode?): String = when (node) {
-    null -> "null"
-    is PreviewNode.Column -> "Column" + node.children.map { describe(it) }
-    is PreviewNode.Row -> "Row" + node.children.map { describe(it) }
-    is PreviewNode.Box -> "Box" + node.children.map { describe(it) }
-    is PreviewNode.Text -> "Text(" + node.text + ")"
-    is PreviewNode.Button -> "Button(" + node.label + ")"
-    is PreviewNode.TextField -> "TextField(" + node.value + ")"
-    is PreviewNode.Spacer -> "Spacer"
-    is PreviewNode.Unsupported -> "Unsupported(" + node.name + ")"
-}

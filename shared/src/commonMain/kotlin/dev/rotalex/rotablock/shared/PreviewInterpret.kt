@@ -49,6 +49,24 @@ private fun BlockNode.firstStringLiteral(): String? {
 private fun BlockNode.childrenOfSlots(): List<BlockNode> =
     slots.flatMap { slot -> slot.children }
 
+/**
+ * The statements a block directly holds, seeing through the transparent body containers the
+ * Kotlin projection puts between a call and its trailing-lambda statements: a lambda literal,
+ * a function body, a statements list or a control-structure body is a holder, never a call.
+ */
+private fun BlockNode.statementChildren(): List<BlockNode> =
+    slots.flatMap { slot ->
+        slot.children.flatMap { child ->
+            if (child.isBodyContainer()) child.statementChildren() else listOf(child)
+        }
+    }
+
+private fun BlockNode.isBodyContainer(): Boolean {
+    val id = kind.id
+    return id.endsWith("function_body") || id.endsWith("lambda_literal") ||
+        id.endsWith("statements") || id.endsWith("control_structure_body")
+}
+
 private fun BlockNode.labelText(): String {
     firstStringLiteral()?.let { return it }
     fun visit(node: BlockNode): String? {
@@ -67,7 +85,7 @@ private fun interpret(node: BlockNode): PreviewNode? {
         ?: (node.fields.firstOrNull { field -> field.editable }?.text?.trim()?.takeIf { it.isNotBlank() }
             ?: node.label?.trim()?.takeIf { it.isNotBlank() })
         ?: return PreviewNode.Unsupported("call")
-    val kids = node.childrenOfSlots()
+    val kids = node.statementChildren()
     return when (name) {
         "Column" -> PreviewNode.Column(kids.mapNotNull(::interpret))
         "Row" -> PreviewNode.Row(kids.mapNotNull(::interpret))
@@ -128,7 +146,7 @@ private fun findScreenBody(root: BlockNode): BlockNode? {
 internal fun previewTreeOf(tree: BlockTree): PreviewNode? {
     if (tree.language != TreeSitterKotlin.id) return null
     val screen = findScreenBody(tree.root) ?: return null
-    val body = screen.childrenOfSlots()
+    val body = screen.statementChildren()
     val nodes = body.mapNotNull(::interpret)
     if (nodes.isEmpty()) return null
     val single = nodes.singleOrNull()
