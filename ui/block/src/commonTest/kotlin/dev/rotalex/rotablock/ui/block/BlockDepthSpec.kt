@@ -18,23 +18,13 @@ class BlockDepthSpec : StringSpec({
         block.children.single().depth shouldBe 0
     }
     "aValueInAStatementSocketStaysAtDepthZero" {
-        val inner = withParts(
-            "inner",
-            listOf(BlockPart.Slot(slotOf(SlotCategory.EXPRESSION, listOf(leaf("y"))))),
-            category = SlotCategory.EXPRESSION,
-            valueKind = ValueKind.NUMBER,
-        )
+        val inner = owner("inner", listOf(leaf("y", id = "y")))
         val layout = layoutBlocks(treeOf(listOf(owner("call", listOf(inner), multiple = false))), charSizer, testMetrics)
 
         layout.blocks.single().children.single().depth shouldBe 0
     }
     "aValueInAReporterSocketDeepensByOne" {
-        val inner = withParts(
-            "inner",
-            listOf(BlockPart.Slot(slotOf(SlotCategory.EXPRESSION, listOf(leaf("y"))))),
-            category = SlotCategory.EXPRESSION,
-            valueKind = ValueKind.NUMBER,
-        )
+        val inner = owner("inner", listOf(leaf("y", id = "y")))
         val reporter = withParts(
             "sum",
             listOf(
