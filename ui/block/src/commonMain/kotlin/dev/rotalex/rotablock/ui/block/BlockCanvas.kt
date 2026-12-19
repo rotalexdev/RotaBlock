@@ -1387,7 +1387,8 @@ private fun DrawScope.tintSelection(
     }
 }
 
-private val PlacedBlock.isLiteral: Boolean get() = block.kind.id.endsWith("_literal")
+private val PlacedBlock.isLiteral: Boolean get() =
+    block.kind.id.endsWith("_literal") && !block.kind.id.endsWith("lambda_literal")
 
 private fun PlacedBlock.paintFill(palette: BlockPalette): Color {
     if (isLiteral) return palette.socket
