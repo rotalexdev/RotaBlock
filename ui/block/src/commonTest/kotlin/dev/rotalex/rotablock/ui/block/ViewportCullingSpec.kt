@@ -11,8 +11,8 @@ class ViewportCullingSpec : StringSpec({
             text.length * 10f
         })
 
-        sizer.width("abcd", BlockTextStyle.CHIP) shouldBe 40f
-        sizer.width("abcd", BlockTextStyle.CHIP) shouldBe 40f
+        sizer.width("abcd", BlockTextRole.Name) shouldBe 40f
+        sizer.width("abcd", BlockTextRole.Name) shouldBe 40f
         calls shouldBe 1
     }
     "theSameTextInAnotherStyleMeasuresAgain" {
@@ -22,8 +22,8 @@ class ViewportCullingSpec : StringSpec({
             1f
         })
 
-        sizer.width("abcd", BlockTextStyle.CHIP)
-        sizer.width("abcd", BlockTextStyle.TOKEN)
+        sizer.width("abcd", BlockTextRole.Name)
+        sizer.width("abcd", BlockTextRole.Chrome)
 
         calls shouldBe 2
     }

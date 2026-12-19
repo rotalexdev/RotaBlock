@@ -87,11 +87,13 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.rotalex.rotablock.core.block.BlockEdit
 import dev.rotalex.rotablock.core.block.BlockId
 import dev.rotalex.rotablock.core.block.ValueKind
@@ -212,19 +214,30 @@ fun BlockCanvas(
     val textStyle = remember(metrics, typography, density) {
         typography.copy(
             fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Normal,
             fontSize = with(density) { (metrics.grid * 3).toSp() },
         )
     }
-    val sizer = remember(measurer, textStyle) {
-        CachingTextSizer(TextSizer { text, _ -> measurer.measure(text, textStyle).size.width.toFloat() })
+    val textStyles = remember(textStyle) {
+        mapOf(
+            BlockTextRole.Keyword to textStyle.copy(fontWeight = FontWeight.Bold),
+            BlockTextRole.Name to textStyle.copy(fontWeight = FontWeight.SemiBold),
+            BlockTextRole.Qualifier to textStyle,
+            BlockTextRole.Chrome to textStyle,
+            BlockTextRole.Literal to textStyle.copy(fontWeight = FontWeight.SemiBold),
+            BlockTextRole.Hint to textStyle.copy(fontStyle = FontStyle.Italic, fontSize = textStyle.fontSize - 1.5.sp),
+            BlockTextRole.Header to textStyle.copy(fontWeight = FontWeight.SemiBold),
+        )
+    }
+    val sizer = remember(measurer, textStyles) {
+        CachingTextSizer(TextSizer { text, role -> measurer.measure(text, textStyles.getValue(role)).size.width.toFloat() })
     }
     var collapsedIds by remember { mutableStateOf<Set<BlockId>>(emptySet()) }
     val layout = remember(tree, sizer, metrics, collapsedIds) {
         layoutBlocks(tree, sizer, metrics, collapsedIds)
     }
     val focusRequester = remember { FocusRequester() }
-    val textHeight = remember(measurer, textStyle) { measurer.measure("X", textStyle).size.height }
+    val textHeight = remember(measurer, textStyles) { measurer.measure("X", textStyles.getValue(BlockTextRole.Name)).size.height }
     val fieldFocus = focus as? BlockFocus.Field
     val fieldToken = fieldFocus?.let { focusedToken(layout, it) }
     var value by remember(fieldFocus) { mutableStateOf(TextFieldValue(fieldToken?.text.orEmpty())) }
@@ -968,7 +981,7 @@ fun BlockCanvas(
                         editing,
                         palette,
                         measurer,
-                        textStyle,
+                        textStyles,
                         metrics,
                         skipIds = if (isDragging) draggingSkipIds() else emptySet(),
                         visible = visible,
@@ -1012,10 +1025,10 @@ fun BlockCanvas(
                         val range = draggingRange
                         if (range != null) {
                             placedRange(layout.blocks, range).forEach { placed ->
-                                paintDragged(placed, palette, measurer, textStyle, metrics)
+                                paintDragged(placed, palette, measurer, textStyles, metrics)
                             }
                         } else {
-                            paintDragged(draggedPlaced!!, palette, measurer, textStyle, metrics)
+                            paintDragged(draggedPlaced!!, palette, measurer, textStyles, metrics)
                         }
                     }
                 }
@@ -1026,7 +1039,7 @@ fun BlockCanvas(
                 paintLayout.ghost?.let { ghost ->
                     val highlighted = focus?.let { it == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) } == true ||
                         ghost in compatibleSet
-                    paintGhost(ghost, highlighted, palette, measurer, textStyle, metrics)
+                    paintGhost(ghost, highlighted, palette, measurer, textStyles, metrics)
                 }
             }
             SemanticOverlay(
@@ -1061,7 +1074,7 @@ fun BlockCanvas(
                     onValueChange = { next -> slotValue = next },
                     palette = palette,
                     metrics = metrics,
-                    textStyle = textStyle,
+                    textStyle = textStyles.getValue(BlockTextRole.Hint),
                     suggestions = slotSuggestions,
                     selectedSuggestion = completionIndex.coerceIn(0, (slotSuggestions.size - 1).coerceAtLeast(0)),
                     onPickSuggestion = { name -> acceptSlotCompletion(name) },
@@ -1087,7 +1100,7 @@ fun BlockCanvas(
                     },
                     palette = palette,
                     metrics = metrics,
-                    textStyle = textStyle,
+                    textStyle = textStyles.getValue(fieldToken.textRole),
                     suggestions = fieldSuggestions,
                     selectedSuggestion = completionIndex.coerceIn(0, (fieldSuggestions.size - 1).coerceAtLeast(0)),
                     onPickSuggestion = { name -> acceptFieldCompletion(name) },
@@ -1406,7 +1419,7 @@ private fun DrawScope.paintBlock(
     editing: BlockFocus.Field?,
     palette: BlockPalette,
     measurer: TextMeasurer,
-    textStyle: TextStyle,
+    textStyles: Map<BlockTextRole, TextStyle>,
     metrics: BlockMetrics,
     skipIds: Set<BlockId> = emptySet(),
     visible: Rect = Rect.Zero,
@@ -1438,14 +1451,14 @@ private fun DrawScope.paintBlock(
     }
     val pointedChip = !block.boolean
     block.tokens.forEach { token ->
-        paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyle, metrics)
+        paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyles, metrics)
     }
     block.closingTokens.forEach { token ->
-        paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyle, metrics)
+        paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyles, metrics)
     }
     block.ghost?.let { ghost ->
         val focused = focus == BlockFocus.Slot(ghost.blockId, ghost.slotIndex) || ghost in highlightedGhosts
-        paintGhost(ghost, focused, palette, measurer, textStyle, metrics)
+        paintGhost(ghost, focused, palette, measurer, textStyles, metrics)
     }
     block.children.forEach { child ->
         paintBlock(
@@ -1454,7 +1467,7 @@ private fun DrawScope.paintBlock(
             editing,
             palette,
             measurer,
-            textStyle,
+            textStyles,
             metrics,
             skipIds = skipIds,
             visible = visible,
@@ -1462,7 +1475,7 @@ private fun DrawScope.paintBlock(
         )
     }
     block.append?.let { append ->
-        paintAppend(append, focus == BlockFocus.Slot(append.blockId, append.slotIndex), palette, measurer, textStyle, metrics)
+        paintAppend(append, focus == BlockFocus.Slot(append.blockId, append.slotIndex), palette, measurer, textStyles, metrics)
     }
 }
 
@@ -1471,7 +1484,7 @@ private fun DrawScope.paintAppend(
     focused: Boolean,
     palette: BlockPalette,
     measurer: TextMeasurer,
-    textStyle: TextStyle,
+    textStyles: Map<BlockTextRole, TextStyle>,
     metrics: BlockMetrics,
 ) {
     val stroke = Stroke(
@@ -1501,7 +1514,7 @@ private fun DrawScope.paintAppend(
         cornerRadius = CornerRadius(metrics.corner, metrics.corner),
         style = stroke,
     )
-    val text = measurer.measure("+", textStyle)
+    val text = measurer.measure("+", textStyles.getValue(BlockTextRole.Hint))
     drawText(
         textLayoutResult = text,
         color = palette.ghostText,
@@ -1573,7 +1586,7 @@ private fun DrawScope.paintToken(
     pointedChip: Boolean,
     palette: BlockPalette,
     measurer: TextMeasurer,
-    textStyle: TextStyle,
+    textStyles: Map<BlockTextRole, TextStyle>,
     metrics: BlockMetrics,
 ) {
     if (token.chip) {
@@ -1597,10 +1610,14 @@ private fun DrawScope.paintToken(
         )
     }
     val inset = if (token.chip) metrics.chipPaddingX else 0f
-    val text = measurer.measure(token.text, textStyle)
+    val text = measurer.measure(token.text, textStyles.getValue(token.textRole))
     drawText(
         textLayoutResult = text,
-        color = if (token.chip) palette.socketText(token.valueKind) else palette.onBlock,
+        color = when {
+            token.chip -> palette.socketText(token.valueKind)
+            token.textRole == BlockTextRole.Keyword || token.textRole == BlockTextRole.Name || token.textRole == BlockTextRole.Header -> palette.onBlock
+            else -> palette.onBlockDim
+        },
         topLeft = Offset(
             x = token.rect.left + inset + token.lead,
             y = token.rect.top + (token.rect.height - text.size.height) / 2f,
@@ -1641,7 +1658,7 @@ private fun DrawScope.paintGhost(
     focused: Boolean,
     palette: BlockPalette,
     measurer: TextMeasurer,
-    textStyle: TextStyle,
+    textStyles: Map<BlockTextRole, TextStyle>,
     metrics: BlockMetrics,
 ) {
     val radius = when (ghost.valueKind) {
@@ -1692,7 +1709,7 @@ private fun DrawScope.paintGhost(
             )
         }
     }
-    val text = measurer.measure(ghost.label, textStyle)
+    val text = measurer.measure(ghost.label, textStyles.getValue(BlockTextRole.Hint))
     val pad = metrics.chipPaddingX * 0.875f + if (ghost.boolean) metrics.hexCut else 0f
     drawText(
         textLayoutResult = text,
@@ -1917,7 +1934,7 @@ private fun DrawScope.paintDragged(
     block: PlacedBlock,
     palette: BlockPalette,
     measurer: TextMeasurer,
-    textStyle: TextStyle,
+    textStyles: Map<BlockTextRole, TextStyle>,
     metrics: BlockMetrics,
 ) {
     val fill = block.paintFill(palette)
@@ -1929,12 +1946,12 @@ private fun DrawScope.paintDragged(
     drawPath(silhouette, palette.stroke(fill).copy(alpha = 0.55f), style = Stroke(width = metrics.grid * 0.5f))
     val pointedChip = !block.boolean
     block.tokens.forEach { token ->
-        paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyle, metrics)
+        paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyles, metrics)
     }
     block.closingTokens.forEach { token ->
-        paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyle, metrics)
+        paintToken(token, focused = false, edited = false, fill, pointedChip, palette, measurer, textStyles, metrics)
     }
-    block.children.forEach { child -> paintDragged(child, palette, measurer, textStyle, metrics) }
+    block.children.forEach { child -> paintDragged(child, palette, measurer, textStyles, metrics) }
 }
 
 @Composable

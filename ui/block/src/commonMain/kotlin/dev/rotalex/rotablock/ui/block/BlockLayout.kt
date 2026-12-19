@@ -19,7 +19,7 @@ import dev.rotalex.rotablock.core.block.ValueKind
  *
  * @property text the token's text.
  * @property rect the box the token occupies, always one chip tall.
- * @property style the style it is measured and painted with.
+ * @property textRole the grammatical role it is measured and painted with.
  * @property chip whether the token carries a chip background, which only an editable field does.
  * @property valueKind the shape of the value the token carries, which picks the colour of its block.
  * @property blockId the block whose field the token renders, which hoisting and inlining can make differ
@@ -31,7 +31,7 @@ import dev.rotalex.rotablock.core.block.ValueKind
 class PlacedToken(
     val text: String,
     val rect: Rect,
-    val style: BlockTextStyle,
+    val textRole: BlockTextRole,
     val chip: Boolean,
     val valueKind: ValueKind,
     val blockId: BlockId,
@@ -165,7 +165,7 @@ fun layoutBlocks(
         val ghost = label?.let { text ->
             val boolean = emptySlot?.valueKind == ValueKind.BOOLEAN
             val width = maxOf(
-                sizer.width(text, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
+                sizer.width(text, BlockTextRole.Hint) + metrics.chipPaddingX * 2 +
                     if (boolean) metrics.hexCut * 2 else 0f,
                 metrics.socketMinWidth,
             )
@@ -248,7 +248,7 @@ fun subtreeTree(tree: BlockTree, blockId: BlockId): BlockTree? {
 
 private class TokenSpec(
     val text: String,
-    val style: BlockTextStyle,
+    val textRole: BlockTextRole,
     val chip: Boolean,
     val valueKind: ValueKind,
     val blockId: BlockId,
@@ -304,11 +304,27 @@ private fun tokenOf(
 ): TokenSpec? {
     val text = displayText(field)
     if (text.isEmpty()) return null
-    val style = if (field.editable) BlockTextStyle.CHIP else BlockTextStyle.TOKEN
+    val role = textRoleOf(field, text)
     val lead = if (pointed && field.editable && owner == ValueKind.BOOLEAN) metrics.hexCut else 0f
-    val width = sizer.width(text, style) + if (field.editable) metrics.chipPaddingX * 2 else 0f
-    return TokenSpec(text, style, field.editable, owner, blockId, fieldIndex, field.role, lead, width + lead * 2, field.spacing)
+    val width = sizer.width(text, role) + if (field.editable) metrics.chipPaddingX * 2 else 0f
+    return TokenSpec(text, role, field.editable, owner, blockId, fieldIndex, field.role, lead, width + lead * 2, field.spacing)
 }
+
+private fun textRoleOf(field: BlockField, text: String): BlockTextRole = when {
+    !field.editable -> if (isKeywordText(text)) BlockTextRole.Keyword else BlockTextRole.Chrome
+    field.role == "qualifier" -> BlockTextRole.Qualifier
+    field.role == "literal" -> BlockTextRole.Literal
+    else -> BlockTextRole.Name
+}
+
+private fun isKeywordText(text: String): Boolean =
+    text.split(WHITESPACE).any { word -> word.trim('(', ')', '{', '}', ';', ',', ':') in KEYWORDS }
+
+private val KEYWORDS = setOf(
+    "else", "catch", "finally", "try", "do", "while", "return", "throw", "val", "var", "is", "as",
+    "in", "if", "for", "fun", "class", "object", "interface", "enum", "when", "break", "continue",
+    "new", "data", "sealed", "suspend",
+)
 
 private fun tokensOf(
     block: BlockNode,
@@ -373,14 +389,14 @@ private fun formOf(
     fun collapse() {
         open += TokenSpec(
             text = "…",
-            style = BlockTextStyle.TOKEN,
+            textRole = BlockTextRole.Chrome,
             chip = false,
             valueKind = ValueKind.UNKNOWN,
             blockId = block.id,
             fieldIndex = -1,
             role = "collapsed",
             lead = 0f,
-            width = sizer.width("…", BlockTextStyle.TOKEN),
+            width = sizer.width("…", BlockTextRole.Chrome),
             spacing = FieldSpacing.Normal,
         )
         append = null
@@ -409,7 +425,7 @@ private fun formOf(
                 seenSlot = true
                 val ghostKind = block.slots.getOrNull(line.slotIndex)?.valueKind ?: ValueKind.UNKNOWN
                 val width = maxOf(
-                    sizer.width(line.ghost.label, BlockTextStyle.GHOST) + metrics.chipPaddingX * 2 +
+                    sizer.width(line.ghost.label, BlockTextRole.Hint) + metrics.chipPaddingX * 2 +
                         if (line.ghost.boolean) metrics.hexCut * 2 else 0f,
                     metrics.socketMinWidth,
                 )
@@ -433,7 +449,7 @@ private fun formOf(
                     val inlineSpecs = inline.fields.mapIndexed { position, field ->
                         tokenOf(field, inline.valueKind, inline.valueKind == ValueKind.BOOLEAN, sizer, metrics, block.id, position)
                     }.filterNotNull().map { spec ->
-                        TokenSpec(spec.text, spec.style, spec.chip, spec.valueKind, inline.id, spec.fieldIndex, spec.role, spec.lead, spec.width, spec.spacing)
+                        TokenSpec(spec.text, spec.textRole, spec.chip, spec.valueKind, inline.id, spec.fieldIndex, spec.role, spec.lead, spec.width, spec.spacing)
                     }
                     open += pendingHeader + inlineSpecs
                     pendingHeader.clear()
@@ -461,7 +477,7 @@ private fun formOf(
                         extraMouth += gapHeight
                     }
                     append = if (line.blocks.isNotEmpty() && !line.blocks.last().jump && slot?.multiple == true && slot.templates.isNotEmpty()) {
-                        AppendSpec(block.id, line.slotIndex, sizer.width("+", BlockTextStyle.GHOST) + metrics.chipPaddingX * 2)
+                        AppendSpec(block.id, line.slotIndex, sizer.width("+", BlockTextRole.Hint) + metrics.chipPaddingX * 2)
                     } else {
                         null
                     }
@@ -475,14 +491,14 @@ private fun formOf(
             0,
             TokenSpec(
                 text = block.label!!,
-                style = BlockTextStyle.TOKEN,
+                textRole = BlockTextRole.Header,
                 chip = false,
                 valueKind = ValueKind.UNKNOWN,
                 blockId = block.id,
                 fieldIndex = -1,
                 role = "file",
                 lead = 0f,
-                width = sizer.width(block.label!!, BlockTextStyle.TOKEN),
+                width = sizer.width(block.label!!, BlockTextRole.Header),
                 spacing = FieldSpacing.Normal,
             ),
         )
@@ -675,7 +691,7 @@ private fun placeRow(
         PlacedToken(
             text = token.text,
             rect = rect,
-            style = token.style,
+            textRole = token.textRole,
             chip = token.chip,
             valueKind = token.valueKind,
             blockId = token.blockId,

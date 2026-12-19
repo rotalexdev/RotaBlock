@@ -59,7 +59,7 @@ class BlockSemanticsSpec : StringSpec({
 private fun token(role: String, chip: Boolean) = PlacedToken(
     text = "x",
     rect = Rect.Zero,
-    style = if (chip) BlockTextStyle.CHIP else BlockTextStyle.TOKEN,
+    textRole = if (chip) BlockTextRole.Name else BlockTextRole.Chrome,
     chip = chip,
     valueKind = ValueKind.UNKNOWN,
     blockId = BlockId("decl"),
