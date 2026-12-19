@@ -14,6 +14,7 @@ import dev.rotalex.rotablock.core.block.ValueKind
  * darken. The derivation rule is recorded in `docs/block-visual-language.md`.
  *
  * @property onBlock the colour of a block's own text.
+ * @property onBlockDim the receded colour of chrome and qualifiers on a block.
  * @property ghostBorder the dashed border of an empty slot.
  * @property ghostText the colour of the words that name what an empty slot accepts.
  * @property focusRing the ring that marks the focused block or field, which is the one hue no family uses.
@@ -29,6 +30,7 @@ class BlockPalette(
     val booleanValue: Color = Color(0xFFC87F1E),
     val other: Color = Color(0xFF4A4A4A),
     val onBlock: Color = Color(0xFFFFFFFF),
+    val onBlockDim: Color = Color(0xFFFFFFFF).copy(alpha = 0.7f),
     val ghostBorder: Color = Color(0xFF9E9E9E),
     val ghostText: Color = Color(0xFF6E6E6E),
     val focusRing: Color = Color(0xFF7C4DFF),

@@ -1,23 +1,37 @@
 package dev.rotalex.rotablock.ui.block
 
 /**
- * How a run of text is drawn: as a plain token on its block, or as a chip, which carries a background.
+ * The grammatical role a run of block text plays, which picks its type style and tint: keywords stand
+ * boldest, names carry the ordinary reading weight, qualifiers and chrome recede, literals sit in their
+ * socket style, empty-slot hints whisper, and a page header carries the block's title.
  */
-enum class BlockTextStyle {
-    /** Plain block chrome, such as a brace or a separator. */
-    TOKEN,
+enum class BlockTextRole {
+    /** A language keyword the block already names, such as `if` or `else`. */
+    Keyword,
 
-    /** A value or an editable field, drawn on a chip. */
-    CHIP,
+    /** An editable name the reader addresses the block by. */
+    Name,
 
-    /** A ghost inside an empty slot. */
-    GHOST,
+    /** The receiver a call hangs from, dimmed behind the name it qualifies. */
+    Qualifier,
+
+    /** Read-only syntax that carries no meaning of its own, such as a brace or a separator. */
+    Chrome,
+
+    /** A literal value drawn inside its white socket. */
+    Literal,
+
+    /** The word an empty slot shows for what it accepts. */
+    Hint,
+
+    /** The title a page is opened under. */
+    Header,
 }
 
-/** Measures the width a text needs when drawn in a style. */
+/** Measures the width a text needs when drawn in a role. */
 fun interface TextSizer {
-    /** The width of [text] drawn in [style], in pixels. */
-    fun width(text: String, style: BlockTextStyle): Float
+    /** The width of [text] drawn in [role], in pixels. */
+    fun width(text: String, role: BlockTextRole): Float
 }
 
 /**
@@ -30,10 +44,10 @@ fun interface TextSizer {
  * @property delegate the sizer consulted on a cache miss.
  */
 class CachingTextSizer(private val delegate: TextSizer) : TextSizer {
-    private val cache = mutableMapOf<Pair<String, BlockTextStyle>, Float>()
+    private val cache = mutableMapOf<Pair<String, BlockTextRole>, Float>()
 
-    override fun width(text: String, style: BlockTextStyle): Float =
-        cache.getOrPut(text to style) { delegate.width(text, style) }
+    override fun width(text: String, role: BlockTextRole): Float =
+        cache.getOrPut(text to role) { delegate.width(text, role) }
 }
 
 /**
