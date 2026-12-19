@@ -339,10 +339,17 @@ private fun findBlock(root: BlockNode, id: BlockId): BlockNode {
     return root
 }
 
-private fun socketDepthOf(owner: BlockNode, slot: BlockSlot?, depth: Int, noMouthYet: Boolean): Int {
-    if (slot?.multiple != false) return 0
+private fun socketDepthOf(owner: BlockNode, slot: BlockSlot?, child: BlockNode, depth: Int, noMouthYet: Boolean): Int {
+    if (slot?.multiple != false || child.isBodyContainer()) return 0
     val reporter = owner.valueKind != ValueKind.UNKNOWN && noMouthYet
     return if (reporter) depth + 1 else 0
+}
+
+private fun BlockNode.isBodyContainer(): Boolean {
+    val id = kind.id
+    return id.endsWith("function_body") || id.endsWith("lambda_literal") ||
+        id.endsWith("annotated_lambda") || id.endsWith("statements") ||
+        id.endsWith("control_structure_body")
 }
 
 private fun formOf(
@@ -423,7 +430,7 @@ private fun formOf(
                     val targetHere = gapTarget != null && block.id == gapTarget.ownerId &&
                         line.slotIndex == gapTarget.slotIndex
                     mouth += line.blocks.mapIndexed { childIndex, child ->
-                        formOf(child, sizer, metrics, collapsed, gapTarget, gapHeight, socketDepthOf(block, slot, depth, mouth.isEmpty() && closing.isEmpty())).also { form ->
+                        formOf(child, sizer, metrics, collapsed, gapTarget, gapHeight, socketDepthOf(block, slot, child, depth, mouth.isEmpty() && closing.isEmpty())).also { form ->
                             if (targetHere && childIndex == gapTarget!!.index) {
                                 form.gapBefore = gapHeight
                             }

@@ -40,6 +40,21 @@ class BlockDepthSpec : StringSpec({
         block.depth shouldBe 0
         block.children.single().depth shouldBe 1
     }
+    "aLambdaBodyInAReporterSocketStaysAtDepthZero" {
+        val body = owner("body", listOf(leaf("value", id = "value")), kind = "test.lambda_literal")
+        val reporter = withParts(
+            "call",
+            listOf(
+                BlockPart.Field(BlockField.chrome("syntax", "map")),
+                BlockPart.Slot(slotOf(SlotCategory.EXPRESSION, listOf(body), multiple = false)),
+            ),
+            category = SlotCategory.EXPRESSION,
+            valueKind = ValueKind.NUMBER,
+        )
+        val layout = layoutBlocks(treeOf(listOf(reporter)), charSizer, testMetrics)
+
+        layout.blocks.single().children.single().depth shouldBe 0
+    }
     "deepenedDarkensPerLevelAndCapsAtThree" {
         val palette = BlockPalette()
         val base = Color(0xFF808080)
