@@ -71,14 +71,20 @@ private fun BlockNode.labelText(): String {
 }
 
 private fun interpret(node: BlockNode): PreviewNode? {
-    val name = node.calleeName() ?: return null
+    val name = node.calleeName()
+        ?: (node.fields.firstOrNull { field -> field.editable }?.text?.trim()?.takeIf { it.isNotBlank() }
+            ?: node.label?.trim()?.takeIf { it.isNotBlank() })
+        ?: return PreviewNode.Unsupported("call")
     val kids = node.childrenOfSlots()
     return when (name) {
         "Column" -> PreviewNode.Column(kids.mapNotNull(::interpret))
         "Row" -> PreviewNode.Row(kids.mapNotNull(::interpret))
         "Box" -> PreviewNode.Box(kids.mapNotNull(::interpret))
         "Text" -> PreviewNode.Text(node.labelText())
-        "Button" -> PreviewNode.Button(kids.firstOrNull()?.labelText().orEmpty().ifBlank { "Button" })
+        "Button" -> PreviewNode.Button(
+            kids.firstNotNullOfOrNull { kid -> kid.labelText().ifBlank { null } }
+                ?: node.labelText().ifBlank { "Button" },
+        )
         "TextField" -> PreviewNode.TextField(node.labelText())
         "Spacer" -> PreviewNode.Spacer(16)
         else -> PreviewNode.Unsupported(name)
