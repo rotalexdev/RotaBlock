@@ -225,7 +225,7 @@ fun BlockCanvas(
             BlockTextRole.Qualifier to textStyle,
             BlockTextRole.Chrome to textStyle,
             BlockTextRole.Literal to textStyle.copy(fontWeight = FontWeight.SemiBold),
-            BlockTextRole.Hint to textStyle.copy(fontStyle = FontStyle.Italic, fontSize = textStyle.fontSize - 1.5.sp),
+            BlockTextRole.Hint to textStyle.copy(fontStyle = FontStyle.Italic, fontSize = (textStyle.fontSize.value - 1.5f).sp),
             BlockTextRole.Header to textStyle.copy(fontWeight = FontWeight.SemiBold),
         )
     }
