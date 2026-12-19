@@ -61,6 +61,26 @@ class BlockLayoutSpec : StringSpec({
         nested.rect.height shouldBe 144f
         nested.notch shouldBe false
     }
+    "tokensBetweenTwoSlotsHeadTheSecondSlotChild" {
+        val thenBody = owner("then", listOf(leaf("a", id = "a")), syntax = "{")
+        val elseBody = owner("elseBody", listOf(leaf("b", id = "b")), syntax = "{")
+        val conditional = withParts(
+            "if",
+            listOf(
+                BlockPart.Field(BlockField.chrome("syntax", "if")),
+                BlockPart.Slot(slotOf(SlotCategory.STATEMENT, listOf(thenBody), multiple = true)),
+                BlockPart.Field(BlockField.chrome("syntax", "else")),
+                BlockPart.Slot(slotOf(SlotCategory.STATEMENT, listOf(elseBody), multiple = true)),
+            ),
+        )
+        val layout = layoutBlocks(treeOf(listOf(conditional)), charSizer, testMetrics)
+
+        val block = layout.blocks.single()
+        block.children.size shouldBe 2
+        block.children[0].tokens.first().text shouldBe "{"
+        block.children[1].tokens.first().text shouldBe "else"
+        block.closingTokens.isEmpty() shouldBe true
+    }
     "onlyChildrenBelowTheFirstCarryANotch" {
         val layout = layoutBlocks(
             treeOf(listOf(owner("statement", listOf(leaf("a", id = "a"), leaf("b", id = "b"))))),

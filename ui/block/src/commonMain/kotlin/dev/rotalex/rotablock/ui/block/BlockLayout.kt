@@ -363,6 +363,7 @@ private fun formOf(
 ): Form {
     val open = mutableListOf<TokenSpec>()
     val closing = mutableListOf<TokenSpec>()
+    val pendingHeader = mutableListOf<TokenSpec>()
     val mouth = mutableListOf<Form>()
     var ghost: GhostSpec? = null
     var append: AppendSpec? = null
@@ -385,17 +386,25 @@ private fun formOf(
         append = null
         stopped = true
     }
-    linesOf(block).forEach { line ->
-        if (stopped) return@forEach
+    val lines = linesOf(block)
+    for (index in lines.indices) {
+        val line = lines[index]
+        if (stopped) continue
         when (line) {
             is BlockLine.Tokens -> {
                 val specs = tokensOf(block, line.fields, sizer, metrics, owners = line.owners)
-                if (seenSlot) closing += specs else open += specs
+                if (!seenSlot) {
+                    open += specs
+                } else if (lines.drop(index + 1).any { it is BlockLine.Children }) {
+                    pendingHeader += specs
+                } else {
+                    closing += specs
+                }
             }
             is BlockLine.Hole -> {
                 if (block.id in collapsed) {
                     collapse()
-                    return@forEach
+                    continue
                 }
                 seenSlot = true
                 val ghostKind = block.slots.getOrNull(line.slotIndex)?.valueKind ?: ValueKind.UNKNOWN
@@ -409,7 +418,7 @@ private fun formOf(
             is BlockLine.Children -> {
                 if (block.id in collapsed) {
                     collapse()
-                    return@forEach
+                    continue
                 }
                 seenSlot = true
                 val slot = block.slots.getOrNull(line.slotIndex)
@@ -421,21 +430,33 @@ private fun formOf(
                 }
                 if (inline != null) {
                     append = null
-                    open += inline.fields.mapIndexed { position, field ->
+                    val inlineSpecs = inline.fields.mapIndexed { position, field ->
                         tokenOf(field, inline.valueKind, inline.valueKind == ValueKind.BOOLEAN, sizer, metrics, block.id, position)
                     }.filterNotNull().map { spec ->
                         TokenSpec(spec.text, spec.style, spec.chip, spec.valueKind, inline.id, spec.fieldIndex, spec.role, spec.lead, spec.width, spec.spacing)
                     }
+                    open += pendingHeader + inlineSpecs
+                    pendingHeader.clear()
                 } else {
                     val targetHere = gapTarget != null && block.id == gapTarget.ownerId &&
                         line.slotIndex == gapTarget.slotIndex
-                    mouth += line.blocks.mapIndexed { childIndex, child ->
+                    val childForms = line.blocks.mapIndexed { childIndex, child ->
                         formOf(child, sizer, metrics, collapsed, gapTarget, gapHeight, socketDepthOf(block, slot, child, depth, mouth.isEmpty() && closing.isEmpty())).also { form ->
                             if (targetHere && childIndex == gapTarget!!.index) {
                                 form.gapBefore = gapHeight
                             }
                         }
+                    }.toMutableList()
+                    if (pendingHeader.isNotEmpty() && childForms.isNotEmpty()) {
+                        val first = childForms.first()
+                        childForms[0] = Form(first.block, pendingHeader + first.open, first.closing, first.mouth, first.ghost, first.depth).also { merged ->
+                            merged.gapBefore = first.gapBefore
+                            merged.mouthExtra = first.mouthExtra
+                            merged.append = first.append
+                        }
+                        pendingHeader.clear()
                     }
+                    mouth += childForms
                     if (targetHere && gapTarget!!.index >= line.blocks.size) {
                         extraMouth += gapHeight
                     }
@@ -448,6 +469,7 @@ private fun formOf(
             }
         }
     }
+    closing += pendingHeader
     if (block.kind == NodeKind.ROOT && block.label != null) {
         open.add(
             0,
