@@ -118,7 +118,7 @@ class LanguageBlockCaptureTest {
             }
         """.trimIndent() + "\n"
         val tree = treeOf(text, KotlinBlockMapping(), TreeSitterKotlin.id, TreeSitterKotlin.adapter())
-        capture("kotlinControlFlow", height = 1400) { BlockCanvas(tree = tree) }
+        capture("kotlinControlFlow", height = 1750) { BlockCanvas(tree = tree) }
     }
 
     @Test
@@ -198,7 +198,7 @@ class LanguageBlockCaptureTest {
             }
         """.trimIndent() + "\n"
         val tree = treeOf(text, JavaBlockMapping(), TreeSitterJava.id, TreeSitterJava.adapter())
-        capture("javaControlFlow", height = 1400) { BlockCanvas(tree = tree) }
+        capture("javaControlFlow", height = 1750) { BlockCanvas(tree = tree) }
     }
 
     @Test
@@ -222,7 +222,7 @@ class LanguageBlockCaptureTest {
             }
         """.trimIndent() + "\n"
         val tree = treeOf(text, JavaBlockMapping(), TreeSitterJava.id, TreeSitterJava.adapter())
-        capture("javaExceptions", height = 1100) { BlockCanvas(tree = tree) }
+        capture("javaExceptions", height = 1300) { BlockCanvas(tree = tree) }
     }
 
     @Test
