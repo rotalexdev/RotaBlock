@@ -156,8 +156,10 @@ text    = white when the fill is dark enough, otherwise the same tertiary
 ```
 
 Category colours are chosen for mutual discriminability, not decoration, and every category has
-exactly one. A nested block does **not** get a darker fill: category identity outranks depth, and the
-mouth already shows the background between levels.
+exactly one. Depth darkens only inside sockets: a reporter nested in another value's socket is
+darkened 7% per nesting level (capped at three), so layered values read apart, while statements in
+a mouth are always at depth zero and keep the flat category fill — containment is shown by the
+mouth, value nesting by the darkening.
 
 One fill is deliberately not a category: text the parser could not read is painted `0xFFB3261E` and
 keeps the same stroke derivation, so the mark survives every theme and can never be mistaken for a
@@ -166,9 +168,9 @@ understood.
 
 ## 7. Ghosts
 
-An empty slot is a dashed outline at chip height, in the slot's category colour at reduced opacity,
-carrying the label the slot accepts. It is never text and never a field. When the slot has a child
-the ghost is not drawn at all, so the block simply grows.
+An empty slot is a solid socket at chip height, filled with the hole colour and shaped by the value
+kind the slot accepts, carrying the label the slot accepts at its left padding. It is never text and
+never a field. When the slot has a child the ghost is not drawn at all, so the block simply grows.
 
 A ghost whose slot accepts a boolean is drawn as the same hexagon the value itself would take, so the
 hollow shape and the filled shape are the same shape. That is the whole point of a socket shape: the

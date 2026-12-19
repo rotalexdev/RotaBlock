@@ -1387,6 +1387,18 @@ private fun DrawScope.tintSelection(
     }
 }
 
+private val PlacedBlock.isLiteral: Boolean get() = block.kind.id.endsWith("_literal")
+
+private fun PlacedBlock.paintFill(palette: BlockPalette): Color {
+    if (isLiteral) return palette.socket
+    val base = palette.fill(block.category, block.valueKind, isError)
+    return if (block.valueKind != ValueKind.UNKNOWN && !hasMouth) {
+        palette.deepened(base, depth)
+    } else {
+        base
+    }
+}
+
 private fun DrawScope.paintBlock(
     block: PlacedBlock,
     focus: BlockFocus?,
@@ -1401,17 +1413,30 @@ private fun DrawScope.paintBlock(
 ) {
     if (block.block.id in skipIds) return
     if (!visible.overlaps(block.rect)) return
-    val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
+    val fill = block.paintFill(palette)
     val silhouette = silhouetteOf(block, metrics)
     if (focus == BlockFocus.Block(block.block.id)) {
         drawPath(silhouette, palette.focusRing, style = Stroke(width = metrics.grid * 0.55f))
     }
-    withTransform({ translate(0f, metrics.liftShadow) }) {
-        drawPath(silhouette, Color.Black.copy(alpha = 0.26f))
+    val raised = block.depth == 0 && !block.isLiteral
+    if (raised) {
+        withTransform({ translate(0f, metrics.liftShadow) }) {
+            drawPath(silhouette, Color.Black.copy(alpha = 0.26f))
+        }
     }
     drawPath(silhouette, fill)
-    bevel(silhouette, block, metrics)
-    drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid * 0.375f))
+    if (raised) bevel(silhouette, block, metrics)
+    if (block.isLiteral) {
+        if (block.block.valueKind == ValueKind.TYPE) {
+            drawPath(
+                silhouette,
+                palette.socketText(ValueKind.TYPE).copy(alpha = 0.3f),
+                style = Stroke(width = metrics.grid / 4f),
+            )
+        }
+    } else {
+        drawPath(silhouette, palette.stroke(fill), style = Stroke(width = metrics.grid * 0.375f))
+    }
     val pointedChip = !block.boolean
     block.tokens.forEach { token ->
         paintToken(token, focusedField(focus, token), editing?.let { token.names(it) } == true, fill, pointedChip, palette, measurer, textStyle, metrics)
@@ -1896,7 +1921,7 @@ private fun DrawScope.paintDragged(
     textStyle: TextStyle,
     metrics: BlockMetrics,
 ) {
-    val fill = palette.fill(block.block.category, block.block.valueKind, block.isError)
+    val fill = block.paintFill(palette)
     val silhouette = silhouetteOf(block, metrics)
     withTransform({ translate(0f, metrics.liftShadow) }) {
         drawPath(silhouette, Color.Black.copy(alpha = 0.26f))
