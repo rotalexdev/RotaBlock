@@ -89,6 +89,9 @@ class PlacedAppend(
  * @property hat whether a hat rises above the top edge, which marks where the surface starts.
  * @property append the trailing append marker, when a multiple slot already holding children
  * offers templates to append after its last child.
+ * @property depth the socket nesting this block sits at: statements in a mouth sit at zero, and only a
+ * value socketed inside another value's socket deepens, so nested reporters darken while statements
+ * never do.
  */
 class PlacedBlock(
     val block: BlockNode,
@@ -103,6 +106,7 @@ class PlacedBlock(
     val tab: Boolean,
     val hat: Boolean,
     val append: PlacedAppend? = null,
+    val depth: Int = 0,
 ) {
     /** Whether the block opens a mouth for its children. */
     val hasMouth: Boolean get() = children.isNotEmpty() || closeHeight > 0f
@@ -276,6 +280,7 @@ private class Form(
     val closing: List<TokenSpec>,
     val mouth: List<Form>,
     val ghost: GhostSpec?,
+    val depth: Int = 0,
 ) {
     var gapBefore: Float = 0f
     var mouthExtra: Float = 0f
@@ -334,6 +339,19 @@ private fun findBlock(root: BlockNode, id: BlockId): BlockNode {
     return root
 }
 
+private fun socketDepthOf(owner: BlockNode, slot: BlockSlot?, child: BlockNode, depth: Int, noMouthYet: Boolean): Int {
+    if (slot?.multiple != false || child.isBodyContainer()) return 0
+    val reporter = owner.valueKind != ValueKind.UNKNOWN && noMouthYet
+    return if (reporter) depth + 1 else 0
+}
+
+private fun BlockNode.isBodyContainer(): Boolean {
+    val id = kind.id
+    return id.endsWith("function_body") || id.endsWith("lambda_literal") ||
+        id.endsWith("annotated_lambda") || id.endsWith("statements") ||
+        id.endsWith("control_structure_body")
+}
+
 private fun formOf(
     block: BlockNode,
     sizer: TextSizer,
@@ -341,6 +359,7 @@ private fun formOf(
     collapsed: Set<BlockId> = emptySet(),
     gapTarget: DropTarget? = null,
     gapHeight: Float = 0f,
+    depth: Int = 0,
 ): Form {
     val open = mutableListOf<TokenSpec>()
     val closing = mutableListOf<TokenSpec>()
@@ -411,7 +430,7 @@ private fun formOf(
                     val targetHere = gapTarget != null && block.id == gapTarget.ownerId &&
                         line.slotIndex == gapTarget.slotIndex
                     mouth += line.blocks.mapIndexed { childIndex, child ->
-                        formOf(child, sizer, metrics, collapsed, gapTarget, gapHeight).also { form ->
+                        formOf(child, sizer, metrics, collapsed, gapTarget, gapHeight, socketDepthOf(block, slot, child, depth, mouth.isEmpty() && closing.isEmpty())).also { form ->
                             if (targetHere && childIndex == gapTarget!!.index) {
                                 form.gapBefore = gapHeight
                             }
@@ -454,7 +473,7 @@ private fun formOf(
     } else {
         closing
     }
-    val form = Form(block, open, closingLine, mouth, ghost)
+    val form = Form(block, open, closingLine, mouth, ghost, depth)
     form.append = append
     form.mouthExtra = extraMouth
     val reduced = reduce(form)
@@ -479,7 +498,7 @@ private fun reduce(start: Form): Form {
         if (child != null && form.open.isNotEmpty() && form.closing.isEmpty() && form.ghost == null &&
             form.block.category == SlotCategory.DECLARATION && (child.hasMouth || child.ghost != null)
         ) {
-            form = Form(child.block, form.open + child.open, child.closing, child.mouth, child.ghost).also { merged ->
+            form = Form(child.block, form.open + child.open, child.closing, child.mouth, child.ghost, child.depth).also { merged ->
                 merged.gapBefore = child.gapBefore
                 merged.mouthExtra = child.mouthExtra + form.mouthExtra
                 merged.append = child.append ?: form.append
@@ -616,6 +635,7 @@ private fun place(
         tab = tab,
         hat = hat,
         append = append,
+        depth = node.form.depth,
     )
 }
 

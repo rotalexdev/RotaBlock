@@ -9,8 +9,9 @@ import dev.rotalex.rotablock.core.block.ValueKind
  * The three tones a block is painted with: one fill per block family, and a stroke and a chip tint derived
  * from it.
  *
- * A block carries one hue because a reader recognises a family before reading it; depth is shown by the
- * mouth, never by darkening the fill. The derivation rule is recorded in `docs/block-visual-language.md`.
+ * A block carries one hue because a reader recognises a family before reading it; a reporter socketed
+ * inside another value darkens per nesting depth so layered values read apart, while statements never
+ * darken. The derivation rule is recorded in `docs/block-visual-language.md`.
  *
  * @property onBlock the colour of a block's own text.
  * @property ghostBorder the dashed border of an empty slot.
