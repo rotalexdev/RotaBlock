@@ -33,17 +33,9 @@ sealed interface PreviewNode {
     class Unsupported(val name: String) : PreviewNode
 }
 
-private fun BlockNode.calleeName(): String? {
-    fun firstCallName(node: BlockNode): String? {
-        node.fields.firstOrNull { field -> field.role == "qualifier" || field.role == "name" }
-            ?.let { return it.text.substringAfterLast('.').trim() }
-        node.slots.forEach { slot ->
-            slot.children.forEach { child -> firstCallName(child)?.let { return it } }
-        }
-        return null
-    }
-    return firstCallName(this)
-}
+private fun BlockNode.calleeName(): String? =
+    fields.firstOrNull { field -> field.role == "qualifier" || field.role == "name" }
+        ?.text?.substringAfterLast('.')?.trim()
 
 private fun BlockNode.firstStringLiteral(): String? {
     fields.firstOrNull { candidate -> candidate.editable && candidate.text.trim().startsWith("\"") }
