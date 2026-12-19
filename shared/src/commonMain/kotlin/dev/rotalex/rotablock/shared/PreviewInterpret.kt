@@ -102,14 +102,19 @@ private fun BlockNode.containsComposeCall(): Boolean {
     return false
 }
 
+private fun BlockNode.bodyChild(): BlockNode? =
+    slots.flatMap { slot -> slot.children }.firstOrNull { child ->
+        child.kind.id.endsWith("function_body") || child.containsComposeCall() && child.calleeName() == null
+    } ?: slots.flatMap { slot -> slot.children }.firstOrNull { child -> child.containsComposeCall() }
+
 private fun findScreenBody(root: BlockNode): BlockNode? {
     var found: BlockNode? = null
     fun visit(node: BlockNode) {
         if (found != null) return
         val name = node.declaredName() ?: node.calleeName()
         val named = name == "HomeScreen" || name == "setContent"
-        if (named || node.containsComposeCall()) {
-            found = node
+        if (named || node.kind.id.endsWith("function_declaration") && node.containsComposeCall()) {
+            found = node.bodyChild() ?: node
             return
         }
         node.slots.forEach { slot -> slot.children.forEach(::visit) }
