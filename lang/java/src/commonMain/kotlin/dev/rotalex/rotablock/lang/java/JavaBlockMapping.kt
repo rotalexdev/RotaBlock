@@ -69,6 +69,7 @@ class JavaBlockMapping : BlockMapping {
         }
         JavaKinds.ARRAY_INITIALIZER -> container(node, context, SlotCategory.EXPRESSION, listOf(ELEMENT_TEMPLATE))
         JavaKinds.IF_STATEMENT, JavaKinds.WHILE_STATEMENT -> conditional(node, context)
+        JavaKinds.TRY_STATEMENT -> tryStatement(node, context)
         JavaKinds.VARIABLE_DECLARATOR -> declarator(node, context)
         JavaKinds.RETURN_STATEMENT -> returnStatement(node, context)
         JavaKinds.METHOD_INVOCATION -> collapsedCall(node, context)
@@ -511,6 +512,58 @@ class JavaBlockMapping : BlockMapping {
                 context.field("close", slice(context, cursor, node.range.end), editable = false),
             )
         }
+        return context.block(
+            node.kind,
+            node.range,
+            parts,
+            anchor = node,
+            label = headerLabel(node.kind),
+            valueKind = valueKindOf(node, context),
+        )
+    }
+
+    private fun tryStatement(node: DomNode, context: ProjectionContext): BlockNode {
+        val parts = mutableListOf<BlockPart>()
+        var cursor = node.range.start
+        fun chrome(to: Int) {
+            if (to > cursor) {
+                parts += BlockPart.Field(
+                    context.field(
+                        "separator",
+                        slice(context, cursor, to),
+                        editable = false,
+                        range = TextRange(cursor, to),
+                    ),
+                )
+                cursor = to
+            }
+        }
+        fun slot(child: DomNode) {
+            parts += BlockPart.Slot(
+                context.slot(
+                    category = SlotCategory.OPAQUE,
+                    children = listOfNotNull(context.child(child)),
+                    multiple = false,
+                    range = child.range,
+                ),
+            )
+            cursor = child.range.end
+        }
+        node.children.forEach { child ->
+            val clauseBody = when {
+                child.kind.id.endsWith("catch_clause") || child.kind.id.endsWith("finally_clause") ->
+                    child.children.lastOrNull { it.kind == JavaKinds.BLOCK }
+                else -> null
+            }
+            if (clauseBody != null) {
+                chrome(clauseBody.range.start)
+                slot(clauseBody)
+            } else {
+                chrome(child.range.start)
+                slot(child)
+            }
+        }
+        chrome(node.range.end)
         return context.block(
             node.kind,
             node.range,
